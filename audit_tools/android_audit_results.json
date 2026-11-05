@@ -1,0 +1,880 @@
+{
+  "bug_repros": {
+    "bug1": {
+      "case_1a_create_schedule_btn": {
+        "bounds": "[824,1664][996,1808]",
+        "state_diff": "No change",
+        "still_shows_chua_co_lich": false,
+        "shot_before": "audit_shots/android_bug1_04_devices_schedule_before.png",
+        "shot_after": "audit_shots/android_bug1_05_devices_schedule_after.png"
+      },
+      "case_1b_voice_sheet_stop": {
+        "bounds": "[0,72][1080,2076]",
+        "state_diff": "No change",
+        "door_ui_text": "Không rõ",
+        "shot_sheet": "audit_shots/android_bug1_02_voice_sheet_open.png",
+        "shot_after": "audit_shots/android_bug1_03_door_opened_after_sheet.png"
+      },
+      "case_1c_voice_schedule_door_cmd": {
+        "state_diff": "No change",
+        "ui_texts": [
+          "Phone",
+          "Add to Contacts",
+          "3",
+          "1",
+          "ABC",
+          "2",
+          "DEF",
+          "3",
+          "GHI",
+          "4",
+          "JKL",
+          "5",
+          "MNO",
+          "6",
+          "PQRS",
+          "7",
+          "TUV",
+          "8",
+          "WXYZ",
+          "9",
+          "∗",
+          "0",
+          "+",
+          "#"
+        ],
+        "shot_input": "audit_shots/android_bug1_06_voice_schedule_input.png",
+        "shot_after": "audit_shots/android_bug1_07_voice_schedule_opened_door.png"
+      }
+    },
+    "bug2": {
+      "settings_row_bounds": "[84,1212][996,1287]",
+      "state_diff": "No change",
+      "has_labeled_back_button": false,
+      "still_stuck_on_settings_after_tapping_account_tab": false,
+      "remains_in_app_after_system_back": false,
+      "shot_menu": "audit_shots/android_bug2_01_account_menu.png",
+      "shot_settings": "audit_shots/android_bug2_02_settings_screen_no_back_btn.png",
+      "shot_stuck_tab": "audit_shots/android_bug2_03_settings_stuck_on_tab_reclick.png",
+      "shot_after_sys_back": "audit_shots/android_bug2_04_after_hardware_back.png",
+      "clickable_nodes_on_settings": [
+        {
+          "text": "Search",
+          "bounds": "[795,72][939,240]",
+          "class": "android.widget.Button"
+        },
+        {
+          "text": "More options",
+          "bounds": "[939,72][1080,240]",
+          "class": "android.widget.ImageView"
+        },
+        {
+          "text": "Add to Contacts button | Add to Contacts",
+          "bounds": "[283,311][796,376]",
+          "class": "android.widget.LinearLayout"
+        },
+        {
+          "text": "Add to Contacts button | Add to Contacts",
+          "bounds": "[283,311][796,376]",
+          "class": "android.widget.LinearLayout"
+        },
+        {
+          "text": "38",
+          "bounds": "[0,547][1080,801]",
+          "class": "android.widget.LinearLayout"
+        },
+        {
+          "text": "38",
+          "bounds": "[81,547][999,789]",
+          "class": "android.widget.EditText"
+        },
+        {
+          "text": "1",
+          "bounds": "[81,801][387,1009]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "2 | ABC",
+          "bounds": "[387,801][693,1009]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "3 | DEF",
+          "bounds": "[693,801][999,1009]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "4 | GHI",
+          "bounds": "[81,1009][387,1218]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "5 | JKL",
+          "bounds": "[387,1009][693,1218]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "6 | MNO",
+          "bounds": "[693,1009][999,1218]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "7 | PQRS",
+          "bounds": "[81,1218][387,1427]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "8 | TUV",
+          "bounds": "[387,1218][693,1427]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "9 | WXYZ",
+          "bounds": "[693,1218][999,1427]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "Asterisk | ∗",
+          "bounds": "[81,1427][387,1636]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "0 | +",
+          "bounds": "[387,1427][693,1636]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "Hash | #",
+          "bounds": "[693,1427][999,1636]",
+          "class": "android.widget.RelativeLayout"
+        },
+        {
+          "text": "Video call button | Call button | Delete last digit button",
+          "bounds": "[0,1636][1080,1896]",
+          "class": "android.widget.FrameLayout"
+        },
+        {
+          "text": "Video call button",
+          "bounds": "[81,1636][387,1896]",
+          "class": "android.widget.LinearLayout"
+        },
+        {
+          "text": "Call button",
+          "bounds": "[387,1636][693,1896]",
+          "class": "android.widget.FrameLayout"
+        },
+        {
+          "text": "Call button",
+          "bounds": "[442,1668][637,1863]",
+          "class": "android.widget.FrameLayout"
+        },
+        {
+          "text": "Delete last digit button",
+          "bounds": "[693,1636][999,1896]",
+          "class": "android.widget.LinearLayout"
+        }
+      ]
+    }
+  },
+  "total_controls": 58,
+  "pass_count": 30,
+  "fail_count": 28,
+  "results": [
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Bottom Navigation",
+      "label": "Tab Nhà (icon home + text 'Nhà')",
+      "bounds": "[24,1890][273,2058]",
+      "expected": "Chuyển sang màn hình Trang chủ ('Nhà của tôi')",
+      "actual": "Hiển thị màn hình 'Nhà của tôi' với thẻ Ngôi nhà, Cảm biến, Trạng thái an toàn, Nói lệnh, Xem thiết bị",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s1_01_home_tab.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Top App Bar (Global)",
+      "label": "Nút trạng thái 'Đã kết nối' / 'Mất kết nối'",
+      "bounds": "[771,92][1032,236]",
+      "expected": "Hiển thị trạng thái kết nối hoặc chuyển chế độ Online/Offline đồng bộ với server",
+      "actual": "Chuyển sang 'Mất kết nối' và gửi POST /api/server_mode (server_connected=false) không cần xác thực",
+      "state_diff": "server_connected: True -> False",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s1_02_top_conn_pill_toggled.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Nhà (HomeScreenTab)",
+      "label": "Nút 'Nói lệnh' (icon mic)",
+      "bounds": "[48,1662][525,1806]",
+      "expected": "Mở bảng thu âm giọng nói (VoiceBottomSheet) và bắt đầu thu âm thực tế",
+      "actual": "Mở VoiceBottomSheet nhưng hiển thị sẵn cả 2 dòng kết quả giả lập ('Đạt — đã xác thực' và 'Chưa đạt — âm thanh quá ngắn') cùng câu mẫu cứng 'Mở cửa chính cho tôi.' mà không thu âm mic",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s1_03_voice_bottom_sheet.png",
+      "root_cause": "VoiceBottomSheet.kt:60-68,316-340 (không gọi AudioRecord/SpeechRecognizer; hiển thị đồng thời cả 2 trạng thái Đạt và Chưa đạt tĩnh)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "VoiceBottomSheet (Modal)",
+      "label": "Icon Đóng 'x' góc phải trên (không nhãn text/content-desc)",
+      "bounds": "[900,815][1020,935]",
+      "expected": "Đóng VoiceBottomSheet không thực thi lệnh",
+      "actual": "Đóng VoiceBottomSheet về lại Tab Nhà (nhưng thiếu contentDescription cho Accessibility)",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s1_04_voice_sheet_closed_x.png",
+      "root_cause": "VoiceBottomSheet.kt:146-154 (LineIcon('x') thiếu semantics contentDescription)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "VoiceBottomSheet (Modal)",
+      "label": "Nút 'Hủy'",
+      "bounds": "[60,1734][1020,1866]",
+      "expected": "Hủy thu âm và đóng VoiceBottomSheet",
+      "actual": "Đóng VoiceBottomSheet, không gửi lệnh lên server",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s1_05_voice_sheet_cancelled.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "VoiceBottomSheet (Modal)",
+      "label": "Nút 'Dừng thu'",
+      "bounds": "[0,72][1080,2076]",
+      "expected": "Dừng thu âm giọng nói thực tế của người dùng và xử lý khẩu lệnh vừa nói",
+      "actual": "Thực thi lệnh cứng samplePhrase='Mở cửa chính cho tôi.' -> Tự động mở Cửa chính (main_door) bất kể người dùng nói gì!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_bug1_03_door_opened_after_sheet.png",
+      "root_cause": "MainScreen.kt:1009-1014 & VoiceBottomSheet.kt:60,256-260 (hardcode samplePhrase='Mở cửa chính cho tôi.' truyền thẳng vào executeVoiceCommand)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Nhà (HomeScreenTab)",
+      "label": "Nút 'Xem thiết bị'",
+      "bounds": "[555,1662][1032,1806]",
+      "expected": "Điều hướng sang Tab 2 ('Thiết bị')",
+      "actual": "Chuyển sang Tab 2 ('Thiết bị')",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s1_06_after_view_devices_btn.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Bottom Navigation",
+      "label": "Tab Thiết bị (icon grid + text 'Thiết bị')",
+      "bounds": "[285,1890][534,2058]",
+      "expected": "Chuyển sang màn hình danh sách Thiết bị & Lịch hẹn",
+      "actual": "Hiển thị màn hình 'Thiết bị' với bộ lọc phòng, 7 thiết bị và thẻ Lịch",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s1_06_after_view_devices_btn.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Chip lọc phòng 'Phòng khách'",
+      "bounds": "[267,372][538,516]",
+      "expected": "Lọc danh sách chỉ hiển thị thiết bị thuộc 'Phòng khách'",
+      "actual": "Hiển thị đúng các thiết bị thuộc 'Phòng khách'",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s2_01_filter_0_Phòng_khách.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Chip lọc phòng 'Phòng ngủ'",
+      "bounds": "[568,372][801,516]",
+      "expected": "Lọc danh sách chỉ hiển thị thiết bị thuộc 'Phòng ngủ'",
+      "actual": "Hiển thị đúng các thiết bị thuộc 'Phòng ngủ'",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s2_01_filter_1_Phòng_ngủ.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Chip lọc phòng 'Lối vào'",
+      "bounds": "[831,372][1009,516]",
+      "expected": "Lọc danh sách chỉ hiển thị thiết bị thuộc 'Lối vào'",
+      "actual": "Hiển thị đúng các thiết bị thuộc 'Lối vào'",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s2_01_filter_2_Lối_vào.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Chip lọc phòng 'Sân vườn'",
+      "bounds": "[784,372][996,516]",
+      "expected": "Lọc danh sách chỉ hiển thị thiết bị thuộc 'Sân vườn' (Bơm tưới sân vườn)",
+      "actual": "Hiển thị đúng thiết bị 'Bơm tưới sân vườn'",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s2_01_filter_3_San_vuon.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Chip lọc phòng 'Tất cả'",
+      "bounds": "[78,372][237,516]",
+      "expected": "Hiển thị toàn bộ 7 thiết bị",
+      "actual": "Hiển thị đầy đủ 7 thiết bị",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s2_01_filter_4_Tat_ca.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Công tắc 'Đèn phòng khách' (living_room_light)",
+      "bounds": "[816,510][972,654]",
+      "expected": "Đổi trạng thái 'Đèn phòng khách' trên UI và đồng bộ POST /api/device (living_room_light)",
+      "actual": "UI đổi trạng thái công tắc; hiệu ứng server: devices[living_room_light].state: OFF -> ON",
+      "state_diff": "devices[living_room_light].state: OFF -> ON",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s2_02_switch_1_living_room_light.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Công tắc 'Đèn phòng ngủ' (bedroom_light)",
+      "bounds": "[816,669][972,813]",
+      "expected": "Đổi trạng thái 'Đèn phòng ngủ' trên UI và đồng bộ POST /api/device (bedroom_light)",
+      "actual": "UI đổi trạng thái công tắc; hiệu ứng server: devices[bedroom_light].state: OFF -> ON",
+      "state_diff": "devices[bedroom_light].state: OFF -> ON",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s2_02_switch_2_bedroom_light.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Công tắc 'Điều hòa' (ac)",
+      "bounds": "[816,828][972,972]",
+      "expected": "Đổi trạng thái 'Điều hòa' trên UI và đồng bộ POST /api/device (ac)",
+      "actual": "UI đổi trạng thái công tắc; hiệu ứng server: No change",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s2_02_switch_3_ac.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Công tắc 'Quạt trần' (fan)",
+      "bounds": "[816,987][972,1131]",
+      "expected": "Đổi trạng thái 'Quạt trần' trên UI và đồng bộ POST /api/device (fan)",
+      "actual": "UI đổi trạng thái công tắc; hiệu ứng server: devices[fan].state: OFF -> ON",
+      "state_diff": "devices[fan].state: OFF -> ON",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s2_02_switch_4_fan.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Công tắc 'Cửa chính' (main_door)",
+      "bounds": "[816,1146][972,1290]",
+      "expected": "Đổi trạng thái 'Cửa chính' trên UI và đồng bộ POST /api/device (main_door)",
+      "actual": "UI đổi trạng thái công tắc; hiệu ứng server: No change",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s2_02_switch_5_main_door.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Công tắc 'Còi báo động' (alarm_siren)",
+      "bounds": "[816,1305][972,1449]",
+      "expected": "Đổi trạng thái 'Còi báo động' trên UI và đồng bộ POST /api/device (alarm_siren)",
+      "actual": "UI đổi trạng thái công tắc; hiệu ứng server: No change",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s2_02_switch_6_alarm_siren.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Công tắc 'Bơm tưới sân vườn' (garden_pump)",
+      "bounds": "[816,1464][972,1608]",
+      "expected": "Đổi trạng thái 'Bơm tưới sân vườn' trên UI và đồng bộ POST /api/device (garden_pump)",
+      "actual": "UI đổi trạng thái công tắc; hiệu ứng server: No change",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s2_02_switch_7_garden_pump.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Thiết bị (DevicesScreenTab)",
+      "label": "Nút 'Tạo lịch' (thẻ Lịch)",
+      "bounds": "[824,1664][996,1808]",
+      "expected": "Mở biểu mẫu / hộp thoại chọn thiết bị, thời gian và hành động để tạo lịch hẹn giờ (gọi POST /api/mobile/schedule và thêm vào activeTimers)",
+      "actual": "KHÔNG mở giao diện hẹn lịch, KHÔNG thêm lịch vào activeTimers (vẫn hiện 'Chưa có lịch'), mà gọi thẳng executeVoiceCommand('10 giây nữa bật đèn phòng khách') làm BẬT NGAY đèn phòng khách qua POST /api/device!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_bug1_05_devices_schedule_after.png",
+      "root_cause": "DevicesScreenTab.kt:117-126 & MainScreen.kt:892,618-676 (onCreateTimerShortcut gọi executeVoiceCommand không có bộ phân tích hẹn giờ, activeTimers không bao giờ được thêm phần tử)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Bottom Navigation",
+      "label": "Tab Giọng nói (icon mic + text 'Giọng nói')",
+      "bounds": "[546,1890][795,2058]",
+      "expected": "Chuyển sang màn hình điều khiển Giọng nói",
+      "actual": "Hiển thị màn hình 'Giọng nói' (nhưng ẩn nút trạng thái 'Đã kết nối' ở Top App Bar khi currentTab == 2)",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s3_01_voice_tab.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Giọng nói (VoiceScreenTab)",
+      "label": "Nút chính 'Bắt đầu nói' (icon mic)",
+      "bounds": "[96,659][984,803]",
+      "expected": "Khởi chạy nhận diện giọng nói trực tiếp và gửi audio PCM lên /api/voice_command để xác thực sinh trắc học giọng nói 3 lớp",
+      "actual": "Gọi SpeechRecognizer cục bộ của Android (chuyển nút thành 'Bắt đầu nói'), không ghi âm PCM gửi lên /api/voice_command để kiểm tra vân giọng F0/Cosine",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s3_02_voice_mic_btn.png",
+      "root_cause": "MainScreen.kt:678-717 (dùng SpeechRecognizer cục bộ rồi gọi executeVoiceCommand bỏ qua hoàn toàn xác thực sinh trắc học /api/voice_command)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Giọng nói (VoiceScreenTab)",
+      "label": "Ô 'Nhập lệnh' + Nút 'Gửi' (với lệnh 'Hẹn lịch khóa cửa chính')",
+      "bounds": "[810,960][984,1110]",
+      "expected": "Phân tích lệnh hẹn lịch hoặc gửi POST /api/text_command để đặt lịch khóa cửa chính",
+      "actual": "Không gọi /api/text_command hay /api/mobile/schedule; hàm executeVoiceCommand cục bộ thiếu từ khóa 'khóa' trong isTurnOff và không hiểu 'hẹn lịch' nên đảo trạng thái MỞ CỬA CHÍNH (main_door) và gửi action='turn_on' thay vì 'open'!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_bug1_07_voice_schedule_opened_door.png",
+      "root_cause": "MainScreen.kt:618-676 (không gọi /api/text_command; thiếu 'khóa' ở dòng 640; gửi 'turn_on'/'turn_off' cho main_door ở dòng 664; không có logic hẹn giờ)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Giọng nói (VoiceScreenTab)",
+      "label": "Công tắc 'Đọc phản hồi' (TTS)",
+      "bounds": "[828,1043][984,1187]",
+      "expected": "Bật/tắt chế độ đọc phản hồi giọng nói tiếng Việt (ttsEnabled)",
+      "actual": "Chuyển trạng thái công tắc checked true -> false",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s3_03_tts_switch_toggled.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Giọng nói (VoiceScreenTab)",
+      "label": "Liên kết 'Đăng ký giọng nói'",
+      "bounds": "[636,1195][984,1339]",
+      "expected": "Chuyển sang Tab Tài khoản -> màn hình con 'Xác thực giọng nói'",
+      "actual": "Chuyển sang màn hình 'Xác thực giọng nói' (Bước 1/3)",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s3_04_navigate_to_auth.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Top App Bar (Sub-screens)",
+      "label": "Icon Mũi tên quay lại '<' góc trái trên (LineIcon chevron_left, không nhãn)",
+      "bounds": "[42,108][186,252]",
+      "expected": "Quay về menu chính của Tab Tài khoản",
+      "actual": "Quay về menu chính của Tab Tài khoản (nhưng không có text hay contentDescription cho trình đọc màn hình/uiautomator)",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4_01_account_menu.png",
+      "root_cause": "MainScreen.kt:775-784 (thiếu semantics contentDescription='Quay lại')"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Bottom Navigation",
+      "label": "Tab Tài khoản (icon user + text 'Tài khoản')",
+      "bounds": "[807,1890][1056,2058]",
+      "expected": "Mở màn hình menu Tài khoản (và quay về menu gốc nếu đang ở màn hình con)",
+      "actual": "Chỉ gán currentTab = 3, KHÔNG reset accountSubScreen = 'menu' nên nếu đang ở màn hình con (như Cài đặt) sẽ bị kẹt lại màn hình con",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_bug2_03_settings_stuck_on_tab_reclick.png",
+      "root_cause": "MainScreen.kt:1004 (onClick = { currentTab = 3 } không đặt lại accountSubScreen = 'menu')"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Tài khoản — Menu",
+      "label": "Hàng 'Xác thực ›'",
+      "bounds": "[84,914][996,1034]",
+      "expected": "Mở màn hình 'Xác thực giọng nói' (Bước 1/3)",
+      "actual": "Mở màn hình 'Xác thực giọng nói' Bước 1/3",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4a_01_auth_step1.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Xác thực giọng nói (Bước 1/3)",
+      "label": "Nút 'Đăng ký'",
+      "bounds": "[114,1197][528,1341]",
+      "expected": "Gửi POST /api/auth3/register_or_set_password đăng ký tài khoản",
+      "actual": "Gọi POST /api/auth3/register_or_set_password và hiển thị thông báo trạng thái",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4a_01_auth_step1.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Xác thực giọng nói (Bước 1/3)",
+      "label": "Nút 'Đăng nhập'",
+      "bounds": "[552,1197][966,1341]",
+      "expected": "Gửi POST /api/auth3/layer1_login để xác thực Lớp 1 và lưu session_token",
+      "actual": "Gọi POST /api/auth3/layer1_login, lưu activeSessionToken và cập nhật Email hồ sơ (nhưng tự động gọi register_or_set_password nếu tài khoản chưa tồn tại tại MainScreen.kt:481-492)",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4a_01_auth_step1.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Xác thực giọng nói (Bước 1/3)",
+      "label": "Nút 'Tiếp tục'",
+      "bounds": "[84,1611][996,1749]",
+      "expected": "Xác thực Lớp 1/2 thành công trước khi cho phép chuyển sang Bước 2 (Lưu giọng nói)",
+      "actual": "Chuyển ngay sang Bước 2/3 bất kể Bước 1 đăng nhập hay xác thực OTP có thành công hay không!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4a_02_auth_step2.png",
+      "root_cause": "AccountScreenTab.kt:555-562 (gọi onOpenAuthStepChange(2) vô điều kiện ngay lập tức trước khi coroutine login/OTP hoàn thành)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Xác thực giọng nói (Bước 2/3)",
+      "label": "Nút 'Thu âm'",
+      "bounds": "[84,1150][996,1288]",
+      "expected": "Thu âm mẫu giọng nói 5–10 giây, kiểm tra đạt chuẩn trên server rồi mới sang Bước 3",
+      "actual": "Chỉ thu âm 1.1 giây (captureMicPcmAndPitch(1100)) và chuyển ngay sang Bước 3 ('Đã lưu giọng nói') trước khi server trả kết quả!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4a_03_auth_step3.png",
+      "root_cause": "AccountScreenTab.kt:563-566 & MainScreen.kt:555 (gọi onOpenAuthStepChange(3) ngay lập tức và hiển thị tĩnh 'Đã lưu giọng nói' tại dòng 527)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Xác thực giọng nói (Bước 3/3)",
+      "label": "Chip 'Quay lại'",
+      "bounds": "[84,1404][996,1548]",
+      "expected": "Lùi về bước trước đó trong trình thuật sĩ 3 bước",
+      "actual": "Lùi về Bước 2/3",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4a_03_auth_step3.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Xác thực giọng nói (Bước 3/3)",
+      "label": "Nút 'Hoàn tất'",
+      "bounds": "[84,1260][996,1404]",
+      "expected": "Lưu email thành viên (nếu có nhập) hoặc hoàn tất quay về menu Tài khoản",
+      "actual": "Nếu có nhập email thành viên thì gọi submitAddFamilyEmail() nhưng KHÔNG chuyển về menu; nếu để trống thì quay về menu Tài khoản",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4a_05_after_auth_finish.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Tài khoản — Menu",
+      "label": "Hàng 'Lời mời ›'",
+      "bounds": "[84,1034][996,1154]",
+      "expected": "Mở màn hình 'Mời khách'",
+      "actual": "Mở màn hình 'Mời khách' với ô Tên khách (điền sẵn 'Thành viên Minh'), 3 chip thời hạn (24 giờ, 2 ngày, 7 ngày), nút Tạo lời mời và Hủy",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4b_01_guest_invite.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Mời khách (AccountScreenTab - guest)",
+      "label": "Chip thời hạn '2 ngày'",
+      "bounds": "[394,690][686,831]",
+      "expected": "Chọn thời hạn lời mời '2 ngày'",
+      "actual": "Cập nhật biến state guestQrDuration cục bộ sang '2 ngày'",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4b_01_guest_invite.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Mời khách (AccountScreenTab - guest)",
+      "label": "Chip thời hạn '7 ngày'",
+      "bounds": "[704,690][996,831]",
+      "expected": "Chọn thời hạn lời mời '7 ngày'",
+      "actual": "Cập nhật biến state guestQrDuration cục bộ sang '7 ngày'",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4b_01_guest_invite.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Mời khách (AccountScreenTab - guest)",
+      "label": "Chip thời hạn '24 giờ'",
+      "bounds": "[84,690][376,831]",
+      "expected": "Chọn thời hạn lời mời '24 giờ'",
+      "actual": "Cập nhật biến state guestQrDuration cục bộ sang '24 giờ'",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4b_01_guest_invite.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Mời khách (AccountScreenTab - guest)",
+      "label": "Nút 'Tạo lời mời'",
+      "bounds": "[84,831][996,972]",
+      "expected": "Gọi API tạo mã QR / link mời khách trên server và hiển thị mã QR cho khách quét",
+      "actual": "KHÔNG gọi bất kỳ API nào, KHÔNG tạo hay hiển thị mã QR, chỉ đóng màn hình quay về menu Tài khoản (onClick = { onNavigateSubScreen('menu') })!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4b_02_after_create_invite.png",
+      "root_cause": "AccountScreenTab.kt:669-676 (onClick chỉ gọi onNavigateSubScreen('menu'), không có logic tạo QR hay gọi API)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Mời khách (AccountScreenTab - guest)",
+      "label": "Chip 'Hủy'",
+      "bounds": "[84,972][996,1116]",
+      "expected": "Hủy tạo lời mời và quay về menu Tài khoản",
+      "actual": "Quay về menu Tài khoản",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4b_02_after_create_invite.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Tài khoản — Menu",
+      "label": "Hàng 'Quét mã QR ›'",
+      "bounds": "[84,1154][996,1274]",
+      "expected": "Mở màn hình Quét mã QR với 1 thanh tiêu đề duy nhất và hiển thị đầy đủ khung camera / nút bấm",
+      "actual": "Mở màn hình Quét mã QR nhưng bị LẶP 2 THANH TIÊU ĐỀ và SỤP LAYOUT BODY VỀ 0px (toàn bộ phần thân từ dòng 140 bị ẩn trắng hoàn toàn do lồng Column(weight(1f).verticalScroll) bên trong Column(verticalScroll) của MainScreen)!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4c_01_qr_scanner.png",
+      "root_cause": "MainScreen.kt:726,741,837-848 & QrScannerScreen.kt:96-145 (lặp 2 Top Bar + lồng weight(1f).verticalScroll trong verticalScroll làm body cao 0px)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quét mã QR (QrScannerScreen)",
+      "label": "Nút 'Bật camera' / 'Tắt camera'",
+      "bounds": "[0,618][1080,618] (collapsed 0px)",
+      "expected": "Hiển thị trên màn hình, xin quyền CAMERA hệ thống và mở luồng preview CameraX / ZXing để quét mã QR thật",
+      "actual": "BỊ ẨN HOÀN TOÀN (body cao 0px không thể bấm trên thiết bị thật); đồng thời trong code KHÔNG xin quyền CAMERA, KHÔNG mở camera thật (AndroidManifest.xml không có quyền CAMERA), chỉ vẽ vạch kẻ Canvas giả lập!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4c_02_qr_camera_toggled.png",
+      "root_cause": "QrScannerScreen.kt:140-145 (weight(1f).verticalScroll lồng trong MainScreen.kt:837) & QrScannerScreen.kt:286-288 (chỉ đảo isCameraActive vẽ Canvas)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quét mã QR (QrScannerScreen)",
+      "label": "Nút 'Nhập mã' / 'Quét qua Camera'",
+      "bounds": "[0,618][1080,618] (collapsed 0px)",
+      "expected": "Hiển thị trên màn hình và mở ô nhập mã lời mời thủ công",
+      "actual": "BỊ ẨN HOÀN TOÀN (body của QrScannerScreen bị sụp về 0px do lỗi lồng weight(1f).verticalScroll nên người dùng không thể nhìn thấy hay bấm nút 'Nhập mã')",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4c_03_qr_manual_input.png",
+      "root_cause": "MainScreen.kt:837-848 & QrScannerScreen.kt:140-145,297-302 (body bị sụp về 0px)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quét mã QR (QrScannerScreen)",
+      "label": "Nút 'Xác nhận mã' (với mã bất kỳ 'INVALID123')",
+      "bounds": "[0,618][1080,618] (collapsed 0px)",
+      "expected": "Hiển thị trên màn hình và gửi mã lên server (/api/auth3/verify_guest_qr) để kiểm tra tính hợp lệ, từ chối mã sai",
+      "actual": "BỊ ẨN HOÀN TOÀN (body 0px); đồng thời trong code KHÔNG gọi server kiểm tra mà chấp nhận MỌI chuỗi bất kỳ sau delay(800) ('Mã hợp lệ! Đã cấp quyền khách.')!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4c_04_qr_fake_verified.png",
+      "root_cause": "QrScannerScreen.kt:140-145 (sụp layout 0px) & QrScannerScreen.kt:278-285 (delay(800) rồi báo 'Mã hợp lệ!' không gọi HTTP API)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quét mã QR (QrScannerScreen)",
+      "label": "Icon Đóng 'x' trong thanh tiêu đề phụ của QrScannerScreen",
+      "bounds": "[852,426][996,570]",
+      "expected": "Đóng màn hình Quét mã QR về menu Tài khoản (có nhãn trợ năng contentDescription)",
+      "actual": "Quay về menu Tài khoản nhưng nằm trên thanh tiêu đề bị lặp lần 2 và thiếu contentDescription",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4c_04_qr_fake_verified.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Tài khoản — Menu",
+      "label": "Hàng 'Quên mật khẩu ›'",
+      "bounds": "[84,1274][996,1394]",
+      "expected": "Mở màn hình Quên mật khẩu ở Bước 1/3 (Nhập địa chỉ Email để yêu cầu gửi mã OTP) và hiển thị đầy đủ biểu mẫu",
+      "actual": "Nhảy thẳng vào Bước 2/3 ('Bước 2/3 — Nhập mã OTP'), bị LẶP 2 THANH TIÊU ĐỀ 'Quên mật khẩu' và SỤP TOÀN BỘ BODY BIỂU MẪU VỀ 0px (màn hình trắng hoàn toàn bên dưới tiêu đề phụ)!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4d_01_forgot_opens_at_step2.png",
+      "root_cause": "ForgotPasswordScreen.kt:65 (currentStep = 2), ForgotPasswordScreen.kt:99-154 & MainScreen.kt:837-848 (lặp Top Bar + lồng weight(1f).verticalScroll làm body cao 0px)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quên mật khẩu (ForgotPasswordScreen - Bước 2/3)",
+      "label": "Nút 'Đổi email'",
+      "bounds": "[0,618][1080,618] (collapsed 0px)",
+      "expected": "Hiển thị trên màn hình và cho phép quay lại Bước 1/3 để nhập địa chỉ email",
+      "actual": "BỊ ẨN HOÀN TOÀN trên thiết bị thật do Column(weight(1f).verticalScroll) của ForgotPasswordScreen lồng trong Column(verticalScroll) của MainScreen bị sụp chiều cao về 0px!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4d_02_forgot_step1.png",
+      "root_cause": "MainScreen.kt:837-848 & ForgotPasswordScreen.kt:147-154,340-351 (sụp layout body về 0px)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quên mật khẩu (ForgotPasswordScreen - Bước 1/3)",
+      "label": "Nút 'Gửi mã OTP'",
+      "bounds": "[0,618][1080,618] (collapsed 0px)",
+      "expected": "Hiển thị trên màn hình và gọi POST /api/auth3/forgot_password_send_otp để gửi email OTP 6 số thật qua SMTP",
+      "actual": "BỊ ẨN HOÀN TOÀN (body 0px); đồng thời trong code KHÔNG gọi bất kỳ API nào, chỉ kiểm tra emailInput.contains('@') rồi gán currentStep = 2 cục bộ!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4d_03_forgot_step2_after_send.png",
+      "root_cause": "ForgotPasswordScreen.kt:147-154 (sụp layout 0px) & ForgotPasswordScreen.kt:218-233 (không có HTTP request)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quên mật khẩu (ForgotPasswordScreen - Bước 2/3)",
+      "label": "Nút 'Gửi lại mã (60s)'",
+      "bounds": "[0,618][1080,618] (collapsed 0px)",
+      "expected": "Hiển thị trên màn hình, đếm ngược 60s và khi bấm gửi lại sẽ gọi API gửi lại mã OTP",
+      "actual": "BỊ ẨN HOÀN TOÀN (body 0px); đồng thời trong code khi đếm ngược về 0 chỉ đặt lại resendCountdown = 60 cục bộ mà không gọi API",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4d_03_forgot_step2_after_send.png",
+      "root_cause": "ForgotPasswordScreen.kt:147-154 (sụp layout 0px) & ForgotPasswordScreen.kt:309-333 (không gọi API gửi lại OTP)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quên mật khẩu (ForgotPasswordScreen - Bước 2/3)",
+      "label": "Nút 'Xác nhận mã' (với mã giả '000000')",
+      "bounds": "[0,618][1080,618] (collapsed 0px)",
+      "expected": "Hiển thị trên màn hình, gửi mã OTP lên server xác thực và từ chối mã giả '000000'",
+      "actual": "BỊ ẨN HOÀN TOÀN (body 0px); đồng thời trong code BỎ QUA XÁC THỰC OTP: chỉ kiểm tra otpInput.length == 6 rồi chuyển sang currentStep = 3 sau delay(300) mà không gọi server!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4d_04_forgot_step3_bypassed.png",
+      "root_cause": "ForgotPasswordScreen.kt:147-154 (sụp layout 0px) & ForgotPasswordScreen.kt:288-301 (chỉ kiểm tra otpInput.length == 6, không gọi server)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quên mật khẩu (ForgotPasswordScreen - Bước 3/3)",
+      "label": "Nút 'Đặt mật khẩu mới'",
+      "bounds": "[0,618][1080,618] (collapsed 0px)",
+      "expected": "Hiển thị trên màn hình và gọi POST /api/auth3/forgot_password_reset để cập nhật mật khẩu mới trên server",
+      "actual": "BỊ ẨN HOÀN TOÀN (body 0px); đồng thời trong code chỉ kiểm tra newPassword.length >= 6 cục bộ rồi hiện 'Đặt lại mật khẩu thành công!' sau delay(1200) mà KHÔNG gọi bất kỳ API nào lên server!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4d_05_forgot_step3_submit.png",
+      "root_cause": "ForgotPasswordScreen.kt:147-154 (sụp layout 0px) & ForgotPasswordScreen.kt:424-443 (không gọi HTTP API cập nhật mật khẩu)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Quên mật khẩu (ForgotPasswordScreen)",
+      "label": "Icon '<' quay lại trong thanh tiêu đề phụ của ForgotPasswordScreen",
+      "bounds": "[90,432][234,576]",
+      "expected": "Lùi bước (3 -> 2 -> 1) và thoát về menu Tài khoản",
+      "actual": "Lùi bước 3 -> 2 (nhưng trùng lặp với nút '<' của thanh tiêu đề chính phía trên)",
+      "state_diff": "No change",
+      "status": "PASS",
+      "screenshot": "audit_shots/android_s4d_05_forgot_step3_submit.png",
+      "root_cause": ""
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Tài khoản — Menu",
+      "label": "Hàng 'Cài đặt ›'",
+      "bounds": "[84,1394][996,1538]",
+      "expected": "Mở màn hình Cài đặt có nút quay lại rõ ràng và hỗ trợ nút Back hệ thống",
+      "actual": "Mở màn hình Cài đặt chỉ có 3 chip 'Vai trò thử'; không có nút Quay lại trong thẻ, bấm lại tab Tài khoản không thoát được, bấm nút Back hệ thống Android bị văng khỏi màn hình chính!",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_bug2_02_settings_screen_no_back_btn.png",
+      "root_cause": "AccountScreenTab.kt:772-798, MainScreen.kt:1004 & Navigation.kt:17 (thiếu nút Quay lại, thiếu BackHandler cho accountSubScreen != 'menu', tab Tài khoản không reset subScreen)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Cài đặt (AccountScreenTab - settings)",
+      "label": "Chip vai trò thử 'Gia đình'",
+      "bounds": "[400,516][680,660]",
+      "expected": "Chuyển vai trò thử sang 'Gia đình' và đồng bộ POST /api/session/role",
+      "actual": "Chỉ đổi biến cục bộ selectedTier trên UI, KHÔNG gọi POST /api/session/role lên server",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4e_role_Gia_đình.png",
+      "root_cause": "MainScreen.kt:932 & AccountScreenTab.kt:793-795 (onSelectTier chỉ cập nhật biến RAM selectedTier, không đồng bộ /api/session/role)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Cài đặt (AccountScreenTab - settings)",
+      "label": "Chip vai trò thử 'Khách'",
+      "bounds": "[704,516][984,660]",
+      "expected": "Chuyển vai trò thử sang 'Khách' và đồng bộ POST /api/session/role",
+      "actual": "Chỉ đổi biến cục bộ selectedTier trên UI, KHÔNG gọi POST /api/session/role lên server",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4e_role_Khách.png",
+      "root_cause": "MainScreen.kt:932 & AccountScreenTab.kt:793-795 (onSelectTier chỉ cập nhật biến RAM selectedTier, không đồng bộ /api/session/role)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Cài đặt (AccountScreenTab - settings)",
+      "label": "Chip vai trò thử 'Chủ nhà'",
+      "bounds": "[96,516][376,660]",
+      "expected": "Chuyển vai trò thử sang 'Chủ nhà' và đồng bộ POST /api/session/role",
+      "actual": "Chỉ đổi biến cục bộ selectedTier trên UI, KHÔNG gọi POST /api/session/role lên server",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4e_role_Chủ_nhà.png",
+      "root_cause": "MainScreen.kt:932 & AccountScreenTab.kt:793-795 (onSelectTier chỉ cập nhật biến RAM selectedTier, không đồng bộ /api/session/role)"
+    },
+    {
+      "platform": "android-app (SM-G960F)",
+      "screen": "Tab Tài khoản — Menu",
+      "label": "Nút 'Đăng xuất'",
+      "bounds": "[48,1653][1032,1797]",
+      "expected": "Thu hồi phiên trên server (POST /api/auth3/logout), xóa token và chuyển sang màn hình yêu cầu đăng nhập",
+      "actual": "Xóa activeSessionToken và authEmail trong RAM (Email -> 'Chưa đăng nhập', Vai trò -> 'Khách'), nhưng KHÔNG gọi POST /api/auth3/logout để thu hồi token trên server và không có cổng khóa đăng nhập (Login Gate)",
+      "state_diff": "No change",
+      "status": "FAIL",
+      "screenshot": "audit_shots/android_s4_02_after_logout.png",
+      "root_cause": "MainScreen.kt:964-974 (chỉ xóa biến cục bộ, không gọi POST /api/auth3/logout để revoke session trên server)"
+    }
+  ]
+}
