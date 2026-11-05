@@ -16,6 +16,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.util.Base64
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -52,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -322,6 +325,33 @@ fun MainScreen(
   }
 
   var activeSessionToken by remember { mutableStateOf("") }
+  val serverUrl = "https://do-an-tot-nghiep-smart-home-voice-a.vercel.app"
+
+  fun roleForTier(tier: Int): String = when (tier) {
+    1 -> "ADMIN"
+    2 -> "MEMBER"
+    else -> "CHILD_GUEST"
+  }
+
+  fun userIdForTier(tier: Int): String = when (tier) {
+    1 -> "tuan_anh"
+    2 -> "thanh_vien_a"
+    else -> "khach_c"
+  }
+
+  fun emailForTier(tier: Int): String = when (tier) {
+    1 -> "nep94121@gmail.com"
+    2 -> "thanhviena.hust@gmail.com"
+    else -> "khach.hust@gmail.com"
+  }
+
+  BackHandler(enabled = showVoiceSheet || (currentTab == 3 && accountSubScreen != "menu") || currentTab != 0) {
+    when {
+      showVoiceSheet -> showVoiceSheet = false
+      currentTab == 3 && accountSubScreen != "menu" -> accountSubScreen = "menu"
+      else -> currentTab = 0
+    }
+  }
 
   val allowLocalDebugFallback = false
 
@@ -517,68 +547,89 @@ fun MainScreen(
   }
 
   fun performLayer2OtpVerify(overrideOtp: String? = null) {
-    val code = overrideOtp ?: authOtpInput
+    val code = (overrideOtp ?: authOtpInput).trim()
+    if (authEmail.isBlank() || authStepDone < 1) {
+      authStatusColor = accentRed
+      authStatusMessage = "Vui lòng đăng nhập email và mật khẩu trước khi xác minh OTP."
+      return
+    }
+    if (code.length != 6) {
+      authStatusColor = accentRed
+      authStatusMessage = "Vui lòng nhập đủ 6 chữ số mã OTP từ Gmail."
+      return
+    }
     authStatusMessage = "Đang kiểm tra mã OTP..."
+    authStatusColor = accentCyan
     scope.launch(Dispatchers.IO) {
       val payload = JSONObject().apply {
-        put("email", authEmail)
+        put("email", authEmail.trim())
         put("otp", code)
+        put("otp_code", code)
       }.toString()
       val resStr = callServerHttp("/api/auth3/layer2_verify_otp", "POST", payload)
       withContext(Dispatchers.Main) {
         if (resStr != null) {
-          val res = JSONObject(resStr)
+          val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
           if (res.optBoolean("ok")) {
             authStepDone = maxOf(authStepDone, 2)
+            openAuthStep = 2
             authStatusColor = accentGreen
             authStatusMessage = "Lớp 2 thành công! Hãy đọc mẫu câu xác thực giọng nói."
             addHistoryLog("Lớp 2 xác thực OTP thành công.")
           } else {
             authStatusColor = accentRed
-            authStatusMessage = res.optString("message", "Mã OTP không đúng hoặc hết hạn!")
+            authStatusMessage = res.optString("error", res.optString("message", "Mã OTP không đúng hoặc hết hạn!"))
           }
         } else {
-          if (code.length == 6) {
-            authStepDone = maxOf(authStepDone, 2)
-            authStatusColor = accentGreen
-            authStatusMessage = "Xác nhận OTP thành công."
-          }
+          authStatusColor = accentRed
+          authStatusMessage = "Không thể kết nối máy chủ để xác minh mã OTP."
         }
       }
     }
   }
 
   fun uploadVoiceToServerForRecognition(simulatedF0: Double? = null, emailTarget: String = "") {
+    val cleanTargetEmail = if (emailTarget.isNotBlank()) emailTarget.trim() else authEmail.trim()
+    if (authStepDone < 2 || cleanTargetEmail.isBlank()) {
+      authStatusColor = accentRed
+      authStatusMessage = "Vui lòng hoàn tất Bước 1 (Đăng nhập & xác thực mã OTP 6 số) trước khi thu âm giọng nói."
+      return
+    }
     isUploadingVoiceToServer = true
-    authStatusMessage = "Đang phân tích vân giọng..."
+    authStatusMessage = "Đang thu âm và phân tích vân giọng..."
+    authStatusColor = accentCyan
     scope.launch(Dispatchers.IO) {
-      val captured = captureMicPcmAndPitch(1100)
+      val captured = captureMicPcmAndPitch(2200)
       val pcmB64 = captured.pcm16kBase64
       val f0ToUse = simulatedF0 ?: captured.f0Hz
       val payload = JSONObject().apply {
-        put("email", if (emailTarget.isNotBlank()) emailTarget else authEmail)
-        put("pcm_base64", pcmB64)
-        put("simulated_f0", f0ToUse)
+        put("email", cleanTargetEmail)
+        put("pcm16k_b64", pcmB64)
+        put("audio_pcm_b64", pcmB64)
+        put("measured_f0_hz", f0ToUse)
+        put("speaker_name", activeSpeakerName)
+        put("target_tier", selectedTier)
       }.toString()
       val resStr = callServerHttp("/api/auth3/enroll_voice_sample", "POST", payload)
       withContext(Dispatchers.Main) {
         isUploadingVoiceToServer = false
-        hasRecordedAuthSample = true
         if (resStr != null) {
-          val res = JSONObject(resStr)
+          val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
           if (res.optBoolean("ok")) {
+            hasRecordedAuthSample = true
             authStepDone = maxOf(authStepDone, 3)
+            openAuthStep = 3
+            lastDetectedF0 = f0ToUse
             authStatusColor = accentGreen
             authStatusMessage = "Đã lưu giọng nói thành công!"
             addHistoryLog("Lớp 3: Vân giọng đã được xác thực.")
           } else {
             authStatusColor = accentRed
-            authStatusMessage = res.optString("message", "Giọng nói chưa đạt chuẩn. Hãy thử lại!")
+            authStatusMessage = res.optString("error", res.optString("message", "Giọng nói chưa đạt chuẩn. Hãy thử lại!"))
           }
         } else {
-          authStepDone = maxOf(authStepDone, 3)
-          authStatusColor = accentGreen
-          authStatusMessage = "Đã lưu giọng nói."
+          authStatusColor = accentRed
+          authStatusMessage = "Không thể kết nối máy chủ để kiểm định giọng nói."
         }
       }
     }
@@ -596,7 +647,7 @@ fun MainScreen(
       val resStr = callServerHttp("/api/auth3/add_family_email", "POST", payload)
       withContext(Dispatchers.Main) {
         if (resStr != null) {
-          val res = JSONObject(resStr)
+          val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
           if (res.optBoolean("ok")) {
             allowlistStatusColor = accentGreen
             allowlistStatusMessage = "Đã thêm thành viên: $allowlistTargetEmail"
@@ -607,10 +658,102 @@ fun MainScreen(
             allowlistStatusMessage = res.optString("error", res.optString("message", "Không thể thêm email!"))
           }
         } else {
-          allowlistStatusColor = accentGreen
-          allowlistStatusMessage = "Đã cấp quyền cho $allowlistTargetEmail."
-          allowlistTargetEmail = ""
+          allowlistStatusColor = accentRed
+          allowlistStatusMessage = "Không thể kết nối máy chủ."
         }
+      }
+    }
+  }
+
+  fun scheduleDeviceTimer(
+    targetDevice: HardwareDevice,
+    targetState: Boolean,
+    delaySeconds: Int,
+    sourceText: String,
+  ) {
+    if (targetDevice.tier1Only && selectedTier != 1) {
+      val reply = "Chỉ chủ nhà mới được hẹn giờ ${targetDevice.name}."
+      speakerReply = reply
+      speakOutLoud(reply)
+      return
+    }
+    val safeSec = delaySeconds.coerceAtLeast(1)
+    val timerId = "timer_${System.currentTimeMillis()}"
+    activeTimers.add(
+      CountdownTimerItem(
+        id = timerId,
+        deviceId = targetDevice.serverId,
+        deviceName = targetDevice.name,
+        targetStateOn = targetState,
+        remainingSeconds = safeSec,
+      )
+    )
+    val actionWord = if (targetDevice.serverId == "main_door") {
+      if (targetState) "mở" else "khóa"
+    } else {
+      if (targetState) "bật" else "tắt"
+    }
+    val serverAction = if (targetDevice.serverId == "main_door") {
+      if (targetState) "open" else "close"
+    } else {
+      if (targetState) "turn_on" else "turn_off"
+    }
+    val reply = "Đã đặt lịch $actionWord ${targetDevice.name} sau $safeSec giây."
+    speakerReply = reply
+    speakOutLoud(reply)
+    addHistoryLog("Đặt lịch ($sourceText): $reply")
+
+    scope.launch(Dispatchers.IO) {
+      val payload = JSONObject().apply {
+        put("device_id", targetDevice.serverId)
+        put("action", serverAction)
+        put("seconds", safeSec)
+        put("delay_seconds", safeSec)
+        put("user_name", activeSpeakerName)
+        put("tier", selectedTier)
+        put("role", roleForTier(selectedTier))
+        put("user_id", userIdForTier(selectedTier))
+        put("email", authEmail.trim().ifBlank { emailForTier(selectedTier) })
+        if (activeSessionToken.isNotBlank()) {
+          put("session_token", activeSessionToken)
+        }
+      }.toString()
+      callServerHttp("/api/mobile/schedule", "POST", payload)
+    }
+
+    scope.launch {
+      var rem = safeSec
+      while (rem > 0) {
+        delay(1000L)
+        rem -= 1
+        val idx = activeTimers.indexOfFirst { it.id == timerId }
+        if (idx >= 0) {
+          if (rem > 0) {
+            activeTimers[idx] = activeTimers[idx].copy(remainingSeconds = rem)
+          } else {
+            activeTimers.removeAt(idx)
+          }
+        }
+      }
+      deviceStates[targetDevice.serverId] = targetState
+      val doneMsg = "Hẹn giờ hoàn tất: Đã $actionWord ${targetDevice.name}."
+      speakerReply = doneMsg
+      addHistoryLog(doneMsg)
+      pushPhoneNotification(context, "Hẹn giờ Nhà Thông Minh", doneMsg)
+      withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+          put("device_id", targetDevice.serverId)
+          put("action", serverAction)
+          put("user_name", activeSpeakerName)
+          put("tier", selectedTier)
+          put("role", roleForTier(selectedTier))
+          put("user_id", userIdForTier(selectedTier))
+          put("email", authEmail.trim().ifBlank { emailForTier(selectedTier) })
+          if (activeSessionToken.isNotBlank()) {
+            put("session_token", activeSessionToken)
+          }
+        }.toString()
+        callServerHttp("/api/device", "POST", payload)
       }
     }
   }
@@ -622,22 +765,19 @@ fun MainScreen(
     hasVoiceCommandResult = true
     voiceInput = ""
 
-    val lower = cleanCmd.lowercase(Locale.getDefault())
-    val targetDevice = devices.firstOrNull { dev ->
-      when (dev.serverId) {
-        "living_room_light" -> lower.contains("phòng khách") || lower.contains("đèn khách")
-        "bedroom_light" -> lower.contains("phòng ngủ") || lower.contains("đèn ngủ")
-        "ac" -> lower.contains("điều hòa") || lower.contains("máy lạnh")
-        "fan" -> lower.contains("quạt")
-        "main_door" -> lower.contains("cửa")
-        "alarm_siren" -> lower.contains("còi") || lower.contains("báo động")
-        "garden_pump" -> lower.contains("bơm") || lower.contains("sân vườn")
-        else -> false
-      }
+    val parsed = VoiceCommandParser.parseCommand(cleanCmd, deviceStates)
+    if (parsed.isTimerCommand) {
+      val devId = parsed.targetDeviceId ?: "living_room_light"
+      val targetDevice = devices.firstOrNull { it.serverId == devId } ?: devices.first()
+      val targetState = parsed.targetState ?: true
+      val delaySec = if (parsed.timerDelaySeconds > 0) parsed.timerDelaySeconds else 15
+      scheduleDeviceTimer(targetDevice, targetState, delaySec, cleanCmd)
+      return
     }
 
-    val isTurnOn = lower.contains("bật") || lower.contains("mở") || lower.contains("khởi động")
-    val isTurnOff = lower.contains("tắt") || lower.contains("đóng") || lower.contains("ngắt")
+    val targetDevice = parsed.targetDeviceId?.let { id ->
+      devices.firstOrNull { it.serverId == id }
+    }
 
     if (targetDevice != null) {
       if (targetDevice.tier1Only && selectedTier != 1) {
@@ -646,7 +786,12 @@ fun MainScreen(
         speakOutLoud(reply)
         return
       }
-      val newState = if (isTurnOn) true else if (isTurnOff) false else !(deviceStates[targetDevice.serverId] ?: false)
+      val newState = parsed.targetState ?: !(deviceStates[targetDevice.serverId] ?: false)
+      val serverAction = parsed.serverAction ?: if (targetDevice.serverId == "main_door") {
+        if (newState) "open" else "close"
+      } else {
+        if (newState) "turn_on" else "turn_off"
+      }
       deviceStates[targetDevice.serverId] = newState
       val actionWord = if (targetDevice.serverId == "main_door") {
         if (newState) "mở" else "khóa"
@@ -661,17 +806,44 @@ fun MainScreen(
       scope.launch(Dispatchers.IO) {
         val payload = JSONObject().apply {
           put("device_id", targetDevice.serverId)
-          put("action", if (newState) "turn_on" else "turn_off")
+          put("action", serverAction)
           put("user_name", activeSpeakerName)
           put("tier", selectedTier)
-          put("session_token", activeSessionToken)
+          put("role", roleForTier(selectedTier))
+          put("user_id", userIdForTier(selectedTier))
+          put("email", authEmail.trim().ifBlank { emailForTier(selectedTier) })
+          if (activeSessionToken.isNotBlank()) {
+            put("session_token", activeSessionToken)
+          }
         }.toString()
         callServerHttp("/api/device", "POST", payload)
       }
     } else {
-      val reply = "Đã nhận lệnh: “$cleanCmd”."
+      val reply = "Đang xử lý lệnh: “$cleanCmd”..."
       speakerReply = reply
-      speakOutLoud(reply)
+      scope.launch(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+          put("text", cleanCmd)
+          put("user_name", activeSpeakerName)
+          put("tier", selectedTier)
+          put("role", roleForTier(selectedTier))
+          put("user_id", userIdForTier(selectedTier))
+          put("email", authEmail.trim().ifBlank { emailForTier(selectedTier) })
+          if (activeSessionToken.isNotBlank()) {
+            put("session_token", activeSessionToken)
+          }
+        }.toString()
+        val resStr = callServerHttp("/api/text_command", "POST", payload)
+        withContext(Dispatchers.Main) {
+          val serverReply = resStr?.let {
+            try { JSONObject(it).optString("reply", "") } catch (_: Exception) { "" }
+          }.orEmpty()
+          val finalReply = serverReply.ifBlank { "Đã nhận lệnh: “$cleanCmd”." }
+          speakerReply = finalReply
+          speakOutLoud(finalReply)
+          addHistoryLog("Lệnh: $cleanCmd -> $finalReply")
+        }
+      }
     }
   }
 
@@ -685,6 +857,44 @@ fun MainScreen(
       micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
       return
     }
+    isListeningMic = true
+    micErrorState = false
+    hasVoiceCommandResult = true
+    lastSpokenText = "Đang thu âm & xác thực sinh trắc học giọng nói..."
+    speakerReply = "Đang gửi mẫu âm thanh PCM 16kHz lên /api/voice_command..."
+
+    scope.launch(Dispatchers.IO) {
+      val captured = captureMicPcmAndPitch(900)
+      val pcmB64 = captured.pcm16kBase64
+      val payload = JSONObject().apply {
+        put("pcm16k_b64", pcmB64)
+        put("audio_pcm_b64", pcmB64)
+        put("transcript", voiceInput.trim())
+        put("is_live_mic", true)
+      }.toString()
+      val resStr = callServerHttp("/api/voice_command", "POST", payload)
+      withContext(Dispatchers.Main) {
+        if (resStr != null) {
+          val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
+          val f0Val = res.optDouble("f0_hz", captured.f0Hz)
+          val simVal = res.optDouble("similarity", lastCosineScore)
+          if (f0Val > 0.0) lastDetectedF0 = f0Val
+          if (simVal > 0.0) lastCosineScore = simVal
+          val recTx = res.optString("recognized_text", "").trim()
+          val srvReply = res.optString("reply", res.optString("error", "")).trim()
+          if (recTx.isNotBlank()) {
+            lastSpokenText = recTx
+          } else if (lastSpokenText.startsWith("Đang thu âm")) {
+            lastSpokenText = "Kiểm tra mic trực tiếp (F0=${String.format(Locale.US, "%.1f", lastDetectedF0)}Hz)"
+          }
+          if (srvReply.isNotBlank()) {
+            speakerReply = srvReply
+          }
+          addHistoryLog("Xác thực mic (/api/voice_command): F0=${String.format(Locale.US, "%.1f", lastDetectedF0)}Hz")
+        }
+      }
+    }
+
     try {
       val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -698,11 +908,11 @@ fun MainScreen(
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() { isListeningMic = false }
-        override fun onError(error: Int) { isListeningMic = false; micErrorState = true }
+        override fun onError(error: Int) { isListeningMic = false }
         override fun onResults(results: Bundle?) {
           isListeningMic = false
           val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-          if (!matches.isNullOrEmpty()) {
+          if (!matches.isNullOrEmpty() && matches[0].isNotBlank()) {
             executeVoiceCommand(matches[0], fromLiveMic = true)
           }
         }
@@ -712,7 +922,6 @@ fun MainScreen(
       speechRecognizer.startListening(intent)
     } catch (_: Exception) {
       isListeningMic = false
-      micErrorState = true
     }
   }
 
@@ -776,6 +985,7 @@ fun MainScreen(
                 modifier = Modifier
                   .size(44.dp)
                   .clip(RoundedCornerShape(10.dp))
+                  .semantics { contentDescription = "Quay lại menu Tài khoản" }
                   .clickable { accountSubScreen = "menu" },
                 contentAlignment = Alignment.Center,
               ) {
@@ -791,36 +1001,34 @@ fun MainScreen(
             )
           }
 
-          if (currentTab != 2) {
-            Row(
-              modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(cardBg)
-                .border(1.dp, cardBorder, RoundedCornerShape(999.dp))
-                .clickable {
-                  isOnlineMode = !isOnlineMode
-                  scope.launch(Dispatchers.IO) {
-                    callServerHttp("/api/server_mode", "POST", JSONObject().apply { put("server_connected", isOnlineMode) }.toString())
-                  }
+          Row(
+            modifier = Modifier
+              .clip(RoundedCornerShape(999.dp))
+              .background(cardBg)
+              .border(1.dp, cardBorder, RoundedCornerShape(999.dp))
+              .clickable {
+                isOnlineMode = !isOnlineMode
+                scope.launch(Dispatchers.IO) {
+                  callServerHttp("/api/server_mode", "POST", JSONObject().apply { put("server_connected", isOnlineMode) }.toString())
                 }
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Box(
-                modifier = Modifier
-                  .size(7.dp)
-                  .clip(CircleShape)
-                  .background(if (serverSynced && isOnlineMode) Color(0xFF15803D) else accentRed),
-              )
-              Text(
-                text = if (serverSynced && isOnlineMode) "Đã kết nối" else "Mất kết nối",
-                color = textPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-              )
-            }
+              }
+              .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(
+              modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(if (serverSynced && isOnlineMode) Color(0xFF15803D) else accentRed),
+            )
+            Text(
+              text = if (serverSynced && isOnlineMode) "Đã kết nối" else "Mất kết nối",
+              color = textPrimary,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Medium,
+              maxLines = 1,
+            )
           }
         }
 
@@ -882,14 +1090,22 @@ fun MainScreen(
                     put("action", actWord)
                     put("user_name", activeSpeakerName)
                     put("tier", selectedTier)
-                    put("session_token", activeSessionToken)
+                    put("role", roleForTier(selectedTier))
+                    put("user_id", userIdForTier(selectedTier))
+                    put("email", authEmail.trim().ifBlank { emailForTier(selectedTier) })
+                    if (activeSessionToken.isNotBlank()) {
+                      put("session_token", activeSessionToken)
+                    }
                   }.toString()
                   callServerHttp("/api/device", "POST", payload)
                 }
               }
             },
             activeTimers = activeTimers,
-            onCreateTimerShortcut = { executeVoiceCommand("10 giây nữa bật đèn phòng khách") },
+            onCreateTimerShortcut = {},
+            onCreateSchedule = { dev, targetOn, delaySec ->
+              scheduleDeviceTimer(dev, targetOn, delaySec, "Tạo lịch")
+            },
             accentCyan = accentCyan,
             cardBg = cardBg,
             cardBorder = cardBorder,
@@ -929,7 +1145,26 @@ fun MainScreen(
             accountSubScreen = accountSubScreen,
             onNavigateSubScreen = { accountSubScreen = it },
             selectedTier = selectedTier,
-            onSelectTier = { tier, name -> selectedTier = tier; activeSpeakerName = name },
+            onSelectTier = { tier, name ->
+              selectedTier = tier
+              activeSpeakerName = name
+              addHistoryLog("Đổi vai trò: $name (Tầng $tier)")
+              scope.launch(Dispatchers.IO) {
+                val payload = JSONObject().apply {
+                  put("role", roleForTier(tier))
+                  put("tier", tier)
+                  put("user_id", userIdForTier(tier))
+                  put("email", emailForTier(tier))
+                }.toString()
+                val resStr = callServerHttp("/api/session/role", "POST", payload)
+                if (resStr != null) {
+                  val tok = try { JSONObject(resStr).optString("session_token", "") } catch (_: Exception) { "" }
+                  if (tok.isNotBlank()) {
+                    withContext(Dispatchers.Main) { activeSessionToken = tok }
+                  }
+                }
+              }
+            },
             authEmail = authEmail,
             onAuthEmailChange = { authEmail = it },
             authPassword = authPassword,
@@ -956,12 +1191,14 @@ fun MainScreen(
             lastDetectedF0 = lastDetectedF0,
             lastCosineScore = lastCosineScore,
             lastSyncTime = lastSyncTime,
+            serverUrl = serverUrl,
             onPerformRegister = { performRegisterAccount() },
             onPerformLayer1Login = { performLayer1Login(it) },
             onPerformLayer2OtpVerify = { performLayer2OtpVerify() },
             onUploadVoiceSample = { uploadVoiceToServerForRecognition(null, authEmail) },
             onSubmitAddFamilyEmail = { submitAddFamilyEmail() },
             onLogout = {
+              val oldToken = activeSessionToken
               selectedTier = 3
               activeSpeakerName = "Khách"
               activeSessionToken = ""
@@ -969,8 +1206,15 @@ fun MainScreen(
               authPassword = ""
               authOtpInput = ""
               authStepDone = 0
+              openAuthStep = 1
               authStatusMessage = "Đã đăng xuất tài khoản."
               addHistoryLog("Đã đăng xuất tài khoản")
+              scope.launch(Dispatchers.IO) {
+                val payload = JSONObject().apply {
+                  put("session_token", oldToken)
+                }.toString()
+                callServerHttp("/api/auth3/logout", "POST", payload)
+              }
             },
             onSpeakSamplePhrase = { speakOutLoud("Nhà thông minh xin chào, mở đèn phòng khách và kiểm tra nhiệt độ hôm nay.") },
             onReRecordVoiceSample = { uploadVoiceToServerForRecognition(126.0, authEmail) },
@@ -998,10 +1242,10 @@ fun MainScreen(
           .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        BottomTabItem("Nhà", "home", currentTab == 0, accentCyan, { currentTab = 0 }, Modifier.weight(1f))
-        BottomTabItem("Thiết bị", "grid", currentTab == 1, accentCyan, { currentTab = 1 }, Modifier.weight(1f))
-        BottomTabItem("Giọng nói", "mic", currentTab == 2, accentCyan, { currentTab = 2 }, Modifier.weight(1f))
-        BottomTabItem("Tài khoản", "user", currentTab == 3, accentCyan, { currentTab = 3 }, Modifier.weight(1f))
+        BottomTabItem("Nhà", "home", currentTab == 0, accentCyan, { currentTab = 0; accountSubScreen = "menu" }, Modifier.weight(1f))
+        BottomTabItem("Thiết bị", "grid", currentTab == 1, accentCyan, { currentTab = 1; accountSubScreen = "menu" }, Modifier.weight(1f))
+        BottomTabItem("Giọng nói", "mic", currentTab == 2, accentCyan, { currentTab = 2; accountSubScreen = "menu" }, Modifier.weight(1f))
+        BottomTabItem("Tài khoản", "user", currentTab == 3, accentCyan, { currentTab = 3; accountSubScreen = "menu" }, Modifier.weight(1f))
       }
     }
 
@@ -1010,7 +1254,9 @@ fun MainScreen(
         samplePhrase = "Mở cửa chính cho tôi.",
         onStopRecording = { phrase ->
           showVoiceSheet = false
-          executeVoiceCommand(phrase, fromLiveMic = true)
+          if (phrase.isNotBlank()) {
+            executeVoiceCommand(phrase, fromLiveMic = true)
+          }
         },
         onDismiss = { showVoiceSheet = false },
       )

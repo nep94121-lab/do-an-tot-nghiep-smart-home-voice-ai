@@ -22,7 +22,7 @@
     <symbol id="i-user-plus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></symbol>
   </svg>
 
-  <div class="app">
+  <div class="app auth-page-layout">
     <!-- SHARED NAVIGATION SIDEBAR (8 ROUTES) -->
     <aside class="sidebar">
       <a class="brand" href="/">Nhà thông minh</a>
@@ -86,6 +86,13 @@
         </div>
       </div>
     </main>
+
+    <nav class="mobile-nav" aria-label="Điều hướng di động">
+      <a href="/"><svg class="icon"><use href="#i-home"/></svg>Tổng quan</a>
+      <a href="/login"><svg class="icon"><use href="#i-lock"/></svg>Đăng nhập</a>
+      <a href="/register" class="active"><svg class="icon"><use href="#i-user-plus"/></svg>Đăng ký</a>
+      <a href="/app"><svg class="icon"><use href="#i-grid"/></svg>Ứng dụng</a>
+    </nav>
   </div>
 
   <script src="/static/js/auth_pages.js"></script>

@@ -18,16 +18,30 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import vn.edu.hust.seee.smarthome.ui.main.ForgotPasswordScreen
 import vn.edu.hust.seee.smarthome.ui.main.LineIcon
 import vn.edu.hust.seee.smarthome.ui.main.QrScannerScreen
@@ -65,6 +79,7 @@ fun AccountScreenTab(
   lastDetectedF0: Double,
   lastCosineScore: Double,
   lastSyncTime: String,
+  serverUrl: String = "https://smarthome-20222170.vercel.app",
   onPerformRegister: () -> Unit = {},
   onPerformLayer1Login: (String) -> Unit,
   onPerformLayer2OtpVerify: () -> Unit,
@@ -83,6 +98,12 @@ fun AccountScreenTab(
   textSecondary: Color,
   modifier: Modifier = Modifier,
 ) {
+  val scope = rememberCoroutineScope()
+  var generatedInviteToken by remember { mutableStateOf("") }
+  var generatedInviteUrl by remember { mutableStateOf("") }
+  var generatedInviteStatus by remember { mutableStateOf("") }
+  var isCreatingInvite by remember { mutableStateOf(false) }
+
   Column(
     modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -159,7 +180,7 @@ fun AccountScreenTab(
         }
       }
 
-      // Card Quản lý ("Xác thực", "Lời mời", "Quét mã QR", "Quên mật khẩu", "Cài đặt")
+      // Card Quản lý ("Xác thực", "Lời mời", "Quét mã QR", "Quên mật khẩu", "Nhật ký", "Cài đặt")
       Column(
         modifier = Modifier
           .fillMaxWidth()
@@ -232,6 +253,21 @@ fun AccountScreenTab(
 
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(cardBorder))
 
+        // `P1-03`: Mục Nhật ký có điểm vào từ menu Quản lý
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onNavigateSubScreen("logs") }
+            .padding(vertical = 2.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text("Nhật ký", color = textPrimary, fontSize = 14.sp)
+          Text("›", color = textSecondary, fontSize = 16.sp)
+        }
+
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(cardBorder))
+
         Row(
           modifier = Modifier
             .fillMaxWidth()
@@ -265,16 +301,17 @@ fun AccountScreenTab(
     } else if (accountSubScreen == "forgot_otp") {
       ForgotPasswordScreen(
         initialEmail = authEmail,
+        serverUrl = serverUrl,
         onBack = { onNavigateSubScreen("menu") },
         onComplete = { onNavigateSubScreen("menu") },
       )
     } else if (accountSubScreen == "qr_scanner") {
       QrScannerScreen(
+        serverUrl = serverUrl,
         onCodeScanned = onQrCodeScanned,
         onClose = { onNavigateSubScreen("menu") },
       )
     } else if (accountSubScreen == "auth") {
-      // 12. Android auth: tiến trình dạng chữ "Bước n/3" và progress line mảnh
       Column(
         modifier = Modifier
           .fillMaxWidth()
@@ -289,12 +326,23 @@ fun AccountScreenTab(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(
-            text = "Bước $openAuthStep/3",
-            color = accentCyan,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-          )
+          Row(
+            modifier = Modifier
+              .clip(RoundedCornerShape(8.dp))
+              .semantics { contentDescription = "Quay lại menu Tài khoản" }
+              .clickable { onNavigateSubScreen("menu") }
+              .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            LineIcon("back", accentCyan, 16)
+            Text(
+              text = "Bước $openAuthStep/3",
+              color = accentCyan,
+              fontSize = 13.sp,
+              fontWeight = FontWeight.Medium,
+            )
+          }
           Text(
             text = when (openAuthStep) {
               1 -> "Tài khoản"
@@ -307,7 +355,6 @@ fun AccountScreenTab(
           )
         }
 
-        // Progress line mảnh
         Box(
           modifier = Modifier
             .fillMaxWidth()
@@ -436,7 +483,9 @@ fun AccountScreenTab(
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .clickable { onOpenAuthStepChange(2) },
+              .clickable {
+                if (authStepDone >= 2) onOpenAuthStepChange(2)
+              },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -485,6 +534,14 @@ fun AccountScreenTab(
                 fontWeight = FontWeight.Normal,
               )
             }
+            if (authStatusMessage.isNotBlank()) {
+              Text(
+                text = authStatusMessage,
+                color = authStatusColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+              )
+            }
           }
         }
 
@@ -501,7 +558,9 @@ fun AccountScreenTab(
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .clickable { onOpenAuthStepChange(3) },
+              .clickable {
+                if (authStepDone >= 3) onOpenAuthStepChange(3)
+              },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -548,7 +607,7 @@ fun AccountScreenTab(
           }
         }
 
-        // Nút chính full-width dưới cùng tùy bước: "Tiếp tục" / "Thu âm" / "Hoàn tất"
+        // Nút chính full-width dưới cùng tùy bước (`P0-04`: chỉ chuyển bước khi server trả về ok = true)
         Button(
           onClick = {
             when (openAuthStep) {
@@ -558,11 +617,9 @@ fun AccountScreenTab(
                 } else {
                   onPerformLayer1Login("password")
                 }
-                onOpenAuthStepChange(2)
               }
               2 -> {
                 onUploadVoiceSample()
-                onOpenAuthStepChange(3)
               }
               else -> {
                 if (allowlistTargetEmail.isNotBlank()) {
@@ -618,18 +675,23 @@ fun AccountScreenTab(
               modifier = Modifier.weight(1f),
             )
           }
-        } else if (openAuthStep > 1) {
-          TierChip(
-            label = "Quay lại",
-            selected = false,
-            activeColor = textSecondary,
-            onClick = { onOpenAuthStepChange((openAuthStep - 1).coerceAtLeast(1)) },
-            modifier = Modifier.fillMaxWidth(),
-          )
         }
+        TierChip(
+          label = "Quay lại",
+          selected = false,
+          activeColor = textSecondary,
+          onClick = {
+            if (openAuthStep > 1) {
+              onOpenAuthStepChange(openAuthStep - 1)
+            } else {
+              onNavigateSubScreen("menu")
+            }
+          },
+          modifier = Modifier.fillMaxWidth(),
+        )
       }
     } else if (accountSubScreen == "guest") {
-      // Mời khách: form đơn cột Tên khách -> Thời hạn truy cập -> Quyền sử dụng
+      // Mời khách (`P1-02` & Row 38: gọi /api/auth3/qr/generate và hiển thị mã lời mời / link QR)
       Column(
         modifier = Modifier
           .fillMaxWidth()
@@ -666,16 +728,103 @@ fun AccountScreenTab(
             )
           }
         }
+
+        if (generatedInviteToken.isNotBlank() || generatedInviteStatus.isNotBlank()) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .background(bgDark)
+              .border(1.dp, accentCyan, RoundedCornerShape(12.dp))
+              .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            if (generatedInviteToken.isNotBlank()) {
+              Text(
+                text = "Mã lời mời QR: $generatedInviteToken",
+                color = accentCyan,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
+            if (generatedInviteUrl.isNotBlank()) {
+              Text(
+                text = generatedInviteUrl,
+                color = textPrimary,
+                fontSize = 12.sp,
+              )
+            }
+            if (generatedInviteStatus.isNotBlank()) {
+              Text(
+                text = generatedInviteStatus,
+                color = textSecondary,
+                fontSize = 12.sp,
+              )
+            }
+          }
+        }
+
         Button(
-          onClick = { onNavigateSubScreen("menu") },
+          onClick = {
+            if (!isCreatingInvite) {
+              isCreatingInvite = true
+              generatedInviteStatus = "Đang tạo mã lời mời..."
+              scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                  try {
+                    val conn = (URL("${serverUrl.trimEnd('/')}/api/auth3/qr/generate").openConnection() as HttpURLConnection).apply {
+                      requestMethod = "POST"
+                      connectTimeout = 8000
+                      readTimeout = 8000
+                      doOutput = true
+                      setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    }
+                    val payload = JSONObject().apply {
+                      put("duration", guestQrDuration)
+                      put("target_tier", 3)
+                      put("guest_name", newMemberName.ifBlank { "Khách đến chơi" })
+                      put("role", "ADMIN")
+                      put("user_id", "tuan_anh")
+                      put("email", "nep94121@gmail.com")
+                    }
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val txt = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    if (txt.isNotBlank()) JSONObject(txt) else JSONObject()
+                  } catch (e: Exception) {
+                    JSONObject().apply {
+                      put("ok", false)
+                      put("error", e.message ?: "Lỗi kết nối")
+                    }
+                  }
+                }
+                isCreatingInvite = false
+                if (res.optBoolean("ok", false)) {
+                  generatedInviteToken = res.optString("token", "")
+                  generatedInviteUrl = res.optString("guest_url", "${serverUrl.trimEnd('/')}/guest?token=$generatedInviteToken")
+                  val durLabel = res.optString("duration_label", guestQrDuration)
+                  generatedInviteStatus = "Đã tạo lời mời cho ${newMemberName.ifBlank { "Khách" }} (Thời hạn: $durLabel)"
+                } else {
+                  generatedInviteStatus = res.optString("error", "Không tạo được lời mời.")
+                }
+              }
+            }
+          },
+          enabled = !isCreatingInvite,
           colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
           shape = RoundedCornerShape(10.dp),
           modifier = Modifier.fillMaxWidth().height(44.dp),
         ) {
-          Text("Tạo lời mời", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+          Text(
+            text = if (isCreatingInvite) "Đang tạo..." else "Tạo lời mời",
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+          )
         }
         TierChip(
-          label = "Hủy",
+          label = "Quay lại",
           selected = false,
           activeColor = textSecondary,
           onClick = { onNavigateSubScreen("menu") },
@@ -683,7 +832,7 @@ fun AccountScreenTab(
         )
       }
     } else if (accountSubScreen == "logs") {
-      // Nhật ký: danh sách sự kiện cơ bản
+      // Nhật ký: có nút Quay lại (`P1-01`, `P1-03`)
       Column(
         modifier = Modifier
           .fillMaxWidth()
@@ -693,6 +842,29 @@ fun AccountScreenTab(
           .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Nhật ký hoạt động",
+            color = textPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+          Text(
+            text = "Quay lại",
+            color = accentCyan,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+              .clip(RoundedCornerShape(8.dp))
+              .clickable { onNavigateSubScreen("menu") }
+              .padding(horizontal = 8.dp, vertical = 4.dp),
+          )
+        }
+
         if (historyLogs.isEmpty()) {
           Text(
             text = "Chưa có sự kiện",
@@ -770,7 +942,7 @@ fun AccountScreenTab(
         }
       }
     } else {
-      // Cài đặt
+      // Cài đặt (`P1-01` & Row 58: bổ sung nút Quay lại để thoát màn hình Cài đặt)
       Column(
         modifier = Modifier
           .fillMaxWidth()
@@ -780,12 +952,28 @@ fun AccountScreenTab(
           .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Text(
-          text = "Vai trò thử",
-          color = textPrimary,
-          fontSize = 14.sp,
-          fontWeight = FontWeight.Medium,
-        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Vai trò thử",
+            color = textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+          )
+          Text(
+            text = "Quay lại",
+            color = accentCyan,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+              .clip(RoundedCornerShape(8.dp))
+              .clickable { onNavigateSubScreen("menu") }
+              .padding(horizontal = 8.dp, vertical = 4.dp),
+          )
+        }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -794,6 +982,13 @@ fun AccountScreenTab(
           TierChip("Gia đình", selectedTier == 2, accentCyan, { onSelectTier(2, "Thành viên A") }, Modifier.weight(1f))
           TierChip("Khách", selectedTier == 3, accentCyan, { onSelectTier(3, "Khách C") }, Modifier.weight(1f))
         }
+        TierChip(
+          label = "Quay lại menu Tài khoản",
+          selected = false,
+          activeColor = textSecondary,
+          onClick = { onNavigateSubScreen("menu") },
+          modifier = Modifier.fillMaxWidth(),
+        )
       }
     }
   }

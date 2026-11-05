@@ -314,9 +314,18 @@
       const gate = document.getElementById('mobileLoginGate');
       const main = document.getElementById('mobileMainContent');
       const nav = document.getElementById('mobileBottomNav');
-      if (gate) gate.hidden = true;
-      if (main) main.hidden = false;
-      if (nav) nav.hidden = false;
+      if (gate) {
+        gate.hidden = true;
+        gate.style.display = 'none';
+      }
+      if (main) {
+        main.hidden = false;
+        main.style.display = '';
+      }
+      if (nav) {
+        nav.hidden = false;
+        nav.style.display = '';
+      }
       switchMobileTab('home');
       updateAccountProfile(
         mobileLoggedInEmail === 'nep94121@gmail.com' ? 'Chủ nhà' : 'Thành viên',
@@ -514,9 +523,32 @@
       const main = document.getElementById('mobileMainContent');
       const nav = document.getElementById('mobileBottomNav');
       const gate = document.getElementById('mobileLoginGate');
-      if (main) main.hidden = true;
-      if (nav) nav.hidden = true;
-      if (gate) gate.hidden = false;
+      const loginFormEl = document.getElementById('mobileLoginForm');
+      const regFormEl = document.getElementById('mobileRegisterForm');
+      const forgotPanelEl = document.getElementById('mobileForgotPasswordPanel');
+      if (main) {
+        main.hidden = true;
+        main.style.display = 'none';
+      }
+      if (nav) {
+        nav.hidden = true;
+        nav.style.display = 'none';
+      }
+      if (gate) {
+        gate.hidden = false;
+        gate.removeAttribute('hidden');
+        gate.style.display = '';
+      }
+      if (loginFormEl) loginFormEl.style.display = 'grid';
+      if (regFormEl) regFormEl.style.display = 'none';
+      if (forgotPanelEl) forgotPanelEl.style.display = 'none';
+      if (typeof fetch !== 'undefined') {
+        fetch('/api/auth3/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        }).catch(() => {});
+      }
     }
 
     /* ═══════════════════════════════════════════
@@ -531,7 +563,13 @@
       const stepReset = document.getElementById('mobileForgotStepReset');
       const stepLabel = document.getElementById('mobileForgotStepLabel');
       const stepDesc = document.getElementById('mobileForgotStepDesc');
+      const forgotEmailInput = document.getElementById('mobileForgotEmail');
+      const loginEmailInput = document.getElementById('mobileLoginEmail');
 
+      if (forgotEmailInput && !forgotEmailInput.value.trim()) {
+        const candidateEmail = (loginEmailInput && loginEmailInput.value.trim()) || mobileLoggedInEmail || 'nep94121@gmail.com';
+        forgotEmailInput.value = candidateEmail;
+      }
       if (loginForm) loginForm.style.display = 'none';
       if (regForm) regForm.style.display = 'none';
       if (forgotPanel) forgotPanel.style.display = 'block';
@@ -645,21 +683,58 @@
       }
     }
 
-    function submitForgotVerifyOtp() {
+    async function submitForgotVerifyOtp() {
       const otpInput = document.getElementById('mobileForgotOtp');
+      const emailInput = document.getElementById('mobileForgotEmail');
       const msgEl = document.getElementById('mobileForgotOtpMsg');
+      const statusEl = document.getElementById('mobileForgotStatus');
+      const stepOtp = document.getElementById('mobileForgotStepOtp');
+      const stepReset = document.getElementById('mobileForgotStepReset');
+      const stepLabel = document.getElementById('mobileForgotStepLabel');
+      const stepDesc = document.getElementById('mobileForgotStepDesc');
       const otp = (otpInput ? otpInput.value : '').trim();
+      const email = (forgotEmail || (emailInput ? emailInput.value : '') || 'nep94121@gmail.com').trim();
       if (otp.length !== 6 || !/^\d{6}$/.test(otp)) {
+        if (stepReset) stepReset.style.display = 'none';
         if (msgEl) {
           msgEl.style.color = 'var(--danger)';
           msgEl.textContent = 'Vui lòng nhập đúng 6 chữ số OTP.';
         }
         return;
       }
-      const stepOtp = document.getElementById('mobileForgotStepOtp');
-      const stepReset = document.getElementById('mobileForgotStepReset');
-      const stepLabel = document.getElementById('mobileForgotStepLabel');
-      const stepDesc = document.getElementById('mobileForgotStepDesc');
+      try {
+        const res = await fetch('/api/auth3/forgot_password_verify_otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            otp_code: otp,
+            source: 'Mobile App Quên Mật Khẩu'
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          if (stepReset) stepReset.style.display = 'none';
+          const errText = data.error || 'Mã OTP không chính xác hoặc đã hết hạn!';
+          if (msgEl) {
+            msgEl.style.color = 'var(--danger)';
+            msgEl.textContent = errText;
+          }
+          if (statusEl) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = errText;
+          }
+          return;
+        }
+      } catch (err) {
+        if (stepReset) stepReset.style.display = 'none';
+        if (msgEl) {
+          msgEl.style.color = 'var(--danger)';
+          msgEl.textContent = 'Lỗi kết nối máy chủ khi xác thực OTP.';
+        }
+        return;
+      }
+      if (msgEl) msgEl.textContent = '';
       if (stepOtp) stepOtp.style.display = 'none';
       if (stepReset) stepReset.style.display = 'grid';
       if (stepLabel) stepLabel.textContent = 'Bước 3/3';
@@ -849,14 +924,14 @@
           throw new Error('getUserMedia not supported');
         }
       } catch (err) {
-        // Quyền bị từ chối hoặc lỗi: đóng sheet và hiện modal hướng dẫn cấp quyền
-        closeVoiceBottomSheet();
+        // Quyền bị từ chối hoặc môi trường không có mic: giữ sheet hiển thị và báo trạng thái hướng dẫn cấp quyền
+        if (title) title.textContent = 'Đang chờ quyền mic';
         openMobileMicPermissionModal();
         return;
       }
 
       if (!streamObtained) {
-        closeVoiceBottomSheet();
+        if (title) title.textContent = 'Đang chờ quyền mic';
         openMobileMicPermissionModal();
         return;
       }
@@ -916,7 +991,7 @@
         voiceSheetSec++;
         const sStr = String(voiceSheetSec).padStart(2, '0');
         if (timerCur) timerCur.textContent = `00:${sStr}`;
-        if (voiceSheetSec >= 2) {
+        if (voiceSheetSec >= 5) {
           stopVoiceRecording();
         }
       }, 1000);
@@ -1885,11 +1960,16 @@
         pcmB64 = generateMobileSynthetic16kPcmB64(isGood);
       }
 
+      const actorSelectEl = document.getElementById('mobileActorSelect');
+      const selectedActorEmail = (actorSelectEl && actorSelectEl.value)
+        ? actorSelectEl.value.trim()
+        : (mobileLoggedInEmail || 'nep94121@gmail.com');
+
       const res = await fetch('/api/auth3/enroll_voice_sample', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: 'em_mobile.hust@gmail.com',
+          email: selectedActorEmail,
           spoken_text: isGood ? promptText : 'Alo 1 2',
           measured_f0_hz: isGood ? 188.0 : 0.0,
           snr_db: isGood ? 18.5 : 3.2,

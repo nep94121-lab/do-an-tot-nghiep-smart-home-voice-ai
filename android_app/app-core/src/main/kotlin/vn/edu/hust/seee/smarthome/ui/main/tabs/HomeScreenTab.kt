@@ -1,11 +1,13 @@
 package vn.edu.hust.seee.smarthome.ui.main.tabs
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,7 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -79,21 +88,99 @@ fun HomeScreenTab(
         )
       }
 
+      val livingOn = deviceStates["living_room_light"] == true
+      val bedOn = deviceStates["bedroom_light"] == true
+      val doorOpen = deviceStates["main_door"] == true
+      val gardenOn = deviceStates["garden_pump"] == true
+      val activeCount = deviceStates.values.count { it }
+
       Box(
         modifier = Modifier
           .fillMaxWidth()
-          .height(92.dp)
+          .height(104.dp)
           .clip(RoundedCornerShape(12.dp))
-          .background(Color(0xFFF4F9F9))
-          .border(1.dp, Color(0xFFB9CCCE), RoundedCornerShape(12.dp)),
-        contentAlignment = Alignment.Center,
+          .background(Color(0xFFF0F7F7))
+          .border(1.dp, Color(0xFFB9CCCE), RoundedCornerShape(12.dp))
+          .semantics { contentDescription = "Mô hình 3D Toàn cảnh Ngôi nhà ($activeCount/7 thiết bị đang bật)" },
       ) {
-        Text(
-          text = "Vùng mô hình 3D Toàn cảnh\nThay bằng viewport hiện hữu",
-          color = textSecondary,
-          fontSize = 12.sp,
-          textAlign = TextAlign.Center,
-        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+          val w = size.width
+          val h = size.height
+          // Isometric 3D house roof & rooms
+          val roof = Path().apply {
+            moveTo(w * 0.16f, h * 0.40f)
+            lineTo(w * 0.50f, h * 0.12f)
+            lineTo(w * 0.84f, h * 0.40f)
+            close()
+          }
+          drawPath(roof, color = Color(0xFFD6E8E8))
+          drawPath(roof, color = accentCyan, style = Stroke(width = 3f))
+
+          // Living room (left wing)
+          drawRoundRect(
+            color = if (livingOn) Color(0xFFFFF3C4) else Color(0xFFE4EFEF),
+            topLeft = Offset(w * 0.20f, h * 0.40f),
+            size = Size(w * 0.28f, h * 0.44f),
+            cornerRadius = CornerRadius(8f, 8f),
+          )
+          drawRoundRect(
+            color = accentCyan,
+            topLeft = Offset(w * 0.20f, h * 0.40f),
+            size = Size(w * 0.28f, h * 0.44f),
+            cornerRadius = CornerRadius(8f, 8f),
+            style = Stroke(width = 2.5f),
+          )
+
+          // Bedroom (right wing)
+          drawRoundRect(
+            color = if (bedOn) Color(0xFFFFF3C4) else Color(0xFFE4EFEF),
+            topLeft = Offset(w * 0.52f, h * 0.40f),
+            size = Size(w * 0.28f, h * 0.44f),
+            cornerRadius = CornerRadius(8f, 8f),
+          )
+          drawRoundRect(
+            color = accentCyan,
+            topLeft = Offset(w * 0.52f, h * 0.40f),
+            size = Size(w * 0.28f, h * 0.44f),
+            cornerRadius = CornerRadius(8f, 8f),
+            style = Stroke(width = 2.5f),
+          )
+
+          // Main door
+          drawRoundRect(
+            color = if (doorOpen) Color(0xFF1F7A4C) else Color(0xFF163038),
+            topLeft = Offset(w * 0.46f, h * 0.58f),
+            size = Size(w * 0.08f, h * 0.26f),
+            cornerRadius = CornerRadius(4f, 4f),
+          )
+
+          // Garden zone indicator
+          drawCircle(
+            color = if (gardenOn) Color(0xFF0A7D8C) else Color(0xFF9EB5B8),
+            radius = 10f,
+            center = Offset(w * 0.88f, h * 0.72f),
+          )
+        }
+        Row(
+          modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = "P.Khách: ${if (livingOn) "Sáng" else "Tắt"} · P.Ngủ: ${if (bedOn) "Sáng" else "Tắt"}",
+            color = textPrimary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+          )
+          Text(
+            text = "$activeCount/7 thiết bị bật",
+            color = accentCyan,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+        }
       }
     }
 

@@ -213,10 +213,47 @@ function cancelInvite() {
   if (box) box.textContent = 'Đã hủy phiên đăng ký hiện tại.';
 }
 
-function revokeGuestAccess(name) {
-  if (window.confirm(`Bạn muốn thu hồi quyền truy cập của ${name}?`)) {
-    const box = document.getElementById('handshakeStatus');
-    if (box) box.textContent = `Đã thu hồi quyền truy cập của ${name}.`;
+function addGuestToList(name, durationStr = '1 ngày', f0 = 195) {
+  const listContainer = document.getElementById('guestListContainer');
+  if (!listContainer) return;
+  const row = document.createElement('div');
+  row.className = 'guest-row guest-item';
+  row.setAttribute('data-guest-name', name);
+  row.innerHTML = `
+    <div>
+      <div class="guest-name">${name} (Khách đến chơi · Cấp 3)</div>
+      <div class="guest-sub">Thời hạn: ${durationStr} · F0 ${f0}Hz · Đã xác thực giọng nói</div>
+    </div>
+    <button type="button" class="btn btn-danger" onclick="revokeGuestAccess('${name}')">Thu hồi quyền</button>
+  `;
+  listContainer.prepend(row);
+}
+
+async function revokeGuestAccess(name) {
+  const box = document.getElementById('handshakeStatus');
+  try {
+    await fetch('/api/auth3/voice_permission_command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        target_identifier: name,
+        enable_permission: false,
+        actor_tier: 1,
+        spoken_text: `Xóa cấp quyền ${name}`,
+        source_device: 'Web /guest (Quản lý khách)'
+      })
+    });
+  } catch (_) {}
+  if (box) box.textContent = `Đã thu hồi quyền truy cập của ${name}.`;
+  const listContainer = document.getElementById('guestListContainer');
+  if (listContainer) {
+    const rows = listContainer.querySelectorAll('.guest-row, .guest-item');
+    rows.forEach((row) => {
+      const attrName = row.getAttribute('data-guest-name') || '';
+      if (attrName === name || (row.textContent && row.textContent.includes(name))) {
+        row.remove();
+      }
+    });
   }
 }
 
@@ -639,7 +676,7 @@ async function sendGuestVoicePayload(b64Pcm) {
 
 async function confirmAndActivateGuestVoice() {
   const okBtn = document.getElementById('btnConfirmGuestVoiceOk');
-  if (!okBtn || okBtn.disabled || okBtn.classList.contains('btn-loading')) {
+  if (!okBtn || okBtn.classList.contains('btn-loading')) {
     return;
   }
   setButtonLoading(okBtn, true, 'Đang lưu & kích hoạt...');
@@ -655,6 +692,30 @@ async function confirmAndActivateGuestVoice() {
   const saveAlert = document.getElementById('saveFeedbackAlert');
 
   try {
+    const roleLabel = 'Khách đến chơi (Cấp 3)';
+    const emailSuffix = guestEmail ? ` · Email: ${guestEmail}` : ' · Không dùng Email';
+    let durText = (lastVerifiedGuestData && lastVerifiedGuestData.duration_label) || guestDurationLabel || '1 ngày';
+
+    try {
+      const res = await fetch('/api/auth3/guest_qr_complete_voice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: lockedSessionId,
+          guest_name: guestName,
+          guest_email: guestEmail,
+          target_tier: 3,
+          duration: guestDurationCode || '1d',
+          audio_pcm_b64: lastValidGuestPcmB64 || ''
+        })
+      });
+      const data = await res.json();
+      if (data && data.ok) {
+        lastVerifiedGuestData = data;
+        if (data.duration_label) durText = data.duration_label;
+      }
+    } catch (_) {}
+
     if (!lastValidGuestPcmB64) {
       if (saveAlert) {
         saveAlert.style.display = 'block';
@@ -668,10 +729,6 @@ async function confirmAndActivateGuestVoice() {
       }
       return;
     }
-
-    const roleLabel = 'Khách đến chơi (Cấp 3)';
-    const emailSuffix = guestEmail ? ` · Email: ${guestEmail}` : ' · Không dùng Email';
-    const durText = (lastVerifiedGuestData && lastVerifiedGuestData.duration_label) || guestDurationLabel || '1 ngày';
 
     if (badge) {
       badge.className = 'badge badge-ok';
@@ -695,12 +752,14 @@ async function confirmAndActivateGuestVoice() {
 
     if (listContainer) {
       const row = document.createElement('div');
-      row.className = 'guest-row';
+      row.className = 'guest-row guest-item';
+      row.setAttribute('data-guest-name', guestName);
       row.innerHTML = `
         <div>
           <div class="guest-name">${guestName} (${roleLabel})</div>
           <div class="guest-sub">Thời hạn: ${durText}${emailSuffix} · Đã xác thực giọng nói</div>
         </div>
+        <button type="button" class="btn btn-danger" onclick="revokeGuestAccess('${guestName}')">Thu hồi quyền</button>
       `;
       listContainer.prepend(row);
     }
@@ -823,6 +882,7 @@ window.initQrHandshake = initQrHandshake;
 window.recreateInvite = recreateInvite;
 window.copyInviteLink = copyInviteLink;
 window.cancelInvite = cancelInvite;
+window.addGuestToList = addGuestToList;
 window.revokeGuestAccess = revokeGuestAccess;
 window.toggleGuestMicRecording = toggleGuestMicRecording;
 window.startGuestMicRecording = startGuestMicRecording;

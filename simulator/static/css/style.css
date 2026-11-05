@@ -1006,6 +1006,38 @@ h2,
   .side {
     display: none;
   }
+  .auth-page-layout > .sidebar {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: auto;
+    position: static;
+    padding: 10px 14px;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    gap: 8px;
+  }
+  .auth-page-layout > .sidebar .nav-label {
+    display: none;
+  }
+  .auth-page-layout > .sidebar .nav-list,
+  .auth-page-layout > .sidebar .sidebar-links {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+  .auth-page-layout > .sidebar .nav-list a,
+  .auth-page-layout > .sidebar .sidebar-links a {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
   .content,
   .main {
     padding: 20px 16px 88px;

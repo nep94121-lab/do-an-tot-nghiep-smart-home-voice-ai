@@ -1840,6 +1840,23 @@
   if (btnTabGateRegister) btnTabGateRegister.addEventListener("click", () => switchLoginGateTab("register"));
   if (btnTabGateForgot) btnTabGateForgot.addEventListener("click", () => switchLoginGateTab("forgot"));
 
+  const linkGateForgot = byId("linkGateForgot");
+  if (linkGateForgot) {
+    linkGateForgot.addEventListener("click", (e) => {
+      e.preventDefault();
+      const loginEmailEl = byId("gateLoginEmail");
+      const forgotEmailEl = byId("gateForgotEmail");
+      if (forgotEmailEl && !forgotEmailEl.value.trim() && loginEmailEl && loginEmailEl.value.trim()) {
+        forgotEmailEl.value = loginEmailEl.value.trim();
+      }
+      switchLoginGateTab("forgot");
+    });
+  }
+  const btnBackForgotToLogin = byId("btnBackForgotToLogin");
+  if (btnBackForgotToLogin) {
+    btnBackForgotToLogin.addEventListener("click", () => switchLoginGateTab("login"));
+  }
+
   function setDeviceAreaLockdown(isLocked) {
     const devSec = document.getElementById("secDevices") || document.querySelector(".panel.devices");
     if (!devSec) return;
@@ -2200,11 +2217,34 @@
   if (btnBackForgotStep1) btnBackForgotStep1.addEventListener("click", () => setForgotStep(1));
   const btnGoForgotStep3 = byId("btnGoForgotStep3");
   if (btnGoForgotStep3) {
-    btnGoForgotStep3.addEventListener("click", () => {
+    btnGoForgotStep3.addEventListener("click", async () => {
       const otpEl = byId("gateForgotOtpInput");
+      const emailEl = byId("gateForgotEmail");
       const otp = otpEl ? otpEl.value.trim() : "";
-      if (!otp || otp.length < 6) {
+      const email = (emailEl ? emailEl.value.trim() : "") || "nep94121@gmail.com";
+      if (!otp || otp.length < 6 || !/^\d{6}$/.test(otp)) {
         if (gateStatusBox) gateStatusBox.textContent = "❌ Vui lòng nhập đủ mã OTP 6 số nhận qua Gmail!";
+        return;
+      }
+      try {
+        const res = await fetch("/api/auth3/forgot_password_verify_otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            otp_code: otp,
+            source: "Web Login Gate Quên Mật Khẩu",
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          if (gateStatusBox) {
+            gateStatusBox.textContent = `❌ ${data.error || "Mã OTP không chính xác hoặc đã hết hạn!"}`;
+          }
+          return;
+        }
+      } catch (_) {
+        if (gateStatusBox) gateStatusBox.textContent = "❌ Lỗi kết nối máy chủ khi xác thực OTP.";
         return;
       }
       setForgotStep(3);

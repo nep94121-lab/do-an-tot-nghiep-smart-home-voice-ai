@@ -146,6 +146,66 @@
         }
       });
     }
+
+    const btnResetForgotPassword = document.getElementById('btnResetForgotPassword');
+    if (btnResetForgotPassword) {
+      btnResetForgotPassword.addEventListener('click', async function () {
+        const fEmail = ((forgotEmailInput ? forgotEmailInput.value : '') || (emailInput ? emailInput.value : '')).trim();
+        const otpEl = document.getElementById('forgotOtpInput');
+        const pw1El = document.getElementById('forgotNewPasswordInput');
+        const pw2El = document.getElementById('forgotConfirmPasswordInput');
+        const otp_code = (otpEl ? otpEl.value : '').trim();
+        const new_password = pw1El ? pw1El.value : '';
+        const confirm_password = pw2El ? pw2El.value : '';
+
+        if (!fEmail) {
+          showStatus(forgotStatusBox, 'Vui lòng nhập email tài khoản cần đặt lại mật khẩu.', true);
+          return;
+        }
+        if (otp_code.length !== 6 || !/^\d{6}$/.test(otp_code)) {
+          showStatus(forgotStatusBox, 'Vui lòng nhập đúng mã OTP 6 chữ số.', true);
+          return;
+        }
+        if (!new_password || !confirm_password) {
+          showStatus(forgotStatusBox, 'Vui lòng nhập đầy đủ Mật khẩu mới và Xác nhận lại mật khẩu mới.', true);
+          return;
+        }
+        if (new_password !== confirm_password) {
+          showStatus(forgotStatusBox, 'Hai ô mật khẩu mới không khớp nhau.', true);
+          return;
+        }
+
+        btnResetForgotPassword.disabled = true;
+        btnResetForgotPassword.textContent = 'Đang đặt lại...';
+        try {
+          const resp = await fetch('/api/auth3/forgot_password_reset', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: fEmail,
+              otp_code,
+              new_password,
+              confirm_password,
+              source: 'Web /login (Quên mật khẩu)',
+            }),
+          });
+          const resData = await resp.json();
+          if (resp.ok && resData.ok) {
+            showStatus(forgotStatusBox, resData.message || 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.', false);
+            if (otpEl) otpEl.value = '';
+            if (pw1El) pw1El.value = '';
+            if (pw2El) pw2El.value = '';
+          } else {
+            showStatus(forgotStatusBox, resData.error || 'Mã OTP không chính xác hoặc đã hết hạn.', true);
+          }
+        } catch (err) {
+          showStatus(forgotStatusBox, 'Lỗi kết nối máy chủ.', true);
+        } finally {
+          btnResetForgotPassword.disabled = false;
+          btnResetForgotPassword.textContent = 'Đặt lại mật khẩu mới';
+        }
+      });
+    }
   }
 
   function initRegisterPage() {

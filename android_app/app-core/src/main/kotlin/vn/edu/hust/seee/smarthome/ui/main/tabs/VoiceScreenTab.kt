@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -173,7 +175,10 @@ fun VoiceScreenTab(
           colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
           shape = RoundedCornerShape(12.dp),
           contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-          modifier = Modifier.fillMaxWidth().height(48.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .semantics { contentDescription = "Bắt đầu nói điều khiển giọng nói" },
         ) {
           Row(
             verticalAlignment = Alignment.CenterVertically,

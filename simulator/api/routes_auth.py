@@ -842,6 +842,21 @@ async def api_auth3_forgot_password_send_otp(
     return JSONResponse(sanitize_api_payload(res), status_code=status_code)
 
 
+@router.post("/api/auth3/forgot_password_verify_otp")
+async def api_auth3_forgot_password_verify_otp(payload: dict[str, Any]) -> JSONResponse:
+    """Xác thực mã OTP 6 số ở Bước 2 của luồng Quên mật khẩu trước khi cho phép mở Bước 3."""
+    email = str(payload.get("email", OWNER_EMAIL)).strip()
+    otp_code = str(payload.get("otp_code") or payload.get("otp") or "").strip()
+    source = str(payload.get("source", "Web Quên Mật Khẩu")).strip()
+    res = get_auth_3layer_manager().layer2_verify_otp(
+        email=email,
+        otp_input=otp_code,
+        source=source,
+    )
+    status_code = 200 if res.get("ok") else int(res.get("status_code", 400))
+    return JSONResponse(sanitize_api_payload(res), status_code=status_code)
+
+
 @router.post("/api/auth3/forgot_password_reset")
 async def api_auth3_forgot_password_reset(payload: dict[str, Any]) -> JSONResponse:
     """Xác nhận OTP quên mật khẩu và đặt lại mật khẩu mới (kiểm tra 2 ô mật khẩu)."""
@@ -858,6 +873,41 @@ async def api_auth3_forgot_password_reset(payload: dict[str, Any]) -> JSONRespon
     )
     status_code = 200 if res.get("ok") else int(res.get("status_code", 400))
     return JSONResponse(sanitize_api_payload(res), status_code=status_code)
+
+
+@router.post("/api/auth3/logout")
+async def api_auth3_logout(request: Request, payload: dict[str, Any] | None = None) -> JSONResponse:
+    """Đăng xuất và thu hồi session token hiện tại."""
+    store = get_session_store()
+    token = ""
+    if payload and isinstance(payload, dict):
+        token = str(payload.get("session_token") or "").strip()
+    if not token:
+        auth_hdr = str(request.headers.get("Authorization") or "").strip()
+        if auth_hdr.lower().startswith("bearer "):
+            token = auth_hdr[7:].strip()
+    if not token:
+        token = str(
+            request.cookies.get("sh_session_token")
+            or request.cookies.get("session_token")
+            or ""
+        ).strip()
+    revoked = store.revoke_session(token) if token else False
+    resp = JSONResponse(
+        sanitize_api_payload(
+            {
+                "ok": True,
+                "revoked": revoked,
+                "message": "Đã đăng xuất và đóng phiên làm việc.",
+            }
+        ),
+        status_code=200,
+    )
+    resp.delete_cookie("sh_session_token", path="/")
+    resp.delete_cookie("session_token", path="/")
+    resp.delete_cookie("mobileLoggedIn", path="/")
+    resp.delete_cookie("mobileLoggedInEmail", path="/")
+    return resp
 
 
 @router.post("/api/auth3/layer3_voice")

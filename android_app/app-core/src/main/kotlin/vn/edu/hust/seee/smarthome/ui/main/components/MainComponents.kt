@@ -152,9 +152,9 @@ fun BottomTabItem(
     verticalArrangement = Arrangement.spacedBy(3.dp),
   ) {
     LineIcon(
-      kind = iconKind,
+      name = iconKind,
       tint = if (selected) activeColor else Color(0xFF687A80),
-      sizeDp = 20,
+      size = 20,
     )
     Text(
       text = label,

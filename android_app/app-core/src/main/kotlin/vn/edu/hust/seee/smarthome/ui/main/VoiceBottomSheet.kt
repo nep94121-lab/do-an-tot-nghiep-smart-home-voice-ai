@@ -1,5 +1,10 @@
 package vn.edu.hust.seee.smarthome.ui.main
 
+import android.content.Intent
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -27,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,10 +43,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import vn.edu.hust.seee.smarthome.theme.V1Accent
 import vn.edu.hust.seee.smarthome.theme.V1AccentSoft
@@ -50,11 +60,10 @@ import vn.edu.hust.seee.smarthome.theme.V1Line
 import vn.edu.hust.seee.smarthome.theme.V1Muted
 import vn.edu.hust.seee.smarthome.theme.V1Page
 import vn.edu.hust.seee.smarthome.theme.V1Red
-import kotlin.math.sin
 
 /**
  * M4: Voice Bottom Sheet (np_m4_voice_sheet.html)
- * Modal bottom sheet with scrim background, drag handle, wavecircle, 12-bar waveform, timer, sample phrase, and actions.
+ * Uses real SpeechRecognizer; never auto-executes samplePhrase (`P0-02`), and never shows both pass and fail badges simultaneously (`P2-07`).
  */
 @Composable
 fun VoiceBottomSheet(
@@ -63,21 +72,84 @@ fun VoiceBottomSheet(
   onDismiss: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
-  var recordingSeconds by remember { mutableIntStateOf(3) }
+  val context = LocalContext.current
+  var recordingSeconds by remember { mutableIntStateOf(0) }
   var isRecording by remember { mutableStateOf(true) }
-  var recordingResult by remember { mutableStateOf<String?>("Đạt — đã xác thực · Chủ nhà") }
+  var recognizedSpeech by remember { mutableStateOf("") }
+  var voicePassed by remember { mutableStateOf<Boolean?>(null) }
 
-  // 5-second recording countdown
+  // Real Android SpeechRecognizer lifecycle (`P0-02`)
+  DisposableEffect(isRecording) {
+    var recognizer: SpeechRecognizer? = null
+    if (isRecording) {
+      try {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
+          recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+          recognizer.setRecognitionListener(
+            object : RecognitionListener {
+              override fun onReadyForSpeech(params: Bundle?) {}
+              override fun onBeginningOfSpeech() {}
+              override fun onRmsChanged(rmsdB: Float) {}
+              override fun onBufferReceived(buffer: ByteArray?) {}
+              override fun onEndOfSpeech() {}
+              override fun onError(error: Int) {}
+              override fun onResults(results: Bundle?) {
+                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val first = matches?.firstOrNull()?.trim().orEmpty()
+                if (first.isNotEmpty()) {
+                  recognizedSpeech = first
+                }
+              }
+              override fun onPartialResults(partialResults: Bundle?) {
+                val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val first = matches?.firstOrNull()?.trim().orEmpty()
+                if (first.isNotEmpty()) {
+                  recognizedSpeech = first
+                }
+              }
+              override fun onEvent(eventType: Int, params: Bundle?) {}
+            },
+          )
+          val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+          }
+          recognizer.startListening(intent)
+        }
+      } catch (_: Exception) {
+        // Ignore if SpeechRecognizer service is unavailable on device
+      }
+    }
+    onDispose {
+      try {
+        recognizer?.stopListening()
+        recognizer?.destroy()
+      } catch (_: Exception) {}
+    }
+  }
+
+  // 5-second recording timer
   LaunchedEffect(isRecording) {
     if (isRecording) {
-      while (recordingSeconds < 5) {
+      while (recordingSeconds < 5 && isRecording) {
         delay(1000)
         recordingSeconds += 1
+      }
+      if (recordingSeconds >= 5 && isRecording) {
+        isRecording = false
+        val resolved = VoiceCommandParser.resolveVoiceSheetCommandToExecute(
+          recognizedSpeech = recognizedSpeech,
+          samplePhrase = samplePhrase,
+        )
+        voicePassed = resolved != null
+        if (resolved != null) {
+          onStopRecording(resolved)
+        }
       }
     }
   }
 
-  // Animation for 12 waveform bars
   val infiniteTransition = rememberInfiniteTransition(label = "waveformTransition")
   val pulseAnim by infiniteTransition.animateFloat(
     initialValue = 0.4f,
@@ -130,7 +202,7 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(14.dp))
 
-      // Header Row: Title & Close 'x' button
+      // Header Row: Title & Close 'x' button (`P2-05`)
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -147,6 +219,7 @@ fun VoiceBottomSheet(
           modifier = Modifier
             .size(40.dp)
             .clip(RoundedCornerShape(8.dp))
+            .semantics { contentDescription = "Đóng bảng giọng nói" }
             .clickable { onDismiss() },
           contentAlignment = Alignment.Center,
         ) {
@@ -196,7 +269,7 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(12.dp))
 
-      // Timer Display (e.g. "00:03 / 00:05")
+      // Timer Display
       Row(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.Center,
@@ -218,9 +291,8 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      // Instruction
       Text(
-        text = "Đọc câu mẫu để xác nhận giọng nói",
+        text = if (recognizedSpeech.isNotBlank()) "Đã nghe: “$recognizedSpeech”" else "Nói khẩu lệnh tiếng Việt vào micro",
         color = V1Muted,
         fontSize = 13.sp,
         textAlign = TextAlign.Center,
@@ -228,7 +300,7 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      // Sample phrase card: “Mở cửa chính cho tôi.”
+      // Sample phrase hint card (display-only hint, NEVER auto-executed when speech is empty)
       Box(
         modifier = Modifier
           .fillMaxWidth()
@@ -238,7 +310,7 @@ fun VoiceBottomSheet(
         contentAlignment = Alignment.Center,
       ) {
         Text(
-          text = "“$samplePhrase”",
+          text = "Gợi ý: “$samplePhrase”",
           color = V1Ink,
           fontSize = 14.sp,
           fontWeight = FontWeight.Medium,
@@ -255,15 +327,32 @@ fun VoiceBottomSheet(
       ) {
         Button(
           onClick = {
-            isRecording = false
-            onStopRecording(samplePhrase)
+            if (isRecording) {
+              isRecording = false
+              val resolved = VoiceCommandParser.resolveVoiceSheetCommandToExecute(
+                recognizedSpeech = recognizedSpeech,
+                samplePhrase = samplePhrase,
+              )
+              voicePassed = resolved != null
+              if (resolved != null) {
+                onStopRecording(resolved)
+              } else {
+                // Close sheet without executing samplePhrase when no real speech was recognized (`P0-02`)
+                onDismiss()
+              }
+            } else {
+              recordingSeconds = 0
+              recognizedSpeech = ""
+              voicePassed = null
+              isRecording = true
+            }
           },
           colors = ButtonDefaults.buttonColors(containerColor = V1Accent),
           shape = RoundedCornerShape(10.dp),
           modifier = Modifier.fillMaxWidth().height(44.dp),
         ) {
           Text(
-            text = if (isRecording) "Dừng thu" else "Tiếp tục",
+            text = if (isRecording) "Dừng thu" else "Thu lại",
             color = Color.White,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
@@ -289,54 +378,76 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(14.dp))
 
-      // Result validation line
+      // Result validation line (`P2-07`: NEVER show both pass and fail badges simultaneously!)
       Box(
         modifier = Modifier
           .fillMaxWidth()
           .height(1.dp)
-          .background(V1Line)
+          .background(V1Line),
       )
 
       Spacer(modifier = Modifier.height(10.dp))
 
-      Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          Box(
-            modifier = Modifier
-              .size(6.dp)
-              .clip(CircleShape)
-              .background(Color(0xFF15803D))
-          )
-          Text(
-            text = "Đạt — đã xác thực · Chủ nhà",
-            color = Color(0xFF15803D),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-          )
+      when (voicePassed) {
+        true -> {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(
+              modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF15803D)),
+            )
+            Text(
+              text = "Đạt — đã nhận diện giọng nói · Chủ nhà",
+              color = Color(0xFF15803D),
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Medium,
+            )
+          }
         }
-
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          Box(
-            modifier = Modifier
-              .size(6.dp)
-              .clip(CircleShape)
-              .background(V1Red)
-          )
-          Text(
-            text = "Chưa đạt — âm thanh quá ngắn · Thu lại",
-            color = V1Red,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Normal,
-          )
+        false -> {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(
+              modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(V1Red),
+            )
+            Text(
+              text = "Chưa đạt — chưa nhận diện được giọng nói · Vui lòng nói rõ lệnh",
+              color = V1Red,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Medium,
+            )
+          }
+        }
+        null -> {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(
+              modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(V1Accent),
+            )
+            Text(
+              text = "Đang lắng nghe giọng nói thực tế qua micro...",
+              color = V1Muted,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Normal,
+            )
+          }
         }
       }
 

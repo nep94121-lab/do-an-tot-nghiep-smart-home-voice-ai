@@ -99,6 +99,19 @@
         <div id="handshakeStatus" class="status-box">Nhập Họ tên, Email và thu âm giọng nói ở trên để kích hoạt quyền Khách Cấp 3.</div>
       </div>
 
+      <div class="section-divider">
+        <h2>4. Danh sách khách đang cấp quyền</h2>
+        <div id="guestListContainer">
+          <div class="guest-row guest-item" data-guest-name="Khách C">
+            <div>
+              <div class="guest-name">Khách C (Khách đến chơi · Cấp 3)</div>
+              <div class="guest-sub">Thời hạn: 1 ngày · Đã xác thực giọng nói</div>
+            </div>
+            <button type="button" class="btn btn-danger" onclick="revokeGuestAccess('Khách C')">Thu hồi quyền</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Khung ẩn giữ tương thích ngược 100% với các selector DOM cũ -->
       <div id="guestLegacyCompatContainer" hidden>
         <div id="guestQrSvgBox"></div>
@@ -129,7 +142,6 @@
           <button type="button" onclick="verifyGuestEmailOtp()">Xác nhận</button>
         </div>
         <div id="emailVerifyResult"></div>
-        <div id="guestListContainer"></div>
       </div>
     </section>
   </main>
