@@ -751,24 +751,23 @@ class EngineRulesMixin:
         t_low = t_clean.lower()
 
         if self.current_tier >= 3:
-            who_lbl = "Khách (Tầng 3)" if self.current_tier == 3 else "Người lạ (Không có trong Flash)"
-            deny_offline_voice = (
-                f"🚫 [CHẶN GIỌNG NÓI OFFLINE - TINY-DSP 16ms]: Khi mất kết nối Server, bộ nhớ Flash của mạch ESP8266 "
-                f"chỉ duyệt giọng Chủ nhà (Tầng 1) và Thành viên gia đình (Tầng 2)! {who_lbl} không được phép điều khiển thiết bị khi Offline."
+            who_lbl = "Khách (Tầng 3)" if self.current_tier == 3 else "Người lạ"
+            deny_offline_local = (
+                f"Mạch ESP8266 đang ngoại tuyến (không hỗ trợ nhận dạng giọng nói phần cứng). "
+                f"{who_lbl} không được phép điều khiển qua máy chủ khi mất kết nối."
             )
             await self.emit({
                 "type": "rbac_blocked",
-                "action": "offline_voice_tier_blocked",
+                "action": "offline_local_tier_blocked",
                 "role": self.current_role,
                 "tier": self.current_tier,
-                "reason": deny_offline_voice,
+                "reason": deny_offline_local,
             })
             return {
                 "ok": False,
-                "error": deny_offline_voice,
-                "exact_spoken_reply": deny_offline_voice,
-                "reply": deny_offline_voice,
-                "offline_dsp_ms": 16.4,
+                "error": deny_offline_local,
+                "exact_spoken_reply": deny_offline_local,
+                "reply": deny_offline_local,
             }
 
         t1_aliases = dict(self._get_user_pool("tuan_anh").get("aliases", {}))

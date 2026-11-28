@@ -251,21 +251,13 @@ class SmartHomeMQTTBridge:
         return act_pkt
 
     async def publish_enrollment_blink(self, device_id: str, pulse_ms: int = 350) -> dict[str, Any]:
-        """Xuất bản tin MQTT `smarthome/cmd/enroll_blink` để ESP8266 nháy đèn báo hiệu bắt đầu thu âm 3-2-1."""
-        pin_info = ESP8266_PIN_MAP.get(device_id, {"pin": "D0", "gpio": 16})
-        return await self.publish(
-            topic="smarthome/cmd/enroll_blink",
-            payload={
-                "device_id": device_id,
-                "pin": pin_info["pin"],
-                "gpio": pin_info["gpio"],
-                "pulse_ms": pulse_ms,
-                "reason": "Tín hiệu đếm 3-2-1 bắt đầu thu âm cấp quyền giọng nói",
-            },
-            qos=1,
-            retain=False,
-            direction="SERVER -> ESP8266",
-        )
+        """Đã gỡ bỏ nháy enroll_blink trên D0 (R1/Q3): D0 chỉ thuần đèn phòng khách."""
+        return {
+            "ok": False,
+            "disabled": True,
+            "device_id": device_id,
+            "reason": "enroll_blink_removed_hw17",
+        }
 
     async def sync_pools_to_esp8266_flash(
         self,
@@ -278,12 +270,7 @@ class SmartHomeMQTTBridge:
         """
         replica_payload = {
             "synced_at": round(time.time(), 2),
-            "offline_voice_policy": "TIER_1_AND_2_ONLY (Chặn Tầng 3 Khách & Người lạ, Tiny-DSP ~16ms)",
-            "offline_voiceprints_t1_t2": [
-                {"user_id": "tuan_anh", "name": "Nguyễn Tuấn Anh", "tier": 1, "f0_hz": 170.2, "centroid_hz": 1271.7, "tolerance_hz": 24.0},
-                {"user_id": "thanh_vien_a", "name": "Thành viên A", "tier": 2, "f0_hz": 182.5, "centroid_hz": 1410.0, "tolerance_hz": 24.0},
-                {"user_id": "thanh_vien_b", "name": "Thành viên B", "tier": 2, "f0_hz": 195.0, "centroid_hz": 1520.0, "tolerance_hz": 24.0},
-            ],
+            "offline_policy": "LOCAL_HTTP_BASIC_ONLY (Không hỗ trợ nhận dạng giọng nói phần cứng trên ESP8266)",
             "timers_count": len(timers),
             "timers": [
                 {

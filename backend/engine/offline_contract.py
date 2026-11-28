@@ -39,7 +39,14 @@ SERVER_BACKOFF_MAX_MS: int = 30000
 SERVER_BACKOFF_MULTIPLIER: int = 2
 
 HEARTBEAT_INTERVAL_MS: int = 3000
-OFFLINE_LED_CYCLE_MS: int = 4000
+STATUS_LED_PIN: str = "SD3"
+STATUS_LED_GPIO: int = 10
+STATUS_LED_ACTIVE_HIGH: bool = True
+OFFLINE_DISCONNECT_BEEP_ENABLED: bool = False
+OFFLINE_D0_BLINK_ENABLED: bool = False
+HARDWARE_VOICE_AUDIO_ENABLED: bool = False
+# Legacy symbol retained as 0 so older imports do not crash (D0 double-blink removed; replaced by dedicated SD3/GPIO10 status LED).
+OFFLINE_LED_CYCLE_MS: int = 0
 
 # ---------------------------------------------------------------------------
 # Registry-Derived Allowed / Forbidden Actions & Safe Defaults
@@ -162,6 +169,12 @@ def get_offline_contract_summary() -> dict[str, Any]:
         "siren_max_offline_run_ms": SIREN_MAX_OFFLINE_RUN_MS,
         "speaker_amp_idle_tail_ms": SPEAKER_AMP_IDLE_TAIL_MS,
         "heartbeat_interval_ms": HEARTBEAT_INTERVAL_MS,
+        "status_led_pin": STATUS_LED_PIN,
+        "status_led_gpio": STATUS_LED_GPIO,
+        "status_led_active_high": STATUS_LED_ACTIVE_HIGH,
+        "offline_disconnect_beep_enabled": OFFLINE_DISCONNECT_BEEP_ENABLED,
+        "offline_d0_blink_enabled": OFFLINE_D0_BLINK_ENABLED,
+        "hardware_voice_audio_enabled": HARDWARE_VOICE_AUDIO_ENABLED,
         "offline_led_cycle_ms": OFFLINE_LED_CYCLE_MS,
         "wifi_backoff_initial_ms": WIFI_BACKOFF_INITIAL_MS,
         "wifi_backoff_max_ms": WIFI_BACKOFF_MAX_MS,
@@ -191,6 +204,12 @@ __all__ = [
     "SERVER_BACKOFF_MAX_MS",
     "SERVER_BACKOFF_MULTIPLIER",
     "HEARTBEAT_INTERVAL_MS",
+    "STATUS_LED_PIN",
+    "STATUS_LED_GPIO",
+    "STATUS_LED_ACTIVE_HIGH",
+    "OFFLINE_DISCONNECT_BEEP_ENABLED",
+    "OFFLINE_D0_BLINK_ENABLED",
+    "HARDWARE_VOICE_AUDIO_ENABLED",
     "OFFLINE_LED_CYCLE_MS",
     "is_offline_action_allowed",
     "is_offline_action_forbidden",

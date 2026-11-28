@@ -89,6 +89,14 @@ from backend.voice.vad_vietnamese import (
     VietnameseVADStreamFilter,
     is_vietnamese_speech,
 )
+from backend.voice.wake_word_gate import (
+    WAKE_FOLLOWUP_WINDOW_SEC,
+    WakeDecision,
+    WakeSessionState,
+    evaluate_wake_gate,
+    get_wake_session_state,
+    is_closing_phrase,
+)
 from backend.voice_auth import VoiceAuthManager
 from backend.voice_config import OWNER_ID
 
@@ -97,6 +105,8 @@ CHUNK_MS = 20
 CHUNK_SAMPLES = 16000 * CHUNK_MS // 1000  # 320 mẫu
 PCM_FRAME_BYTES = CHUNK_SAMPLES * 2  # 640 bytes
 SILENCE = b"\x00\x00" * CHUNK_SAMPLES
+WAKE_TOOL_GRACE_WITH_TX_SEC = 0.18
+WAKE_TOOL_GRACE_NO_TX_SEC = 0.35
 
 KEY = load_key()
 
@@ -282,6 +292,18 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self._mic_in_flight_queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=100)
         self._live_pcm_tx_queue: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=400)
         self._pcm_tx_task: asyncio.Task[None] | None = None
+        self._wake_session_key: str = self._compute_wake_session_key()
+        self._wake_state: WakeSessionState = get_wake_session_state(self._wake_session_key)
+        self._turn_wake_state: str = "PENDING"
+        self._turn_wake_initialized: bool = False
+        self._turn_wake_variant: str = ""
+        self._turn_wake_decision: str = ""
+        self._turn_wake_is_typed: bool = False
+        self._wake_pending_tools: list[tuple[Any, float]] = []
+        self._wake_pending_in_tx: list[dict[str, Any]] = []
+        self._wake_pending_out_tx: list[tuple[str, str]] = []
+        self._wake_pending_audio: list[tuple[bytes, float]] = []
+        self._wake_tool_resolve_task: asyncio.Task[None] | None = None
         self._bind_actor_to_engine()
         # Chỉ tự động đưa vào _ACTIVE_BRIDGES nếu là WebSocket thật (không phải Mock trong unit test)
         is_mock_ws = hasattr(self.ws, "assert_called") or hasattr(self.ws, "assert_awaited") or hasattr(self.ws, "_mock_return_value")
@@ -290,6 +312,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
 
     def close(self) -> None:
         self._closed = True
+        self._clear_wake_turn_buffers()
         if self in _ACTIVE_BRIDGES:
             _ACTIVE_BRIDGES.remove(self)
 
@@ -445,7 +468,16 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                 if self._is_cached_actor_fresh()
                 else await asyncio.to_thread(self._resolve_ws_session)
             )
-        filtered = filter_ws_event_for_session(payload, ws_sess, broadcast=broadcast)
+        if not broadcast and ptype in ("wake_status", "wake_ignored"):
+            if (
+                ws_sess is None
+                or not getattr(ws_sess, "is_authenticated", False)
+                or ws_sess.is_expired()
+            ):
+                return
+            filtered = dict(payload)
+        else:
+            filtered = filter_ws_event_for_session(payload, ws_sess, broadcast=broadcast)
         if filtered is None:
             return
         payload = filtered
@@ -490,6 +522,335 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                 _PENDING_AUDIT_TASKS.add(task)
                 task.add_done_callback(_discard_audit_task)
 
+    def _compute_wake_session_key(self) -> str:
+        sess = getattr(self, "ws_session", None)
+        if sess is not None and getattr(sess, "is_authenticated", False):
+            skey = str(
+                getattr(sess, "token_hash", "")
+                or getattr(sess, "session_id", "")
+                or getattr(sess, "user_id", "")
+                or ""
+            ).strip()
+            if skey:
+                return skey
+        return f"ws:{id(self)}"
+
+    def _resolve_current_wake_state(self) -> WakeSessionState:
+        key = self._compute_wake_session_key()
+        if key != self._wake_session_key:
+            self._wake_session_key = key
+            self._wake_state = get_wake_session_state(key)
+        return self._wake_state
+
+    def _has_pending_confirmation(self) -> bool:
+        if bool(getattr(self.engine, "pending_rule", None)):
+            return True
+        if bool(getattr(self.engine, "pending_reset_confirmation", False)):
+            return True
+        try:
+            from backend.automation_repo import get_pending_confirmation
+
+            actor_uid = str(
+                getattr(self.ws_session, "user_id", "")
+                or getattr(self.engine, "_current_user_id", "")
+                or ""
+            ).strip()
+            if actor_uid and actor_uid.lower() not in ("unknown", "anonymous"):
+                pending, _ = get_pending_confirmation(
+                    owner_user_id=actor_uid,
+                    session_key=f"live:{actor_uid}",
+                )
+                if pending is not None:
+                    return True
+                skey = self._compute_wake_session_key()
+                if skey and not skey.startswith("ws:"):
+                    pending2, _ = get_pending_confirmation(
+                        owner_user_id=actor_uid,
+                        session_key=skey,
+                    )
+                    if pending2 is not None:
+                        return True
+        except Exception:
+            pass
+        return False
+
+    def _clear_wake_turn_buffers(self) -> None:
+        if self._wake_tool_resolve_task is not None and not self._wake_tool_resolve_task.done():
+            self._wake_tool_resolve_task.cancel()
+        self._wake_tool_resolve_task = None
+        self._wake_pending_tools.clear()
+        self._wake_pending_in_tx.clear()
+        self._wake_pending_out_tx.clear()
+        self._wake_pending_audio.clear()
+
+    def _reset_wake_turn_state(self, *, force_accepted: bool = False, is_typed: bool = False) -> None:
+        self._clear_wake_turn_buffers()
+        self._turn_wake_is_typed = bool(is_typed)
+        self._turn_wake_variant = ""
+        self._turn_wake_decision = ""
+        if force_accepted:
+            self._turn_wake_state = "ACCEPTED"
+            self._turn_wake_initialized = True
+        else:
+            self._turn_wake_state = "PENDING"
+            self._turn_wake_initialized = False
+
+    def _ensure_turn_wake_initialized(self) -> str:
+        if self._turn_wake_initialized:
+            return self._turn_wake_state
+        self._turn_wake_initialized = True
+        st = self._resolve_current_wake_state()
+        if st.is_followup_open():
+            self._turn_wake_state = "ACCEPTED"
+            self._turn_wake_decision = WakeDecision.ACCEPTED_FOLLOWUP.value
+            self._turn_wake_variant = st.last_wake_variant
+        else:
+            # Keep PENDING even when pending_confirmation is active so unrelated non-Jeb
+            # background/TV speech is NEVER pre-accepted before input_transcription verifies
+            # either 'Jeb' or a confirmation/cancellation reply ("ừ/có/đồng ý/không/hủy").
+            self._turn_wake_state = "PENDING"
+            self._turn_wake_decision = ""
+        return self._turn_wake_state
+
+    async def _execute_and_respond_tool_calls(
+        self,
+        session: Any,
+        tool_items: list[tuple[Any, float]],
+    ) -> None:
+        fn_responses = []
+        pending_tool_ws_events: list[dict[str, Any]] = []
+        for fc, call_ts in tool_items:
+            if self._current_turn_echo_suppressed:
+                fn_responses.append(
+                    types.FunctionResponse(
+                        id=fc.id,
+                        name=fc.name,
+                        response={"result": {"ok": False, "echo_suppressed": True, "silent": True}},
+                    )
+                )
+                continue
+            if self.turn_first_tool_ts is None:
+                self.turn_first_tool_ts = call_ts
+            t_anchor = self.speech_end_ts or call_ts
+            tool_ms = max(1, round((call_ts - t_anchor) * 1000))
+            desc = f"{fc.name}({json.dumps(dict(fc.args or {}), ensure_ascii=False)})"
+            self.turn_tools_called.append(desc)
+
+            exec_result = await self.handle_tool_call(fc)
+
+            result_no_snap = (
+                {k: v for k, v in exec_result.items() if k != "snapshot"}
+                if isinstance(exec_result, dict)
+                else exec_result
+            )
+            pending_tool_ws_events.append({
+                "type": "tool_call_executed",
+                "name": fc.name,
+                "args": dict(fc.args or {}),
+                "result": result_no_snap,
+                "tool_ms": tool_ms,
+            })
+
+            if (
+                fc.name == "control_device"
+                and isinstance(exec_result, dict)
+                and exec_result.get("ok")
+                and not exec_result.get("rbac_blocked")
+            ):
+                compact_res = {
+                    "ok": True,
+                    "device_id": exec_result.get("device_id"),
+                    "state": exec_result.get("state"),
+                    "requires_confirmation": bool(exec_result.get("requires_confirmation", False)),
+                    "confirmed": bool(exec_result.get("confirmed", False)),
+                    "executed": bool(exec_result.get("executed", False)),
+                    "pending_id": exec_result.get("pending_id"),
+                    "exact_spoken_reply": exec_result.get("exact_spoken_reply"),
+                    "instruction_for_ai": exec_result.get("instruction_for_ai"),
+                }
+            else:
+                compact_res = result_no_snap
+            fn_responses.append(
+                types.FunctionResponse(
+                    id=fc.id,
+                    name=fc.name,
+                    response={"result": compact_res},
+                )
+            )
+        if fn_responses:
+            try:
+                await session.send_tool_response(function_responses=fn_responses)
+            except Exception:
+                pass
+        for ev in pending_tool_ws_events:
+            await self.send_ws_json(ev)
+
+    async def _reject_held_tool_calls(self, session: Any) -> None:
+        held = list(self._wake_pending_tools)
+        self._wake_pending_tools.clear()
+        if not held:
+            return
+        fn_responses = [
+            types.FunctionResponse(
+                id=fc.id,
+                name=fc.name,
+                response={
+                    "result": {
+                        "ok": False,
+                        "ignored": True,
+                        "silent": True,
+                        "instruction_for_ai": "Người dùng chưa gọi tên Jeb. Giữ im lặng hoàn toàn, không trả lời.",
+                    }
+                },
+            )
+            for fc, _ts in held
+        ]
+        try:
+            await session.send_tool_response(function_responses=fn_responses)
+        except Exception:
+            pass
+
+    async def _emit_audio_chunk_payload(self, pcm_bytes: bytes, chunk_ts: float) -> None:
+        if self.turn_audio_chunk_ts:
+            gap_ms = round((chunk_ts - self.turn_audio_chunk_ts[-1]) * 1000.0, 1)
+            self.turn_chunk_gaps_ms.append(gap_ms)
+            if gap_ms > self.turn_max_chunk_gap_ms:
+                self.turn_max_chunk_gap_ms = gap_ms
+            if gap_ms > 300.0:
+                self.turn_stutter_count += 1
+        self.turn_audio_chunk_ts.append(chunk_ts)
+        self.echo_guard.note_ai_audio_chunk(len(pcm_bytes), sample_rate=24000, pcm_bytes=pcm_bytes)
+        first_metrics_ev: dict[str, Any] | None = None
+        if self.turn_first_audio_ts is None:
+            self.turn_first_audio_ts = chunk_ts
+            t_anchor = self.speech_end_ts or chunk_ts
+            audio_ms = max(1, round((chunk_ts - t_anchor) * 1000))
+            tool_ms = (
+                max(1, round((self.turn_first_tool_ts - t_anchor) * 1000))
+                if self.turn_first_tool_ts
+                else None
+            )
+            lead_ms = (
+                round((self.turn_first_audio_ts - self.turn_first_tool_ts) * 1000)
+                if self.turn_first_tool_ts
+                else None
+            )
+            first_metrics_ev = {
+                "type": "first_audio_metrics",
+                "tool_ms": tool_ms,
+                "audio_ms": audio_ms,
+                "lead_ms": lead_ms,
+            }
+        b64_pcm = base64.b64encode(pcm_bytes).decode("ascii")
+        await self.send_ws_json({
+            "type": "audio_chunk",
+            "pcm24k_b64": b64_pcm,
+        })
+        if first_metrics_ev is not None:
+            await self.send_ws_json(first_metrics_ev)
+
+    async def _accept_and_flush_wake_buffers(
+        self,
+        session: Any,
+        *,
+        variant: str,
+        decision: str,
+        closed_window: bool = False,
+    ) -> None:
+        if self._wake_tool_resolve_task is not None and not self._wake_tool_resolve_task.done():
+            self._wake_tool_resolve_task.cancel()
+        self._wake_tool_resolve_task = None
+
+        self._turn_wake_state = "ACCEPTED"
+        self._turn_wake_initialized = True
+        self._turn_wake_variant = variant
+        self._turn_wake_decision = decision
+
+        st = self._resolve_current_wake_state()
+        if closed_window:
+            st.close_followup()
+            st.last_decision = decision
+            await self.send_ws_json({
+                "type": "wake_status",
+                "active": False,
+                "followup_sec": 0,
+                "variant": variant,
+            })
+        else:
+            st.open_followup(window_sec=WAKE_FOLLOWUP_WINDOW_SEC, variant=variant)
+            st.last_decision = decision
+            await self.send_ws_json({
+                "type": "wake_status",
+                "active": True,
+                "followup_sec": int(WAKE_FOLLOWUP_WINDOW_SEC),
+                "variant": variant,
+            })
+
+        pending_in = list(self._wake_pending_in_tx)
+        self._wake_pending_in_tx.clear()
+        for ev_in in pending_in:
+            await self.send_ws_json(ev_in)
+
+        pending_tools = list(self._wake_pending_tools)
+        self._wake_pending_tools.clear()
+        if pending_tools:
+            await self._execute_and_respond_tool_calls(session, pending_tools)
+
+        pending_out = list(self._wake_pending_out_tx)
+        self._wake_pending_out_tx.clear()
+        for seg_clean, full_out_clean in pending_out:
+            self.echo_guard.record_ai_utterance(full_out_clean)
+            await self.send_ws_json({
+                "type": "output_transcription",
+                "text": seg_clean,
+                "full_text": full_out_clean,
+            })
+
+        pending_audio = list(self._wake_pending_audio)
+        self._wake_pending_audio.clear()
+        for pcm_b, c_ts in pending_audio:
+            await self._emit_audio_chunk_payload(pcm_b, c_ts)
+
+    def _schedule_pending_tool_resolution(self, session: Any) -> None:
+        if self._wake_tool_resolve_task is not None and not self._wake_tool_resolve_task.done():
+            return
+        delay_sec = WAKE_TOOL_GRACE_WITH_TX_SEC if self.turn_in_tx else WAKE_TOOL_GRACE_NO_TX_SEC
+
+        async def _resolve_after_grace() -> None:
+            try:
+                await asyncio.sleep(delay_sec)
+                if self._closed or self.gemini_session is not session:
+                    return
+                if self._turn_wake_state == "PENDING" and self._wake_pending_tools:
+                    full_txt = "".join(self.turn_in_tx).strip()
+                    if full_txt:
+                        st = self._resolve_current_wake_state()
+                        res = evaluate_wake_gate(
+                            full_txt,
+                            is_voice=True,
+                            session_state=st,
+                            has_pending_confirmation=self._has_pending_confirmation(),
+                            mutate_state=False,
+                        )
+                        if res.allowed:
+                            await self._accept_and_flush_wake_buffers(
+                                session,
+                                variant=res.matched_variant,
+                                decision=res.decision.value,
+                            )
+                            return
+                    self._turn_wake_state = "REJECTED"
+                    self._wake_pending_in_tx.clear()
+                    self._wake_pending_out_tx.clear()
+                    self._wake_pending_audio.clear()
+                    await self._reject_held_tool_calls(session)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                pass
+
+        self._wake_tool_resolve_task = asyncio.create_task(_resolve_after_grace())
+
     def _reset_turn_metrics(self, anchor_ts: float | None = None) -> None:
         self.speech_end_ts = anchor_ts or time.perf_counter()
         self.turn_first_tool_ts = None
@@ -502,6 +863,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self.turn_out_tx.clear()
         self.turn_tools_called.clear()
         self._current_turn_echo_suppressed = False
+        self._reset_wake_turn_state()
 
     async def _sync_rules_context_to_gemini(self, event_note: str, send_to_model: bool = False) -> None:
         prompt_now = build_system_instruction(self.engine)
@@ -631,154 +993,151 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                 now = time.perf_counter()
 
                                 if msg.tool_call and msg.tool_call.function_calls:
-                                    fn_responses = []
-                                    pending_tool_ws_events: list[dict[str, Any]] = []
-                                    for fc in msg.tool_call.function_calls:
-                                        if self._current_turn_echo_suppressed:
-                                            fn_responses.append(
-                                                types.FunctionResponse(
-                                                    id=fc.id,
-                                                    name=fc.name,
-                                                    response={"result": {"ok": False, "echo_suppressed": True, "silent": True}},
-                                                )
-                                            )
-                                            continue
-                                        if self.turn_first_tool_ts is None:
-                                            self.turn_first_tool_ts = now
-                                        t_anchor = self.speech_end_ts or now
-                                        tool_ms = max(1, round((now - t_anchor) * 1000))
-                                        desc = f"{fc.name}({json.dumps(dict(fc.args or {}), ensure_ascii=False)})"
-                                        self.turn_tools_called.append(desc)
-
-                                        exec_result = await self.handle_tool_call(fc)
-
-                                        result_no_snap = (
-                                            {k: v for k, v in exec_result.items() if k != "snapshot"}
-                                            if isinstance(exec_result, dict)
-                                            else exec_result
-                                        )
-                                        pending_tool_ws_events.append({
-                                            "type": "tool_call_executed",
-                                            "name": fc.name,
-                                            "args": dict(fc.args or {}),
-                                            "result": result_no_snap,
-                                            "tool_ms": tool_ms,
-                                        })
-
-                                        if (
-                                            fc.name == "control_device"
-                                            and isinstance(exec_result, dict)
-                                            and exec_result.get("ok")
-                                            and not exec_result.get("rbac_blocked")
-                                        ):
-                                            compact_res = {
-                                                "ok": True,
-                                                "device_id": exec_result.get("device_id"),
-                                                "state": exec_result.get("state"),
-                                                "requires_confirmation": bool(exec_result.get("requires_confirmation", False)),
-                                                "confirmed": bool(exec_result.get("confirmed", False)),
-                                                "executed": bool(exec_result.get("executed", False)),
-                                                "pending_id": exec_result.get("pending_id"),
-                                                "exact_spoken_reply": exec_result.get("exact_spoken_reply"),
-                                                "instruction_for_ai": exec_result.get("instruction_for_ai"),
-                                            }
-                                        else:
-                                            compact_res = result_no_snap
-                                        fn_responses.append(
+                                    wake_st = self._ensure_turn_wake_initialized()
+                                    if self._current_turn_echo_suppressed:
+                                        fn_responses = [
                                             types.FunctionResponse(
                                                 id=fc.id,
                                                 name=fc.name,
-                                                response={"result": compact_res},
+                                                response={"result": {"ok": False, "echo_suppressed": True, "silent": True}},
                                             )
+                                            for fc in msg.tool_call.function_calls
+                                        ]
+                                        try:
+                                            await session.send_tool_response(function_responses=fn_responses)
+                                        except Exception:
+                                            pass
+                                    elif wake_st == "REJECTED":
+                                        fn_responses = [
+                                            types.FunctionResponse(
+                                                id=fc.id,
+                                                name=fc.name,
+                                                response={
+                                                    "result": {
+                                                        "ok": False,
+                                                        "ignored": True,
+                                                        "silent": True,
+                                                        "instruction_for_ai": "Người dùng chưa gọi tên Jeb. Giữ im lặng hoàn toàn, không trả lời.",
+                                                    }
+                                                },
+                                            )
+                                            for fc in msg.tool_call.function_calls
+                                        ]
+                                        try:
+                                            await session.send_tool_response(function_responses=fn_responses)
+                                        except Exception:
+                                            pass
+                                    elif wake_st == "PENDING":
+                                        full_in_now = "".join(self.turn_in_tx).strip()
+                                        res_tc = (
+                                            evaluate_wake_gate(
+                                                full_in_now,
+                                                is_voice=True,
+                                                session_state=self._resolve_current_wake_state(),
+                                                has_pending_confirmation=self._has_pending_confirmation(),
+                                                mutate_state=False,
+                                            )
+                                            if full_in_now
+                                            else None
                                         )
-                                    try:
-                                        await session.send_tool_response(function_responses=fn_responses)
-                                    except Exception:
-                                        pass
-                                    for ev in pending_tool_ws_events:
-                                        await self.send_ws_json(ev)
+                                        if res_tc is not None and res_tc.allowed:
+                                            for fc in msg.tool_call.function_calls:
+                                                self._wake_pending_tools.append((fc, now))
+                                            await self._accept_and_flush_wake_buffers(
+                                                session,
+                                                variant=res_tc.matched_variant,
+                                                decision=res_tc.decision.value,
+                                            )
+                                        else:
+                                            for fc in msg.tool_call.function_calls:
+                                                self._wake_pending_tools.append((fc, now))
+                                            self._schedule_pending_tool_resolution(session)
+                                    else:
+                                        await self._execute_and_respond_tool_calls(
+                                            session,
+                                            [(fc, now) for fc in msg.tool_call.function_calls],
+                                        )
 
                                 sc = msg.server_content
                                 if sc:
                                     if sc.input_transcription and sc.input_transcription.text:
+                                        self._ensure_turn_wake_initialized()
                                         txt = sc.input_transcription.text
                                         self.turn_in_tx.append(txt)
                                         full_in_txt = "".join(self.turn_in_tx).strip()
                                         is_echo, _echo_score, _echo_reason = self.echo_guard.check_echo_transcript(full_in_txt)
                                         if is_echo:
                                             self._current_turn_echo_suppressed = True
+                                            self._clear_wake_turn_buffers()
                                         elif not self._current_turn_echo_suppressed:
-                                            await self.send_ws_json({
+                                            in_ev = {
                                                 "type": "input_transcription",
                                                 "text": txt,
                                                 "full_text": full_in_txt,
-                                            })
+                                            }
+                                            if self._turn_wake_state == "PENDING":
+                                                res_wake = evaluate_wake_gate(
+                                                    full_in_txt,
+                                                    is_voice=True,
+                                                    session_state=self._resolve_current_wake_state(),
+                                                    has_pending_confirmation=self._has_pending_confirmation(),
+                                                    mutate_state=False,
+                                                )
+                                                self._wake_pending_in_tx.append(in_ev)
+                                                if res_wake.allowed:
+                                                    await self._accept_and_flush_wake_buffers(
+                                                        session,
+                                                        variant=res_wake.matched_variant,
+                                                        decision=res_wake.decision.value,
+                                                        closed_window=res_wake.closed_window,
+                                                    )
+                                            elif self._turn_wake_state == "ACCEPTED":
+                                                await self.send_ws_json(in_ev)
 
                                     if sc.output_transcription and sc.output_transcription.text:
                                         if not self._current_turn_echo_suppressed:
-                                            from backend.voice.vietnamese_policy import ensure_vietnamese_reply
+                                            wake_st = self._ensure_turn_wake_initialized()
+                                            if wake_st != "REJECTED":
+                                                from backend.voice.vietnamese_policy import ensure_vietnamese_reply
 
-                                            txt = sc.output_transcription.text
-                                            self.turn_out_tx.append(txt)
-                                            raw_full_out = sanitize_spoken_vietnamese_text("".join(self.turn_out_tx).strip())
-                                            full_out_clean = ensure_vietnamese_reply(raw_full_out) if raw_full_out else ""
-                                            if full_out_clean:
-                                                self.echo_guard.record_ai_utterance(full_out_clean)
-                                                seg_clean = sanitize_spoken_vietnamese_text(txt) or txt
-                                                await self.send_ws_json({
-                                                    "type": "output_transcription",
-                                                    "text": ensure_vietnamese_reply(seg_clean),
-                                                    "full_text": full_out_clean,
-                                                })
+                                                txt = sc.output_transcription.text
+                                                self.turn_out_tx.append(txt)
+                                                raw_full_out = sanitize_spoken_vietnamese_text("".join(self.turn_out_tx).strip())
+                                                full_out_clean = ensure_vietnamese_reply(raw_full_out) if raw_full_out else ""
+                                                if full_out_clean:
+                                                    seg_clean = sanitize_spoken_vietnamese_text(txt) or txt
+                                                    seg_vi = ensure_vietnamese_reply(seg_clean)
+                                                    if wake_st == "PENDING":
+                                                        self._wake_pending_out_tx.append((seg_vi, full_out_clean))
+                                                    else:
+                                                        self.echo_guard.record_ai_utterance(full_out_clean)
+                                                        await self.send_ws_json({
+                                                            "type": "output_transcription",
+                                                            "text": seg_vi,
+                                                            "full_text": full_out_clean,
+                                                        })
 
                                     if sc.model_turn and sc.model_turn.parts:
                                         for part in sc.model_turn.parts:
                                             if part.inline_data and part.inline_data.data:
                                                 if self._current_turn_echo_suppressed:
                                                     continue
+                                                wake_st = self._ensure_turn_wake_initialized()
+                                                if wake_st == "REJECTED":
+                                                    continue
                                                 chunk_ts = time.perf_counter()
-                                                if self.turn_audio_chunk_ts:
-                                                    gap_ms = round((chunk_ts - self.turn_audio_chunk_ts[-1]) * 1000.0, 1)
-                                                    self.turn_chunk_gaps_ms.append(gap_ms)
-                                                    if gap_ms > self.turn_max_chunk_gap_ms:
-                                                        self.turn_max_chunk_gap_ms = gap_ms
-                                                    if gap_ms > 300.0:
-                                                        self.turn_stutter_count += 1
-                                                self.turn_audio_chunk_ts.append(chunk_ts)
-                                                self.echo_guard.note_ai_audio_chunk(len(part.inline_data.data), sample_rate=24000, pcm_bytes=part.inline_data.data)
-                                                first_metrics_ev: dict[str, Any] | None = None
-                                                if self.turn_first_audio_ts is None:
-                                                    self.turn_first_audio_ts = chunk_ts
-                                                    t_anchor = self.speech_end_ts or chunk_ts
-                                                    audio_ms = max(1, round((chunk_ts - t_anchor) * 1000))
-                                                    tool_ms = (
-                                                        max(1, round((self.turn_first_tool_ts - t_anchor) * 1000))
-                                                        if self.turn_first_tool_ts
-                                                        else None
-                                                    )
-                                                    lead_ms = (
-                                                        round((self.turn_first_audio_ts - self.turn_first_tool_ts) * 1000)
-                                                        if self.turn_first_tool_ts
-                                                        else None
-                                                    )
-                                                    first_metrics_ev = {
-                                                        "type": "first_audio_metrics",
-                                                        "tool_ms": tool_ms,
-                                                        "audio_ms": audio_ms,
-                                                        "lead_ms": lead_ms,
-                                                    }
-                                                b64_pcm = base64.b64encode(part.inline_data.data).decode("ascii")
-                                                await self.send_ws_json({
-                                                    "type": "audio_chunk",
-                                                    "pcm24k_b64": b64_pcm,
-                                                })
-                                                if first_metrics_ev is not None:
-                                                    await self.send_ws_json(first_metrics_ev)
+                                                if wake_st == "PENDING":
+                                                    self._wake_pending_audio.append((part.inline_data.data, chunk_ts))
+                                                else:
+                                                    await self._emit_audio_chunk_payload(part.inline_data.data, chunk_ts)
 
                                     if sc.interrupted:
                                         self.echo_guard.clear_ai_playback()
                                         self._current_turn_echo_suppressed = False
-                                        await self.send_ws_json({"type": "interrupted"})
+                                        was_rejected = self._turn_wake_state == "REJECTED"
+                                        self._reset_wake_turn_state()
+                                        if not was_rejected:
+                                            await self.send_ws_json({"type": "interrupted"})
 
                                     if sc.turn_complete and (
                                         self.turn_first_audio_ts is not None or self.turn_first_tool_ts is None
@@ -791,7 +1150,67 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                             self.turn_in_tx.clear()
                                             self.turn_out_tx.clear()
                                             self.turn_tools_called.clear()
+                                            self._reset_wake_turn_state()
                                             continue
+
+                                        if self._turn_wake_state == "PENDING":
+                                            full_in_final = "".join(self.turn_in_tx).strip()
+                                            if full_in_final:
+                                                res_final = evaluate_wake_gate(
+                                                    full_in_final,
+                                                    is_voice=True,
+                                                    session_state=self._resolve_current_wake_state(),
+                                                    has_pending_confirmation=self._has_pending_confirmation(),
+                                                    mutate_state=False,
+                                                )
+                                                if res_final.allowed:
+                                                    await self._accept_and_flush_wake_buffers(
+                                                        session,
+                                                        variant=res_final.matched_variant,
+                                                        decision=res_final.decision.value,
+                                                    )
+
+                                        if self._turn_wake_state != "ACCEPTED":
+                                            self._turn_wake_state = "REJECTED"
+                                            if self._wake_pending_tools:
+                                                await self._reject_held_tool_calls(session)
+                                            self._clear_wake_turn_buffers()
+                                            self.turn_in_tx.clear()
+                                            self.turn_out_tx.clear()
+                                            self.turn_tools_called.clear()
+                                            self._resolve_current_wake_state().last_decision = (
+                                                WakeDecision.REJECTED_NO_WAKE.value
+                                            )
+                                            await self.send_ws_json({
+                                                "type": "wake_ignored",
+                                                "silent": True,
+                                            })
+                                            self._reset_wake_turn_state()
+                                            continue
+
+                                        st_wake = self._resolve_current_wake_state()
+                                        heard_final = "".join(self.turn_in_tx).strip()
+                                        if not self._turn_wake_is_typed:
+                                            if heard_final and is_closing_phrase(heard_final):
+                                                st_wake.close_followup()
+                                                await self.send_ws_json({
+                                                    "type": "wake_status",
+                                                    "active": False,
+                                                    "followup_sec": 0,
+                                                })
+                                            else:
+                                                var_final = self._turn_wake_variant or st_wake.last_wake_variant
+                                                st_wake.open_followup(
+                                                    window_sec=WAKE_FOLLOWUP_WINDOW_SEC,
+                                                    variant=var_final,
+                                                )
+                                                await self.send_ws_json({
+                                                    "type": "wake_status",
+                                                    "active": True,
+                                                    "followup_sec": int(WAKE_FOLLOWUP_WINDOW_SEC),
+                                                    "variant": var_final,
+                                                })
+
                                         self.ai_turns_completed += 1
                                         t_anchor = self.speech_end_ts or now
                                         tool_ms = (
@@ -817,7 +1236,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                             self.echo_guard.record_ai_utterance(clean_said)
                                         await self.send_ws_json({
                                             "type": "turn_complete",
-                                            "heard": "".join(self.turn_in_tx).strip(),
+                                            "heard": heard_final,
                                             "said": clean_said,
                                             "tools": list(self.turn_tools_called),
                                             "tool_ms": tool_ms,
@@ -828,6 +1247,16 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                             "max_chunk_gap_ms": round(self.turn_max_chunk_gap_ms, 1),
                                             "stutter_count": int(self.turn_stutter_count),
                                         })
+                                        self.turn_in_tx.clear()
+                                        self.turn_out_tx.clear()
+                                        self.turn_tools_called.clear()
+                                        self.turn_first_tool_ts = None
+                                        self.turn_first_audio_ts = None
+                                        self.turn_audio_chunk_ts.clear()
+                                        self.turn_chunk_gaps_ms.clear()
+                                        self.turn_max_chunk_gap_ms = 0.0
+                                        self.turn_stutter_count = 0
+                                        self._reset_wake_turn_state()
                 except asyncio.CancelledError:
                     raise
                 except Exception:
@@ -956,7 +1385,8 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
 
                 buf = bytearray(first)
                 saw_stream_end = False
-                while len(buf) < 3200 and not self._live_pcm_tx_queue.empty():
+                # Send available queued PCM promptly without waiting for 100ms coalescing
+                while len(buf) < PCM_FRAME_BYTES * 2 and not self._live_pcm_tx_queue.empty():
                     try:
                         nxt = self._live_pcm_tx_queue.get_nowait()
                     except asyncio.QueueEmpty:
@@ -1249,6 +1679,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                     if mtype == "barge_in":
                         self.echo_guard.clear_ai_playback()
                         self._current_turn_echo_suppressed = False
+                        self._reset_wake_turn_state()
                         await self.send_ws_json({"type": "interrupted"})
 
                     elif mtype == "mic_chunk":
@@ -1269,8 +1700,15 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                         )
 
                     elif mtype == "send_text":
-                        text = str(msg.get("text", "")).strip()
-                        if text:
+                        raw_text = str(msg.get("text", "")).strip()
+                        if raw_text:
+                            wake_typed = evaluate_wake_gate(
+                                raw_text,
+                                is_voice=False,
+                                session_state=self._resolve_current_wake_state(),
+                                mutate_state=False,
+                            )
+                            text = wake_typed.cleaned_text or raw_text
                             is_echo, _echo_score, _echo_reason = self.echo_guard.check_echo_transcript(text)
                             if is_echo:
                                 continue
@@ -1278,6 +1716,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                 self.engine.current_role == "UNKNOWN" or self.engine.current_tier >= 4
                             )
                             self._reset_turn_metrics(anchor_ts=time.perf_counter())
+                            self._reset_wake_turn_state(force_accepted=True, is_typed=True)
                             self.turn_in_tx.append(text)
                             await self.send_ws_json({
                                 "type": "input_transcription",
@@ -1627,6 +2066,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
             pass
         finally:
             self._closed = True
+            self._clear_wake_turn_buffers()
             recv_task.cancel()
             timer_tick_task.cancel()
             if self._pcm_tx_task:

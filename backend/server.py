@@ -124,7 +124,7 @@ _configure_rotating_file_logging()
 app = FastAPI(
     title="Smart Home Voice AI Simulator",
     description="Nhà thông minh điều khiển giọng nói tiếng Việt với Gemini 3.8 Live & NodeMCU ESP8266",
-    version="3.8.0",
+    version="3.9.0",
 )
 
 app.add_middleware(
@@ -645,7 +645,7 @@ def _resolve_deployment_version_info() -> dict[str, Any]:
         "commit_sha": commit_sha,
         "short_sha": commit_sha[:7] if commit_sha and commit_sha != "unknown" else commit_sha,
         "branch": branch,
-        "version": "3.8.0",
+        "version": "3.9.0",
         "voice_model": MODEL,
         "single_voice": "Aoede",
     }
