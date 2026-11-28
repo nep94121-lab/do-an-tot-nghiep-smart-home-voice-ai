@@ -1,11 +1,11 @@
 /*
  * ============================================================================
- * BẢN MÔ PHỎNG WOKWI SIMULATOR (10 CHÂN KHÓA CỨNG — 6 THIẾT BỊ + 3 CẢM BIẾN)
+ * BẢN MÔ PHỎNG WOKWI SIMULATOR (11 CHÂN KHÓA CỨNG — 6 THIẾT BỊ + 3 CẢM BIẾN + 1 LED TRẠNG THÁI)
  * Đồ án Tốt nghiệp: Smart Home Voice AI — Nguyễn Tuấn Anh (HUST SEEE)
  *
- * Khớp 100% mạch PCB Hub 1 lớp 100x80mm (NodeMCU ESP8266 v2 Amica):
+ * Khớp 100% mạch PCB Hub 1 lớp 100x80mm (NodeMCU ESP8266 v2 Amica, flash_mode=dio):
  *  D0=GPIO16, D1=GPIO5, D2=GPIO4, D3=GPIO0, D4=GPIO2,
- *  D5=GPIO14, D6=GPIO12, D7=GPIO13, D8=GPIO15, A0=ADC0
+ *  D5=GPIO14, D6=GPIO12, D7=GPIO13, D8=GPIO15, A0=ADC0, SD3=GPIO10 (LED trạng thái D4 + R11 220R)
  *
  * Tích hợp chính sách an toàn ngoại tuyến (Session S2 — Addendum A2/A3):
  *  - Chia sẻ hằng số với `../esp8266_smarthome/offline_safety_config.h`
@@ -33,39 +33,42 @@
 #define WOKWI_SIREN_MAX_OFFLINE_RUN_MS    30000UL
 #define WOKWI_SOIL_PUMP_ON_THRESHOLD_PCT  40.0f
 #define WOKWI_SOIL_PUMP_OFF_THRESHOLD_PCT 70.0f
-#define WOKWI_OFFLINE_LED_CYCLE_MS        4000UL
-#define WOKWI_OFFLINE_LED_PULSE_MS        120UL
-#define WOKWI_OFFLINE_LED_GAP_MS          160UL
+#define WOKWI_PIN_STATUS_LED_GPIO         10
 static const char* WOKWI_REPLY_DOOR_FORBIDDEN_VI =
     "Đang mất kết nối máy chủ, tuyệt đối không được phép mở cửa chính.";
 static const char* WOKWI_REPLY_CUSTOM_FORBIDDEN_VI =
     "Đang ngoại tuyến, chỉ hỗ trợ các lệnh bật tắt cơ bản cố định, không hỗ trợ lệnh tùy chỉnh hay đặt lịch.";
+inline bool wokwiComputeStatusLedOn(bool wifiConnected, bool serverReachable) {
+  return !(wifiConnected && serverReachable);
+}
 #else
 #define WOKWI_PUMP_MAX_CONTINUOUS_RUN_MS  smarthome::offline::PUMP_MAX_CONTINUOUS_RUN_MS
 #define WOKWI_SIREN_MAX_OFFLINE_RUN_MS    smarthome::offline::SIREN_MAX_OFFLINE_RUN_MS
 #define WOKWI_SOIL_PUMP_ON_THRESHOLD_PCT  smarthome::offline::SOIL_PUMP_ON_THRESHOLD_PCT
 #define WOKWI_SOIL_PUMP_OFF_THRESHOLD_PCT smarthome::offline::SOIL_PUMP_OFF_THRESHOLD_PCT
-#define WOKWI_OFFLINE_LED_CYCLE_MS        smarthome::offline::OFFLINE_LED_CYCLE_MS
-#define WOKWI_OFFLINE_LED_PULSE_MS        smarthome::offline::OFFLINE_LED_PULSE_MS
-#define WOKWI_OFFLINE_LED_GAP_MS          smarthome::offline::OFFLINE_LED_GAP_MS
+#define WOKWI_PIN_STATUS_LED_GPIO         smarthome::offline::PIN_STATUS_LED_GPIO
 static const char* WOKWI_REPLY_DOOR_FORBIDDEN_VI =
     smarthome::offline::REPLY_DOOR_OPEN_FORBIDDEN_VI;
 static const char* WOKWI_REPLY_CUSTOM_FORBIDDEN_VI =
     smarthome::offline::REPLY_CUSTOM_FORBIDDEN_VI;
+inline bool wokwiComputeStatusLedOn(bool wifiConnected, bool serverReachable) {
+  return smarthome::offline::computeStatusLedOn(wifiConnected, serverReachable);
+}
 #endif
 
-// Hợp đồng 10 chân khóa cứng trên NodeMCU ESP8266 v2 Amica:
-#define PIN_LIVING_LIGHT     16  // D0 (GPIO 16) - Đèn phòng khách qua R1 220R
-#define PIN_MAIN_DOOR_SERVO  5   // D1 (GPIO 5)  - Servo SG90 Cửa chính
-#define PIN_DHT11            4   // D2 (GPIO 4)  - Cảm biến DHT11 (kèm R3 10k pull-up)
-#define PIN_AUDIO_PWM        0   // D3 (GPIO 0)  - PWM Audio ra PAM8403 qua R4 10k pull-up, C4 10uF 16V, R5/R6 2.2k, C5 10nF (IDLE = INPUT)
-#define PIN_BEDROOM_LIGHT    2   // D4 (GPIO 2)  - Đèn phòng ngủ Active-LOW (3.3V -> R2 220R -> LED -> D4, R7 10k pull-up)
+// Hợp đồng 11 chân khóa cứng trên NodeMCU ESP8266 v2 Amica:
+#define PIN_LIVING_LIGHT     16  // D0  (GPIO 16) - Đèn phòng khách qua R1 220R
+#define PIN_MAIN_DOOR_SERVO  5   // D1  (GPIO 5)  - Servo SG90 Cửa chính
+#define PIN_DHT11            4   // D2  (GPIO 4)  - Cảm biến DHT11 (kèm R3 10k pull-up)
+#define PIN_AUDIO_PWM        0   // D3  (GPIO 0)  - Dự phòng PWM Audio ra PAM8403 (luôn giữ INPUT an toàn boot)
+#define PIN_BEDROOM_LIGHT    2   // D4  (GPIO 2)  - Đèn phòng ngủ Active-LOW (3.3V -> R2 220R -> LED -> D4, R7 10k pull-up)
 #define BEDROOM_LED_ACTIVE_LOW true
-#define PIN_KY037_DO         14  // D5 (GPIO 14) - Cảm biến âm thanh KY-037 DO
-#define PIN_GARDEN_PUMP      12  // D6 (GPIO 12) - Relay 1 (Xanh) Máy bơm + D1 1N4007 + C2 470uF
-#define PIN_SPEAKER_AMP      13  // D7 (GPIO 13) - Relay 2 (Đỏ Opto, COM/NO -> +5V) Nguồn PAM8403 + C6 100nF
-#define PIN_ALARM_SIREN      15  // D8 (GPIO 15) - Còi 5V qua R10 1k -> Q1 S8050 (NPN), R9 10k pull-down -> GND, D2 1N4007
-#define PIN_SOIL_MOISTURE    A0  // A0 (ADC0)    - Cảm biến Độ ẩm Đất LM393 (3.3V) + C7 100nF
+#define PIN_KY037_DO         14  // D5  (GPIO 14) - Cảm biến âm thanh KY-037 DO (chỉ phát hiện vỗ tay/tiếng động)
+#define PIN_GARDEN_PUMP      12  // D6  (GPIO 12) - Relay 1 (Xanh) Máy bơm + D1 1N4007 + C2 470uF
+#define PIN_SPEAKER_AMP      13  // D7  (GPIO 13) - Relay 2 (Đỏ Opto, công tắc thủ công) Nguồn PAM8403 + C6/C9
+#define PIN_ALARM_SIREN      15  // D8  (GPIO 15) - Còi 5V qua R10 1k -> Q1 S8050 (NPN), R9 10k pull-down -> GND, D2 1N4007
+#define PIN_SOIL_MOISTURE    A0  // A0  (ADC0)    - Cảm biến Độ ẩm Đất LM393 (3.3V) + C7 100nF
+#define PIN_STATUS_LED       10  // SD3 (GPIO 10) - LED đỏ 5mm D4 báo mất kết nối (Active-HIGH qua R11 220R, flash_mode=dio)
 
 Servo doorServo;
 bool livingLightState = false;
@@ -223,9 +226,13 @@ void handleWokwiOfflineCommand(String cmd, unsigned long nowMs) {
 }
 
 void setup() {
+  // Bat ngay LED trang thai D4 (SD3/GPIO10) sang lien tuc trong che do mo phong ngoai tuyen
+  digitalWrite(PIN_STATUS_LED, HIGH);
+  pinMode(PIN_STATUS_LED, OUTPUT);
+
   Serial.begin(115200);
   Serial.println("====================================================");
-  Serial.println(" KHOI DONG MACH SMART HOME ESP8266 (6+3 LOCKED PINOUT)");
+  Serial.println(" KHOI DONG MACH SMART HOME ESP8266 (6+3+STATUS_LED)");
   Serial.println(" Sinh vien: Nguyen Tuan Anh - HUST SEEE");
   Serial.println("====================================================");
 
@@ -246,7 +253,7 @@ void setup() {
   doorServo.attach(PIN_MAIN_DOOR_SERVO, 500, 2400);
   doorServo.write(0);
 
-  // Power-On Self Test (6 thiết bị + 3 cảm biến)
+  // Power-On Self Test (6 thiết bị + 3 cảm biến + 1 LED trạng thái D4)
   Serial.println("[TEST 1] Bat Den Phong Khach (D0=16 Active-HIGH) & Den Phong Ngu (D4=2 Active-LOW)...");
   digitalWrite(PIN_LIVING_LIGHT, HIGH);
   digitalWrite(PIN_BEDROOM_LIGHT, BEDROOM_LED_ACTIVE_LOW ? LOW : HIGH);
@@ -254,14 +261,8 @@ void setup() {
   digitalWrite(PIN_LIVING_LIGHT, LOW);
   digitalWrite(PIN_BEDROOM_LIGHT, BEDROOM_LED_ACTIVE_LOW ? HIGH : LOW);
 
-  Serial.println("[TEST 2] Bat Relay 2 PAM8403 (D7=13, +5V COM/NO) & phat chuong PWM (D3=0 qua C4 10uF 16V)...");
-  digitalWrite(PIN_SPEAKER_AMP, HIGH);
-  delay(20);
-  tone(PIN_AUDIO_PWM, 1180, 90);
-  delay(110);
-  tone(PIN_AUDIO_PWM, 1560, 110);
-  delay(120);
-  noTone(PIN_AUDIO_PWM);
+  Serial.println("[TEST 2] Kiem tra LED trang thai D4 (SD3/GPIO10 Active-HIGH, sang lien tuc khi ngoai tuyen), D3=INPUT, D7=OFF...");
+  digitalWrite(PIN_STATUS_LED, wokwiComputeStatusLedOn(false, false) ? HIGH : LOW);
   pinMode(PIN_AUDIO_PWM, INPUT);
   digitalWrite(PIN_SPEAKER_AMP, LOW);
 
@@ -278,18 +279,14 @@ void setup() {
   Serial.println("[TEST 5 - A2] Kiem tra tu choi lenh hen gio/tuy chinh ngoai tuyen:");
   handleWokwiOfflineCommand("hen gio bat den phong khach 5 phut", offlineBootMs);
 
-  Serial.println("WOKWI_POST_OK: 6_DEVICES_3_SENSORS");
+  Serial.println("WOKWI_POST_OK: 6_DEVICES_3_SENSORS_STATUS_LED");
 }
 
 void loop() {
   unsigned long now = millis();
 
-  // Chỉ báo LED kép ngoại tuyến không chặn trên D0 (2x120ms mỗi 4000ms)
-  unsigned long ledElapsed = (now - offlineBootMs) % WOKWI_OFFLINE_LED_CYCLE_MS;
-  bool ledPulse = (ledElapsed < WOKWI_OFFLINE_LED_PULSE_MS) ||
-                  (ledElapsed >= (WOKWI_OFFLINE_LED_PULSE_MS + WOKWI_OFFLINE_LED_GAP_MS) &&
-                   ledElapsed < (2UL * WOKWI_OFFLINE_LED_PULSE_MS + WOKWI_OFFLINE_LED_GAP_MS));
-  digitalWrite(PIN_LIVING_LIGHT, (ledPulse ? !livingLightState : livingLightState) ? HIGH : LOW);
+  // LED trạng thái chuyên dụng D4 (SD3/GPIO10): sáng liên tục khi mất kết nối / ngoại tuyến
+  digitalWrite(PIN_STATUS_LED, wokwiComputeStatusLedOn(false, false) ? HIGH : LOW);
 
   // Bộ hẹn giờ an toàn cục bộ: tự ngắt bơm sau 120s và còi ngoại tuyến sau 30s
   if (gardenPumpState && pumpStartedMs > 0 && (now - pumpStartedMs >= WOKWI_PUMP_MAX_CONTINUOUS_RUN_MS)) {

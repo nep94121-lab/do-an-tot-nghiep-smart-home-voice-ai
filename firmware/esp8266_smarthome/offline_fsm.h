@@ -3,8 +3,8 @@
 
 /*
  * ============================================================================
- * Máy trạng thái ngoại tuyến (OfflineFsm), ExponentialBackoff, chỉ báo LED/Bíp
- * không chặn và hàng đợi đồng bộ lại (Addendum A1–A4).
+ * Máy trạng thái ngoại tuyến (OfflineFsm), ExponentialBackoff, logic LED trạng
+ * thái chuyên dụng (SD3/GPIO10) và hàng đợi đồng bộ lại (Addendum A1–A4).
  * Thuần C++ (0 thư viện Arduino, 0 cấp phát heap) để kiểm thử xác định trên host.
  * ============================================================================
  */
@@ -73,60 +73,14 @@ struct ExponentialBackoff {
   void recordSuccess() { reset(); }
 };
 
-// ---------------- 2. CHỈ BÁO LED NGOẠI TUYẾN KHÔNG CHẶN --------------------
-struct OfflineLedPattern {
-  static bool isPulseActive(unsigned long now_ms, unsigned long offline_since_ms) {
-    const unsigned long elapsed = (now_ms - offline_since_ms) % OFFLINE_LED_CYCLE_MS;
-    const unsigned long pulse2_start = OFFLINE_LED_PULSE_MS + OFFLINE_LED_GAP_MS;
-    const unsigned long pulse2_end = pulse2_start + OFFLINE_LED_PULSE_MS;
-    if (elapsed < OFFLINE_LED_PULSE_MS) return true;
-    if (elapsed >= pulse2_start && elapsed < pulse2_end) return true;
-    return false;
-  }
+// ---------------- 2. LED TRẠNG THÁI CHUYÊN DỤNG (SD3 / GPIO10) -------------
+// Sáng liên tục (true) khi đang khởi động, mất Wi-Fi, đang phát SoftAP hoặc có
+// Wi-Fi nhưng mất liên lạc máy chủ. Chỉ TẮT (false) khi Wi-Fi VÀ máy chủ đều ổn.
+inline bool computeStatusLedOn(bool wifi_connected, bool server_reachable) {
+  return !(wifi_connected && server_reachable);
+}
 
-  static bool computeLedOutput(bool user_light_on,
-                               bool is_online,
-                               unsigned long now_ms,
-                               unsigned long offline_since_ms) {
-    if (is_online) return user_light_on;
-    if (isPulseActive(now_ms, offline_since_ms)) {
-      return !user_light_on;
-    }
-    return user_light_on;
-  }
-};
-
-// ---------------- 3. BÍP MẤT KẾT NỐI 1 LẦN KHÔNG CHẶN ---------------------
-struct OfflineDisconnectBeeper {
-  bool active;
-  unsigned long started_ms;
-
-  OfflineDisconnectBeeper() : active(false), started_ms(0UL) {}
-
-  void trigger(unsigned long now_ms) {
-    active = true;
-    started_ms = now_ms;
-  }
-
-  void cancel() { active = false; }
-
-  bool update(unsigned long now_ms) {
-    if (!active) return false;
-    const unsigned long elapsed = now_ms - started_ms;
-    const unsigned long period = OFFLINE_DISCONNECT_BEEP_MS + OFFLINE_DISCONNECT_BEEP_GAP_MS;
-    const unsigned long total_ms =
-        (static_cast<unsigned long>(OFFLINE_DISCONNECT_BEEP_COUNT - 1U) * period) +
-        OFFLINE_DISCONNECT_BEEP_MS;
-    if (elapsed >= total_ms) {
-      active = false;
-      return false;
-    }
-    const unsigned long in_slot = elapsed % period;
-    return in_slot < OFFLINE_DISCONNECT_BEEP_MS;
-  }
-};
-
-// ---------------- 4. RING BUFFER SỰ KIỆN ĐỒNG BỘ LẠI (A4) ------------------
+// ---------------- 3. RING BUFFER SỰ KIỆN ĐỒNG BỘ LẠI (A4) ------------------
 struct OfflineEvent {
   uint8_t device_index;
   bool state_on;
@@ -198,7 +152,6 @@ struct ConnectivityTransition {
   bool became_offline;
   bool became_online;
   bool close_door_for_safety;
-  bool trigger_disconnect_beep;
   bool need_resync;
 };
 
@@ -272,7 +225,7 @@ class OfflineFsm {
 
   // Cập nhật chuyển trạng thái kết nối máy chủ (ONLINE <-> OFFLINE)
   ConnectivityTransition onConnectivityChanged(bool online_now, unsigned long now_ms) {
-    ConnectivityTransition tr{false, false, false, false, false, false};
+    ConnectivityTransition tr{false, false, false, false, false};
 
     if (online_now == server_online_) {
       return tr;
@@ -285,7 +238,6 @@ class OfflineFsm {
       offline_since_ms_ = now_ms;
       tr.became_offline = true;
       tr.close_door_for_safety = true;
-      tr.trigger_disconnect_beep = has_ever_been_online_;
 
       if (device_states_[DEV_MAIN_DOOR]) {
         device_states_[DEV_MAIN_DOOR] = false;
@@ -394,7 +346,7 @@ class OfflineFsm {
 
   OfflineCommandResult handleOfflineTextCommand(const char* raw_text,
                                                 unsigned long now_ms,
-                                                const char* source_reason = "offline_voice") {
+                                                const char* source_reason = OFFLINE_DEFAULT_SOURCE_REASON) {
     const ParsedOfflineCommand parsed = parseTextOfflineCommand(raw_text);
     return executeParsedCommand(parsed, now_ms, source_reason);
   }
@@ -402,7 +354,7 @@ class OfflineFsm {
   OfflineCommandResult handleOfflineStructuredCommand(const char* device_id,
                                                       const char* action,
                                                       unsigned long now_ms,
-                                                      const char* source_reason = "offline_voice") {
+                                                      const char* source_reason = OFFLINE_DEFAULT_SOURCE_REASON) {
     const ParsedOfflineCommand parsed = parseStructuredOfflineCommand(device_id, action);
     return executeParsedCommand(parsed, now_ms, source_reason);
   }

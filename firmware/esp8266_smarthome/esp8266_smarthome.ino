@@ -4,18 +4,19 @@
  * Trường Điện – Điện tử (SEEE), Đại học Bách khoa Hà Nội (HUST)
  * Sinh viên thực hiện: Nguyễn Tuấn Anh (Admin Cấp 1)
  *
- * Firmware Vi điều khiển: NodeMCU ESP8266 v2 Amica (ESP-12E/F, CP2102, 4MB Flash)
- * Hợp đồng 10 chân không xung đột boot (6 Thiết bị + 3 Cảm biến):
- *  - D0 (GPIO16): Đèn phòng khách (`living_room_light`) + nháy `enroll_blink` + chỉ báo ngoại tuyến
- *  - D1 (GPIO5) : Cửa chính Servo SG90 (`main_door`, 0° đóng / 90° mở — KHÓA MỞ NGOẠI TUYẾN A3)
- *  - D2 (GPIO4) : Cảm biến Nhiệt độ & Độ ẩm `DHT11`
- *  - D3 (GPIO0) : Ngõ ra âm thanh PWM tới `PAM8403` qua `R4 10k` pull-up, tụ chặn DC `C4 10uF 16V` + cầu phân áp `R5/R6 2.2k` + `C5 10nF` (IDLE = INPUT)
- *  - D4 (GPIO2) : Đèn phòng ngủ (`bedroom_light`, Active-LOW an toàn boot)
- *  - D5 (GPIO14): Cảm biến âm thanh `KY-037/038 DO` (ngắt + debounce >= 400ms -> `smarthome/telemetry/sound`)
- *  - D6 (GPIO12): Relay 1 xanh dương 5V -> Máy bơm tưới cây (`garden_pump`) + `1N4007` + tụ `470uF 16V` (tự ngắt tối đa 120s)
- *  - D7 (GPIO13): Relay 2 đỏ opto 5V -> Nguồn mạch loa PAM8403 (`speaker_amp`, tự bật khi phát chuông, tự tắt sau 1.5s)
- *  - D8 (GPIO15): Còi báo động Buzzer 5V (`alarm_siren`, qua `R10 1k` -> `Q1 S8050` NPN, `R9 10k` pull-down, `D2 1N4007`, tự ngắt ngoại tuyến 30s)
- *  - A0 (ADC0)  : Cảm biến độ ẩm đất (`soil_moisture`, LM393 nguồn 3.3V -> 0-100%, tự bơm <40% ON / >=70% OFF)
+ * Firmware Vi điều khiển: NodeMCU ESP8266 v2 Amica (ESP-12E/F, CP2102, 4MB Flash, DIO)
+ * Hợp đồng 11 chân không xung đột boot (6 Thiết bị + 3 Cảm biến + 1 LED trạng thái chuyên dụng):
+ *  - D0  (GPIO16): Đèn phòng khách (`living_room_light`)
+ *  - D1  (GPIO5) : Cửa chính Servo SG90 (`main_door`, 0° đóng / 90° mở — KHÓA MỞ NGOẠI TUYẾN A3)
+ *  - D2  (GPIO4) : Cảm biến Nhiệt độ & Độ ẩm `DHT11`
+ *  - D3  (GPIO0) : Ngõ ra âm thanh dự phòng PWM tới `PAM8403` qua `R4 10k` pull-up, tụ chặn DC `C4 10uF 16V` + cầu phân áp `R5/R6 2.2k` + `C5 10nF` (LUÔN GIỮ `INPUT` an toàn boot; không tự phát chuông)
+ *  - D4  (GPIO2) : Đèn phòng ngủ (`bedroom_light`, Active-LOW an toàn boot)
+ *  - D5  (GPIO14): Cảm biến âm thanh `KY-037/038 DO` (chỉ phát hiện vỗ tay/tiếng động lớn, ngắt + debounce >= 400ms -> `smarthome/telemetry/sound`)
+ *  - D6  (GPIO12): Relay 1 xanh dương 5V -> Máy bơm tưới cây (`garden_pump`) + `1N4007` + tụ `470uF 16V` (tự ngắt tối đa 120s)
+ *  - D7  (GPIO13): Relay 2 đỏ opto 5V -> Công tắc nguồn thủ công mạch loa PAM8403 (`speaker_amp`, KHÔNG bao giờ tự bật cho voice/TTS/chuông)
+ *  - D8  (GPIO15): Còi báo động Buzzer 5V (`alarm_siren`, qua `R10 1k` -> `Q1 S8050` NPN, `R9 10k` pull-down, `D2 1N4007`, tự ngắt ngoại tuyến 30s)
+ *  - A0  (ADC0)  : Cảm biến độ ẩm đất (`soil_moisture`, LM393 nguồn 3.3V -> 0-100%, tự bơm <40% ON / >=70% OFF)
+ *  - SD3 (GPIO10): LED trạng thái chuyên dụng `D4` đỏ 5mm + `R11 220R` Active-HIGH (`board_build.flash_mode = dio`; SÁNG liên tục khi mất kết nối/boot/SoftAP, chỉ TẮT khi Wi-Fi VÀ Server đều ổn)
  *
  * Kiến trúc Ngoại tuyến & Mất kết nối (Session S2 — Addendum A1..A4):
  *  1. Kết nối lại theo hàm mũ không chặn (Wi-Fi/MQTT/HTTP: 1s -> 2s -> ... -> 30s, an toàn Watchdog).
@@ -84,17 +85,18 @@ RuntimeNetworkConfig runtimeCfg = {
 };
 bool littleFsReady = false;
 
-// ---------------- SƠ ĐỒ 10 CHÂN CHUẨN TRÊN NODEMCU ESP8266 -----------
-#define PIN_LIVING_LIGHT     16  // D0 (GPIO 16) - LED phòng khách + nháy enroll_blink
-#define PIN_MAIN_DOOR_SERVO  5   // D1 (GPIO 5)  - Servo SG90 Cửa chính
-#define PIN_DHT11            4   // D2 (GPIO 4)  - Cảm biến Nhiệt độ & Độ ẩm DHT11
-#define PIN_AUDIO_PWM        0   // D3 (GPIO 0)  - PWM Audio ra PAM8403 (qua tụ chặn DC + cầu phân áp RC)
-#define PIN_BEDROOM_LIGHT    2   // D4 (GPIO 2)  - LED phòng ngủ (Active-LOW an toàn boot)
-#define PIN_KY037_DO         14  // D5 (GPIO 14) - Cảm biến âm thanh KY-037/038 DO (vỗ tay/tiếng động lớn)
-#define PIN_GARDEN_PUMP      12  // D6 (GPIO 12) - Relay 1 (Xanh) Máy bơm tưới cây + Diode 1N4007
-#define PIN_SPEAKER_AMP      13  // D7 (GPIO 13) - Relay 2 (Đỏ Opto, jumper H) Nguồn 5V mạch loa PAM8403
-#define PIN_ALARM_SIREN      15  // D8 (GPIO 15) - Còi báo động Buzzer 5V (active-HIGH, im lặng khi boot)
-#define PIN_SOIL_MOISTURE    A0  // A0 (ADC0)    - Cảm biến độ ẩm đất (LM393 nguồn 3.3V)
+// ---------------- SƠ ĐỒ 11 CHÂN CHUẨN TRÊN NODEMCU ESP8266 -----------
+#define PIN_LIVING_LIGHT     16  // D0  (GPIO 16) - LED phòng khách (Active-HIGH qua R1 220R)
+#define PIN_MAIN_DOOR_SERVO  5   // D1  (GPIO 5)  - Servo SG90 Cửa chính
+#define PIN_DHT11            4   // D2  (GPIO 4)  - Cảm biến Nhiệt độ & Độ ẩm DHT11
+#define PIN_AUDIO_PWM        0   // D3  (GPIO 0)  - Dự phòng PWM Audio ra PAM8403 (luôn giữ INPUT an toàn boot)
+#define PIN_BEDROOM_LIGHT    2   // D4  (GPIO 2)  - LED phòng ngủ (Active-LOW an toàn boot)
+#define PIN_KY037_DO         14  // D5  (GPIO 14) - Cảm biến âm thanh KY-037/038 DO (chỉ phát hiện vỗ tay/tiếng động lớn)
+#define PIN_GARDEN_PUMP      12  // D6  (GPIO 12) - Relay 1 (Xanh) Máy bơm tưới cây + Diode 1N4007
+#define PIN_SPEAKER_AMP      13  // D7  (GPIO 13) - Relay 2 (Đỏ Opto, jumper H) Công tắc thủ công nguồn 5V PAM8403
+#define PIN_ALARM_SIREN      15  // D8  (GPIO 15) - Còi báo động Buzzer 5V (active-HIGH, im lặng khi boot)
+#define PIN_SOIL_MOISTURE    A0  // A0  (ADC0)    - Cảm biến độ ẩm đất (LM393 nguồn 3.3V)
+#define PIN_STATUS_LED       10  // SD3 (GPIO 10) - LED do 5mm bao mat ket noi (Active-HIGH, qua R11 220R, flash_mode=dio)
 
 // ---------------- CẤU HÌNH CỰC TÍNH PHẦN CỨNG AN TOÀN BOOT -----------
 // D4 (GPIO2) đấu Active-LOW: 3.3V -> Trở -> LED(+) -> LED(-) -> D4 để GPIO2 luôn HIGH khi reset
@@ -105,10 +107,9 @@ bool littleFsReady = false;
 // KY-037 DO chuyển từ LOW -> HIGH khi phát hiện tiếng vỗ tay/âm thanh vượt ngưỡng
 #define KY037_TRIGGER_EDGE        RISING
 #define KY037_DEBOUNCE_MS         400UL
-#define SPEAKER_AMP_IDLE_TAIL_MS  1500UL
 
-static_assert(SPEAKER_AMP_IDLE_TAIL_MS == SPEAKER_AMP_IDLE_TAIL_DEFAULT_MS,
-              "SPEAKER_AMP_IDLE_TAIL_MS must match offline_safety_config.h");
+static_assert(PIN_STATUS_LED == PIN_STATUS_LED_GPIO,
+              "PIN_STATUS_LED must match offline_safety_config.h");
 
 #define DHTTYPE DHT11
 
@@ -127,8 +128,6 @@ bool alarmSirenState = false;
 bool mainDoorOpen = false;
 
 bool speakerAmpManualOn = false;
-bool speakerAmpChimeActive = false;
-unsigned long speakerAmpAutoOffAtMs = 0;
 
 bool pumpAutoTriggered = false;  // Ngưỡng trễ Hysteresis <40% ON / >=70% OFF + tự ngắt tối đa 120s
 bool httpServerReachable = false;
@@ -149,25 +148,11 @@ unsigned long lastTelemetryMs = 0;
 unsigned long lastHttpPollMs = 0;
 unsigned long lastHeartbeatMs = 0;
 
-// Máy trạng thái ngoại tuyến, backoff không chặn và chỉ báo cục bộ
+// Máy trạng thái ngoại tuyến và backoff không chặn
 OfflineFsm offlineFsm;
 ExponentialBackoff wifiBackoff(WIFI_BACKOFF_INITIAL_MS, WIFI_BACKOFF_MAX_MS, WIFI_BACKOFF_MULTIPLIER);
 ExponentialBackoff mqttBackoff(SERVER_BACKOFF_INITIAL_MS, SERVER_BACKOFF_MAX_MS, SERVER_BACKOFF_MULTIPLIER);
 ExponentialBackoff httpBackoff(SERVER_BACKOFF_INITIAL_MS, SERVER_BACKOFF_MAX_MS, SERVER_BACKOFF_MULTIPLIER);
-OfflineDisconnectBeeper disconnectBeeper;
-
-// Nháy đèn enroll_blink không chặn trên D0
-bool enrollBlinkActive = false;
-unsigned long enrollBlinkEndMs = 0;
-bool enrollBlinkPrevState = false;
-
-// Bộ phát âm báo PWM không chặn trên D3 (luôn trả D3 về INPUT sau khi phát xong)
-struct NonBlockingTonePlayer {
-  bool active;
-  int mode;
-  uint8_t step;
-  unsigned long nextStepMs;
-} tonePlayer = {false, 0, 0, 0};
 
 void IRAM_ATTR onKy037Interrupt() {
   ky037EdgePending = true;
@@ -175,6 +160,14 @@ void IRAM_ATTR onKy037Interrupt() {
 
 bool isServerOnline() {
   return (WiFi.status() == WL_CONNECTED && (mqtt.connected() || httpServerReachable));
+}
+
+void writeStatusLed(bool on) {
+  if (STATUS_LED_ACTIVE_HIGH) {
+    digitalWrite(PIN_STATUS_LED, on ? HIGH : LOW);
+  } else {
+    digitalWrite(PIN_STATUS_LED, on ? LOW : HIGH);
+  }
 }
 
 void writeLivingLightHardware(bool levelOn) {
@@ -214,7 +207,8 @@ void setAlarmSirenPin(bool on) {
 }
 
 void applySpeakerAmpRelay() {
-  bool relayEnergized = (speakerAmpManualOn || speakerAmpChimeActive);
+  // D7 (speaker_amp) chi la cong tac nguon thu cong, khong bao gio tu bat cho voice/TTS/chime.
+  bool relayEnergized = speakerAmpManualOn;
   if (SPEAKER_RELAY_ACTIVE_LOW) {
     digitalWrite(PIN_SPEAKER_AMP, relayEnergized ? LOW : HIGH);
   } else {
@@ -228,15 +222,12 @@ void setSpeakerAmpManual(bool on) {
   offlineFsm.syncHardwareState(DEV_SPEAKER_AMP, on, millis());
 }
 
-void playSpeakerFeedbackTone(int mode);
-
 // Addendum A3: Khóa cứng mở cửa chính ngay tại tầng chấp hành Servo SG90 (D1) khi ngoại tuyến!
 bool setMainDoorState(bool openDoor) {
   if (openDoor && (!isServerOnline() || !offlineFsm.canSetMainDoor(true))) {
     mainDoorOpen = false;
     doorServo.write(0);
     offlineFsm.syncHardwareState(DEV_MAIN_DOOR, false, millis());
-    playSpeakerFeedbackTone(3);
     Serial.print("[A3 KHOA CUA OFFLINE] ");
     Serial.println(REPLY_DOOR_OPEN_FORBIDDEN_VI);
     return false;
@@ -399,7 +390,9 @@ void printSelfTestLine() {
   bool connected = (WiFi.status() == WL_CONNECTED);
   Serial.print("SELF_TEST_PASS node=");
   Serial.print(NODE_ID);
-  Serial.print(" fw_pins=10 offline_http=");
+  Serial.print(" fw_pins=11 status_led_gpio=");
+  Serial.print(PIN_STATUS_LED);
+  Serial.print(" offline_http=");
   Serial.print(OFFLINE_HTTP_PORT);
   Serial.print(" heap=");
   Serial.print(ESP.getFreeHeap());
@@ -538,69 +531,6 @@ bool handleSerialProvisioningCommand(const String& rawCmd, unsigned long nowMs) 
   return false;
 }
 
-// Phát âm thanh phản hồi không chặn qua Relay 2 PAM8403 (D7) & PWM (D3 - GPIO0)
-// Sau khi phát xong, luôn gọi noTone() và trả D3 về INPUT để bảo vệ boot-strap GPIO0!
-// mode = 1: Bật/Mở thành công | mode = 2: Tắt/Đóng thành công | mode = 3: Cảnh báo từ chối
-void playSpeakerFeedbackTone(int mode) {
-  speakerAmpChimeActive = true;
-  applySpeakerAmpRelay();
-  tonePlayer.active = true;
-  tonePlayer.mode = mode;
-  tonePlayer.step = 0;
-  tonePlayer.nextStepMs = millis() + 15UL;  // Chờ tiếp điểm Relay 2 ổn định không chặn CPU
-  speakerAmpAutoOffAtMs = millis() + SPEAKER_AMP_IDLE_TAIL_MS;
-}
-
-void finishTonePlayback(unsigned long nowMs) {
-  noTone(PIN_AUDIO_PWM);
-  pinMode(PIN_AUDIO_PWM, INPUT);  // Trả D3 về high-Z (trở kéo lên trên NodeMCU giữ HIGH)
-  tonePlayer.active = false;
-  speakerAmpAutoOffAtMs = nowMs + SPEAKER_AMP_IDLE_TAIL_MS;
-}
-
-void updateTonePlayer(unsigned long nowMs) {
-  if (!tonePlayer.active) return;
-  if (static_cast<long>(nowMs - tonePlayer.nextStepMs) < 0) return;
-
-  if (tonePlayer.mode == 1) {
-    if (tonePlayer.step == 0) {
-      pinMode(PIN_AUDIO_PWM, OUTPUT);
-      tone(PIN_AUDIO_PWM, 1180, 90);
-      tonePlayer.step = 1;
-      tonePlayer.nextStepMs = nowMs + 100UL;
-    } else if (tonePlayer.step == 1) {
-      tone(PIN_AUDIO_PWM, 1560, 130);
-      tonePlayer.step = 2;
-      tonePlayer.nextStepMs = nowMs + 140UL;
-    } else {
-      finishTonePlayback(nowMs);
-    }
-  } else if (tonePlayer.mode == 2) {
-    if (tonePlayer.step == 0) {
-      pinMode(PIN_AUDIO_PWM, OUTPUT);
-      tone(PIN_AUDIO_PWM, 1350, 90);
-      tonePlayer.step = 1;
-      tonePlayer.nextStepMs = nowMs + 100UL;
-    } else if (tonePlayer.step == 1) {
-      tone(PIN_AUDIO_PWM, 920, 130);
-      tonePlayer.step = 2;
-      tonePlayer.nextStepMs = nowMs + 140UL;
-    } else {
-      finishTonePlayback(nowMs);
-    }
-  } else {
-    // mode 3: 3 tiếng bíp từ chối 440Hz
-    if (tonePlayer.step < 3) {
-      pinMode(PIN_AUDIO_PWM, OUTPUT);
-      tone(PIN_AUDIO_PWM, 440, 110);
-      tonePlayer.step++;
-      tonePlayer.nextStepMs = nowMs + 145UL;
-    } else {
-      finishTonePlayback(nowMs);
-    }
-  }
-}
-
 void populateDevicesJson(JsonObject devsObj) {
   devsObj["main_door"] = mainDoorOpen ? "OPEN" : "CLOSED";
   devsObj["living_room_light"] = livingLightState ? "ON" : "OFF";
@@ -639,13 +569,16 @@ void handleHttpOfflineOptions() {
 
 void handleHttpOfflineStatus() {
   sendOfflineCorsHeaders();
+  const bool wifiOk = (WiFi.status() == WL_CONNECTED);
+  const bool srvOk = (mqtt.connected() || httpServerReachable);
   StaticJsonDocument<768> doc;
   doc["ok"] = true;
   doc["node_id"] = NODE_ID;
   doc["offline_mode"] = !isServerOnline();
+  doc["status_led_on"] = computeStatusLedOn(wifiOk, srvOk);
   doc["ap_active"] = softApEnabled;
-  doc["sta_connected"] = (WiFi.status() == WL_CONNECTED);
-  doc["sta_ip"] = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "";
+  doc["sta_connected"] = wifiOk;
+  doc["sta_ip"] = wifiOk ? WiFi.localIP().toString() : "";
   doc["ap_ip"] = softApEnabled ? WiFi.softAPIP().toString() : "";
   doc["offline_events_count"] = offlineFsm.events().count();
 
@@ -668,9 +601,6 @@ void applyOfflineCommandResultToHardware(const OfflineCommandResult& res) {
     // Khóa cứng servo 0 độ khi có yêu cầu mở cửa ngoại tuyến (A3)
     setMainDoorState(false);
   }
-  if (res.tone_mode > 0) {
-    playSpeakerFeedbackTone(res.tone_mode);
-  }
 }
 
 void handleHttpOfflineCmd() {
@@ -685,14 +615,14 @@ void handleHttpOfflineCmd() {
   if (err) {
     // Cho phép gửi chuỗi thô không bọc JSON
     body.trim();
-    res = offlineFsm.handleOfflineTextCommand(body.c_str(), nowMs, "offline_voice");
+    res = offlineFsm.handleOfflineTextCommand(body.c_str(), nowMs, OFFLINE_DEFAULT_SOURCE_REASON);
   } else if (reqDoc.containsKey("device_id") && reqDoc.containsKey("action")) {
     const char* devId = reqDoc["device_id"] | "";
     const char* action = reqDoc["action"] | "";
-    res = offlineFsm.handleOfflineStructuredCommand(devId, action, nowMs, "offline_voice");
+    res = offlineFsm.handleOfflineStructuredCommand(devId, action, nowMs, OFFLINE_DEFAULT_SOURCE_REASON);
   } else {
     const char* text = reqDoc["text"] | "";
-    res = offlineFsm.handleOfflineTextCommand(text, nowMs, "offline_voice");
+    res = offlineFsm.handleOfflineTextCommand(text, nowMs, OFFLINE_DEFAULT_SOURCE_REASON);
   }
 
   applyOfflineCommandResultToHardware(res);
@@ -828,20 +758,6 @@ void onMqttMessage(char* topic, byte* payload, unsigned int length) {
       String state = t["state"] | "OFF";
       applyActuatorTarget(devId, state);
     }
-  }
-  // 2. Lệnh nháy đèn báo hiệu thu âm 3-2-1 trên D0 không chặn (smarthome/cmd/enroll_blink)
-  else if (topicStr == "smarthome/cmd/enroll_blink") {
-    unsigned long pulseMs = doc["pulse_ms"] | 350UL;
-    if (pulseMs > 2000UL) pulseMs = 2000UL;
-    enrollBlinkPrevState = livingLightState;
-    enrollBlinkActive = true;
-    enrollBlinkEndMs = millis() + pulseMs;
-    writeLivingLightHardware(!enrollBlinkPrevState);
-  }
-  // 3. Phát âm thanh chuông phản hồi từ Server (smarthome/cmd/chime)
-  else if (topicStr == "smarthome/cmd/chime") {
-    int mode = doc["mode"] | 1;
-    playSpeakerFeedbackTone(mode);
   }
 }
 
@@ -1044,7 +960,7 @@ void manageWifiAndSoftAp(unsigned long nowMs) {
   httpServerReachable = false;
   mdnsStarted = false;
 
-  // Bật SoftAP dự phòng sau WIFI_AP_FALLBACK_AFTER_MS (15s) để điều khiển giọng nói ngoại tuyến không cần router
+  // Bật SoftAP dự phòng sau WIFI_AP_FALLBACK_AFTER_MS (15s) để điều khiển cục bộ ngoại tuyến không cần router
   if (!softApEnabled && offlineFsm.shouldEnableSoftAp(false, nowMs)) {
     WiFi.mode(WIFI_AP_STA);
     if (OFFLINE_AP_PASSWORD[0] != '\0') {
@@ -1070,8 +986,13 @@ void manageWifiAndSoftAp(unsigned long nowMs) {
 }
 
 void setup() {
+  // Bat ngay LED trang thai chuyen dung D4 (SD3/GPIO10, Active-HIGH, flash_mode=dio)
+  // sang lien tuc trong qua trinh khoi dong cho toi khi Wi-Fi va Server deu ket noi thanh cong.
+  digitalWrite(PIN_STATUS_LED, HIGH);
+  pinMode(PIN_STATUS_LED, OUTPUT);
+
   // Khởi tạo an toàn boot TRƯỚC KHI bật ngõ ra:
-  // - D3 (GPIO0): INPUT (high-Z, giữ HIGH qua trở kéo lên nội mạch)
+  // - D3 (GPIO0): INPUT (high-Z, giữ HIGH qua trở kéo lên nội mạch; không tự phát chuông)
   // - D4 (GPIO2): Ghi HIGH trước khi đặt OUTPUT để LED Active-LOW tắt và GPIO2 luôn HIGH
   // - D8 (GPIO15): Ghi LOW để còi Buzzer active-HIGH im lặng tuyệt đối khi boot
   pinMode(PIN_AUDIO_PWM, INPUT);
@@ -1150,22 +1071,18 @@ void loop() {
     }
   }
 
-  // 4. Đánh giá chuyển trạng thái kết nối ONLINE <-> OFFLINE
-  const bool onlineNow = isServerOnline();
+  // 4. Đánh giá chuyển trạng thái kết nối ONLINE <-> OFFLINE & cập nhật LED trạng thái D4 (SD3/GPIO10)
+  const bool wifiConnected = (WiFi.status() == WL_CONNECTED);
+  const bool serverReachable = (mqtt.connected() || httpServerReachable);
+  writeStatusLed(computeStatusLedOn(wifiConnected, serverReachable));
+
+  const bool onlineNow = (wifiConnected && serverReachable);
   ConnectivityTransition tr = offlineFsm.onConnectivityChanged(onlineNow, now);
   if (tr.became_offline) {
     setMainDoorState(false);
-    if (tr.trigger_disconnect_beep) {
-      disconnectBeeper.trigger(now);
-    }
-    Serial.println("[OFFLINE FAIL-SAFE] Mat ket noi Server -> Tu dong DONG KHOA Cua chinh (D1 = 0 deg)!");
+    Serial.println("[OFFLINE FAIL-SAFE] Mat ket noi Server -> Tu dong DONG KHOA Cua chinh (D1 = 0 deg) & sang LED D4 (SD3)!");
   } else if (tr.became_online) {
-    disconnectBeeper.cancel();
-    if (!alarmSirenState) {
-      digitalWrite(PIN_ALARM_SIREN, LOW);
-    }
-    writeLivingLightHardware(livingLightState);
-    Serial.println("[ONLINE RECOVERED] Da ket noi lai Server -> Chuan bi dong bo A4...");
+    Serial.println("[ONLINE RECOVERED] Da ket noi lai Server -> Tat LED D4 (SD3) & chuan bi dong bo A4...");
   }
 
   // 5. Addendum A4: Nếu có trạng thái chờ đồng bộ lại, PHẢI đẩy resync TRƯỚC khi poll `/api/state`
@@ -1188,33 +1105,7 @@ void loop() {
     Serial.println("[SAFETY CUTOFF] Coi bao dong (D8) ngoai tuyen qua 30s -> Tu dong TAT!");
   }
 
-  // 7. Cập nhật âm báo PWM không chặn & tự tắt Relay 2 PAM8403 sau 1.5s nghỉ
-  updateTonePlayer(now);
-  if (!tonePlayer.active && speakerAmpChimeActive &&
-      static_cast<long>(now - speakerAmpAutoOffAtMs) >= 0) {
-    speakerAmpChimeActive = false;
-    applySpeakerAmpRelay();
-  }
-
-  // 8. Cập nhật nháy enroll_blink hoặc chỉ báo LED kép ngoại tuyến không chặn trên D0
-  if (enrollBlinkActive) {
-    if (static_cast<long>(now - enrollBlinkEndMs) >= 0) {
-      enrollBlinkActive = false;
-      writeLivingLightHardware(livingLightState);
-    }
-  } else {
-    bool desiredLed =
-        OfflineLedPattern::computeLedOutput(livingLightState, onlineNow, now, offlineFsm.offlineSinceMs());
-    writeLivingLightHardware(desiredLed);
-  }
-
-  // 9. Cập nhật 2 tiếng bíp báo mất kết nối 1 lần duy nhất không chặn (không ảnh hưởng khi còi đang ON)
-  if (!alarmSirenState) {
-    bool beepOn = disconnectBeeper.update(now);
-    digitalWrite(PIN_ALARM_SIREN, beepOn ? HIGH : LOW);
-  }
-
-  // 10. Kiểm tra sự kiện cảm biến âm thanh KY-037 DO (D5) với debounce >= 400ms
+  // 7. Kiểm tra sự kiện cảm biến âm thanh KY-037 DO (D5) với debounce >= 400ms
   if (ky037EdgePending) {
     ky037EdgePending = false;
     if (now - lastSoundEventMs >= KY037_DEBOUNCE_MS) {
@@ -1224,7 +1115,7 @@ void loop() {
     }
   }
 
-  // 11. Nhận lệnh cấu hình Wi-Fi/tự kiểm tra hoặc kiểm thử qua cổng Serial (115200 baud)
+  // 8. Nhận lệnh cấu hình Wi-Fi/tự kiểm tra hoặc kiểm thử qua cổng Serial (115200 baud)
   if (Serial.available() > 0) {
     String localCmd = Serial.readStringUntil('\n');
     localCmd.trim();
@@ -1244,7 +1135,6 @@ void loop() {
           serializeJson(cmdDoc, body);
           int code = http.POST(body);
           if (code == 200) {
-            playSpeakerFeedbackTone(1);
             pollLaptopHttpState(now);
           }
           http.end();
@@ -1255,7 +1145,7 @@ void loop() {
     }
   }
 
-  // 12. Đọc cảm biến Nhiệt độ & Độ ẩm DHT11 (D2) & Độ ẩm đất (A0) mỗi 3 giây
+  // 9. Đọc cảm biến Nhiệt độ & Độ ẩm DHT11 (D2) & Độ ẩm đất (A0) mỗi 3 giây
   if (now - lastTelemetryMs >= TELEMETRY_INTERVAL_MS) {
     lastTelemetryMs = now;
     float h = dht.readHumidity();

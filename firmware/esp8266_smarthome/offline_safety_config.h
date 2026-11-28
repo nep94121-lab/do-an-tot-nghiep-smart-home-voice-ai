@@ -6,7 +6,7 @@
  * Single Source of Truth (SSOT) cho chính sách an toàn & ngoại tuyến ESP8266.
  * Thuần C++ (không include thư viện Arduino) để kiểm thử độc lập trên host.
  * Đồng bộ 100% với:
- *   - hardware/wiring_contract.py (6 thiết bị + 3 cảm biến, 10 chân khóa cứng)
+ *   - hardware/wiring_contract.py (6 thiết bị + 3 cảm biến + 1 LED trạng thái SD3/GPIO10, 11 chân khóa cứng)
  *   - backend/engine/constants_and_time.py (DEFAULT_DEVICES)
  *   - backend/engine/offline_contract.py (Addendum A1..A4)
  * ============================================================================
@@ -87,20 +87,17 @@ static constexpr const char* OFFLINE_AP_PASSWORD = SMARTHOME_OFFLINE_AP_PASSWORD
 // ---------------- BỘ HẸN GIỜ AN TOÀN CỤC BỘ & NGƯỠNG ĐỘ ẨM ĐẤT ------------
 static constexpr unsigned long PUMP_MAX_CONTINUOUS_RUN_MS = 120000UL;
 static constexpr unsigned long SIREN_MAX_OFFLINE_RUN_MS = 30000UL;
-static constexpr unsigned long SPEAKER_AMP_IDLE_TAIL_DEFAULT_MS = 1500UL;
 
 static constexpr float SOIL_PUMP_ON_THRESHOLD_PCT = 40.0f;
 static constexpr float SOIL_PUMP_OFF_THRESHOLD_PCT = 70.0f;
 
-// ---------------- CHỈ BÁO NGOẠI TUYẾN CỤC BỘ (LED + BÍP 1 LẦN) -------------
-static constexpr unsigned long OFFLINE_LED_CYCLE_MS = 4000UL;
-static constexpr unsigned long OFFLINE_LED_PULSE_MS = 120UL;
-static constexpr unsigned long OFFLINE_LED_GAP_MS = 160UL;
-static constexpr uint8_t OFFLINE_LED_PULSES_PER_CYCLE = 2U;
-
-static constexpr unsigned long OFFLINE_DISCONNECT_BEEP_MS = 80UL;
-static constexpr unsigned long OFFLINE_DISCONNECT_BEEP_GAP_MS = 100UL;
-static constexpr uint8_t OFFLINE_DISCONNECT_BEEP_COUNT = 2U;
+// ---------------- LED TRẠNG THÁI CHUYÊN DỤNG (SD3 / GPIO10, FLASH DIO) -----
+// D4 (LED đỏ 5mm) + R11 (220R) nối Active-HIGH từ U1.4 (SD3/GPIO10) xuống GND.
+// Sáng liên tục khi boot, mất Wi-Fi, phát SoftAP hoặc mất kết nối server;
+// chỉ TẮT khi Wi-Fi đã kết nối VÀ server có thể liên lạc.
+static constexpr uint8_t PIN_STATUS_LED_GPIO = 10U;
+static constexpr bool STATUS_LED_ACTIVE_HIGH = true;
+static constexpr const char* OFFLINE_DEFAULT_SOURCE_REASON = "offline_local";
 
 // ---------------- ADDENDUM A4: HÀNG ĐỢI SỰ KIỆN ĐỒNG BỘ LẠI ----------------
 static constexpr size_t OFFLINE_EVENT_RING_CAPACITY = 16U;

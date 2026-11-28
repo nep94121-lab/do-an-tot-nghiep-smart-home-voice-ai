@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "author": "Nguyen Tuan Anh - HUST SEEE Smart Home Voice AI (100x80mm DIY Hub PCB v3.0)",
+  "author": "Nguyen Tuan Anh - HUST SEEE Smart Home Voice AI (100x80mm DIY Hub PCB v3.1)",
   "editor": "wokwi",
   "parts": [
     {
@@ -9,7 +9,7 @@
       "top": -185,
       "left": 20,
       "attrs": {
-        "text": "ESP8266 NodeMCU v2 Amica — Hub PCB 100x80mm (R1..R10, C1..C7, D1..D3, Q1 S8050)"
+        "text": "ESP8266 NodeMCU v2 Amica — Hub PCB 100x80mm (R1..R11, C1..C9, D1..D4, Q1 S8050, flash=DIO)"
       }
     },
     {
@@ -121,6 +121,21 @@
       "top": 120,
       "left": 905,
       "attrs": { "color": "green", "label": "D3 LED_PWR_GRN" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r11",
+      "top": 60,
+      "left": 965,
+      "rotate": 90,
+      "attrs": { "value": "220", "label": "R11 220R" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "d4_status",
+      "top": 120,
+      "left": 970,
+      "attrs": { "color": "red", "label": "D4 LED_STATUS_RED (SD3/GPIO10)" }
     },
     {
       "type": "wokwi-relay-module",
@@ -299,6 +314,9 @@
     [ "bb1:bp.6", "r8:1", "red", [ "v-10" ] ],
     [ "r8:2", "d3:A", "green", [ "v10" ] ],
     [ "d3:C", "bb1:bn.6", "black", [ "v10" ] ],
+    [ "mcu:SD3", "r11:1", "red", [ "h20", "v-10" ] ],
+    [ "r11:2", "d4_status:A", "red", [ "v10" ] ],
+    [ "d4_status:C", "bb1:bn.7", "black", [ "v10" ] ],
 
     [ "mcu:D0", "r1:1", "green", [ "h150", "v-90" ] ],
     [ "r1:2", "led_living:A", "green", [ "v-20" ] ],
