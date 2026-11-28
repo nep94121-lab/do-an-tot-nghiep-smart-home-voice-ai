@@ -21,10 +21,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,14 +62,16 @@ import kotlin.math.sin
  */
 @Composable
 fun VoiceBottomSheet(
-  samplePhrase: String = "Bật đèn phòng khách.",
+  samplePhrase: String = "Jeb, bật đèn phòng khách.",
   roleLabel: String = "Chủ nhà",
+  wakeFollowupSeconds: Int = 0,
   onStopRecording: (String) -> Unit = {},
   onDismiss: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   var recordingSeconds by remember { mutableIntStateOf(1) }
   var isRecording by remember { mutableStateOf(true) }
+  var editablePhrase by remember(samplePhrase) { mutableStateOf(samplePhrase) }
 
   // 5-second recording countdown
   LaunchedEffect(isRecording) {
@@ -111,6 +117,7 @@ fun VoiceBottomSheet(
         .fillMaxWidth()
         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
         .background(V1Card)
+        .verticalScroll(rememberScrollState())
         .clickable(
           interactionSource = remember { MutableInteractionSource() },
           indication = null,
@@ -128,7 +135,7 @@ fun VoiceBottomSheet(
           .background(Color(0xFFC8D4D6)),
       )
 
-      Spacer(modifier = Modifier.height(14.dp))
+      Spacer(modifier = Modifier.height(12.dp))
 
       // Header Row: Title & Close 'x' button
       Row(
@@ -154,26 +161,56 @@ fun VoiceBottomSheet(
         }
       }
 
-      Spacer(modifier = Modifier.height(16.dp))
+      Spacer(modifier = Modifier.height(8.dp))
 
-      // Wavecircle (68x68dp, border #9ED4D6, bg #E6F3F2, mic icon)
+      // Wake-word hint pill
+      Row(
+        modifier = Modifier
+          .clip(RoundedCornerShape(999.dp))
+          .background(V1AccentSoft)
+          .border(1.dp, Color(0xFF9ED4D6), RoundedCornerShape(999.dp))
+          .padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Box(
+          modifier = Modifier
+            .size(7.dp)
+            .clip(CircleShape)
+            .background(if (wakeFollowupSeconds > 0) Color(0xFF15803D) else V1Accent),
+        )
+        Text(
+          text = if (wakeFollowupSeconds > 0) {
+            "Gọi 'Jeb' + lệnh · Jeb đang lắng nghe (${wakeFollowupSeconds}s)"
+          } else {
+            "Gọi 'Jeb' + lệnh"
+          },
+          color = V1Accent,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
+        )
+      }
+
+      Spacer(modifier = Modifier.height(12.dp))
+
+      // Wavecircle (56x56dp, border #9ED4D6, bg #E6F3F2, mic icon)
       Box(
         modifier = Modifier
-          .size(68.dp)
+          .size(56.dp)
           .clip(CircleShape)
           .background(V1AccentSoft)
           .border(2.dp, Color(0xFF9ED4D6), CircleShape),
         contentAlignment = Alignment.Center,
       ) {
-        LineIcon("mic", V1Accent, 28)
+        LineIcon("mic", V1Accent, 24)
       }
 
-      Spacer(modifier = Modifier.height(18.dp))
+      Spacer(modifier = Modifier.height(12.dp))
 
       // 12-bar Animated Waveform
       Row(
         modifier = Modifier
-          .height(64.dp)
+          .height(50.dp)
           .fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -181,7 +218,7 @@ fun VoiceBottomSheet(
         baseBarHeights.forEachIndexed { idx, baseH ->
           val phaseOffset = sin(idx.toDouble() * 0.7).toFloat() * 0.3f
           val factor = if (isRecording) (pulseAnim + phaseOffset).coerceIn(0.3f, 1.2f) else 0.35f
-          val barH = (baseH * factor).coerceIn(8f, 60f)
+          val barH = (baseH * factor * 0.8f).coerceIn(8f, 48f)
 
           Box(
             modifier = Modifier
@@ -194,7 +231,7 @@ fun VoiceBottomSheet(
         }
       }
 
-      Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(10.dp))
 
       // Timer Display (e.g. "00:03 / 00:05")
       Row(
@@ -204,59 +241,59 @@ fun VoiceBottomSheet(
         Text(
           text = "00:0${recordingSeconds.coerceIn(0, 5)}",
           color = V1Ink,
-          fontSize = 22.sp,
+          fontSize = 20.sp,
           fontWeight = FontWeight.SemiBold,
         )
         Text(
           text = " / 00:05",
           color = V1Muted,
-          fontSize = 14.sp,
+          fontSize = 13.sp,
           fontWeight = FontWeight.Normal,
           modifier = Modifier.padding(bottom = 2.dp),
         )
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(6.dp))
 
       // Instruction
       Text(
-        text = "Đọc câu mẫu để xác nhận giọng nói",
+        text = "Nói bắt đầu bằng 'Jeb' hoặc chỉnh câu nói bên dưới",
         color = V1Muted,
-        fontSize = 13.sp,
+        fontSize = 12.sp,
         textAlign = TextAlign.Center,
       )
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      // Sample phrase card: “Mở cửa chính cho tôi.”
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(10.dp))
-          .background(V1Page)
-          .padding(vertical = 12.dp, horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          text = "“$samplePhrase”",
-          color = V1Ink,
-          fontSize = 14.sp,
-          fontWeight = FontWeight.Medium,
-          textAlign = TextAlign.Center,
-        )
-      }
+      // Customizable spoken phrase field (defaults to "Jeb, bật đèn phòng khách.")
+      OutlinedTextField(
+        value = editablePhrase,
+        onValueChange = { editablePhrase = it },
+        singleLine = true,
+        placeholder = { Text("VD: Jeb, bật đèn phòng khách.", fontSize = 13.sp) },
+        colors = OutlinedTextFieldDefaults.colors(
+          focusedTextColor = V1Ink,
+          unfocusedTextColor = V1Ink,
+          focusedContainerColor = V1Page,
+          unfocusedContainerColor = V1Page,
+          focusedBorderColor = V1Accent,
+          unfocusedBorderColor = V1Line,
+        ),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+      )
 
-      Spacer(modifier = Modifier.height(16.dp))
+      Spacer(modifier = Modifier.height(12.dp))
 
       // Actions: Dừng thu & Hủy
       Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Button(
           onClick = {
             isRecording = false
-            onStopRecording(samplePhrase)
+            onStopRecording(editablePhrase.trim())
           },
           colors = ButtonDefaults.buttonColors(containerColor = V1Accent),
           shape = RoundedCornerShape(10.dp),
