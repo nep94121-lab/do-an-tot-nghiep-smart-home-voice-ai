@@ -296,7 +296,7 @@ console.log(JSON.stringify({
             process_session_voice_command(
                 engine=engine,
                 session=owner_sess,
-                payload={"transcript": "Bật đèn phòng khách"},
+                payload={"transcript": "Bật đèn phòng khách", "require_wake_word": False},
             )
         )
         assert status1 == 200 and resp1["ok"] is True
@@ -311,7 +311,7 @@ console.log(JSON.stringify({
             process_session_voice_command(
                 engine=engine,
                 session=owner_sess,
-                payload={"transcript": ai_reply},
+                payload={"transcript": ai_reply, "require_wake_word": False},
             )
         )
         assert status_echo == 200
@@ -431,7 +431,7 @@ class TestAiToolsRbacPoolsAndRealUserFlows:
             process_session_voice_command(
                 engine=engine,
                 session=owner_sess,
-                payload={"transcript": "nhiệt độ độ ẩm bây giờ bao nhiêu"},
+                payload={"transcript": "nhiệt độ độ ẩm bây giờ bao nhiêu", "require_wake_word": False},
             )
         )
         assert sens_code == 200 and sens_http["ok"] is True

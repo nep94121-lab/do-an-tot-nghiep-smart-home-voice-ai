@@ -230,7 +230,7 @@ class TestZeroSpeakerVerification:
         r_ok = client.post(
             "/api/voice_command",
             headers=H_TIER3,
-            json={"transcript": "bật đèn phòng khách", "source": "web_voice"},
+            json={"transcript": "Jeb, bật đèn phòng khách", "source": "web_voice"},
         )
         assert r_ok.status_code == 200
         data_ok = r_ok.json()
@@ -512,7 +512,7 @@ class TestAddendumRBACAndConflicts:
         assert r_txt.status_code == 403
         assert r_txt.json().get("exact_spoken_reply") == GUEST_ONLY_TOGGLE_MSG_VI
 
-        r_voc = client.post("/api/voice_command", headers=H_TIER3, json={"transcript": "5 phút nữa tắt đèn phòng khách"})
+        r_voc = client.post("/api/voice_command", headers=H_TIER3, json={"transcript": "Jeb, 5 phút nữa tắt đèn phòng khách"})
         assert r_voc.status_code == 403
         assert r_voc.json().get("exact_spoken_reply") == GUEST_ONLY_TOGGLE_MSG_VI
 

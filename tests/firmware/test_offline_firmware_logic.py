@@ -27,11 +27,14 @@ from backend.engine.constants_and_time import (
     DEVICE_ID_ALIASES,
 )
 from backend.engine.offline_contract import (
+    HARDWARE_VOICE_AUDIO_ENABLED,
     HEARTBEAT_INTERVAL_MS,
     OFFLINE_ACTUATOR_MAX_RUN_MS,
     OFFLINE_ALLOWED_DEVICE_ACTIONS,
     OFFLINE_AUTOMATION_MUTATION_ALLOWED,
     OFFLINE_CUSTOM_COMMANDS_ALLOWED,
+    OFFLINE_D0_BLINK_ENABLED,
+    OFFLINE_DISCONNECT_BEEP_ENABLED,
     OFFLINE_FORBIDDEN_DEVICE_ACTIONS,
     OFFLINE_LED_CYCLE_MS,
     OFFLINE_ROLE_CHECK_ENABLED,
@@ -42,7 +45,9 @@ from backend.engine.offline_contract import (
     SERVER_BACKOFF_MAX_MS,
     SERVER_BACKOFF_MULTIPLIER,
     SIREN_MAX_OFFLINE_RUN_MS,
-    SPEAKER_AMP_IDLE_TAIL_MS,
+    STATUS_LED_ACTIVE_HIGH,
+    STATUS_LED_GPIO,
+    STATUS_LED_PIN,
     WIFI_BACKOFF_INITIAL_MS,
     WIFI_BACKOFF_MAX_MS,
     WIFI_BACKOFF_MULTIPLIER,
@@ -128,16 +133,11 @@ def _load_config_constants() -> dict[str, object]:
         "WIFI_AP_FALLBACK_AFTER_MS": _parse_cpp_uint(txt, "WIFI_AP_FALLBACK_AFTER_MS"),
         "PUMP_MAX_CONTINUOUS_RUN_MS": _parse_cpp_uint(txt, "PUMP_MAX_CONTINUOUS_RUN_MS"),
         "SIREN_MAX_OFFLINE_RUN_MS": _parse_cpp_uint(txt, "SIREN_MAX_OFFLINE_RUN_MS"),
-        "SPEAKER_AMP_IDLE_TAIL_DEFAULT_MS": _parse_cpp_uint(txt, "SPEAKER_AMP_IDLE_TAIL_DEFAULT_MS"),
         "SOIL_PUMP_ON_THRESHOLD_PCT": _parse_cpp_float(txt, "SOIL_PUMP_ON_THRESHOLD_PCT"),
         "SOIL_PUMP_OFF_THRESHOLD_PCT": _parse_cpp_float(txt, "SOIL_PUMP_OFF_THRESHOLD_PCT"),
-        "OFFLINE_LED_CYCLE_MS": _parse_cpp_uint(txt, "OFFLINE_LED_CYCLE_MS"),
-        "OFFLINE_LED_PULSE_MS": _parse_cpp_uint(txt, "OFFLINE_LED_PULSE_MS"),
-        "OFFLINE_LED_GAP_MS": _parse_cpp_uint(txt, "OFFLINE_LED_GAP_MS"),
-        "OFFLINE_LED_PULSES_PER_CYCLE": _parse_cpp_uint(txt, "OFFLINE_LED_PULSES_PER_CYCLE"),
-        "OFFLINE_DISCONNECT_BEEP_MS": _parse_cpp_uint(txt, "OFFLINE_DISCONNECT_BEEP_MS"),
-        "OFFLINE_DISCONNECT_BEEP_GAP_MS": _parse_cpp_uint(txt, "OFFLINE_DISCONNECT_BEEP_GAP_MS"),
-        "OFFLINE_DISCONNECT_BEEP_COUNT": _parse_cpp_uint(txt, "OFFLINE_DISCONNECT_BEEP_COUNT"),
+        "PIN_STATUS_LED_GPIO": _parse_cpp_uint(txt, "PIN_STATUS_LED_GPIO"),
+        "STATUS_LED_ACTIVE_HIGH": _parse_cpp_bool(txt, "STATUS_LED_ACTIVE_HIGH"),
+        "OFFLINE_DEFAULT_SOURCE_REASON": _parse_cpp_str(txt, "OFFLINE_DEFAULT_SOURCE_REASON"),
         "OFFLINE_EVENT_RING_CAPACITY": _parse_cpp_uint(txt, "OFFLINE_EVENT_RING_CAPACITY"),
         "REPLY_DOOR_OPEN_FORBIDDEN_VI": _parse_cpp_str(txt, "REPLY_DOOR_OPEN_FORBIDDEN_VI"),
         "REPLY_CUSTOM_FORBIDDEN_VI": _parse_cpp_str(txt, "REPLY_CUSTOM_FORBIDDEN_VI"),
@@ -291,7 +291,7 @@ class _OfflineFsmModel:
         return (now_ms - self.wifi_disconnected_since_ms) >= int(self.cfg["WIFI_AP_FALLBACK_AFTER_MS"])
 
     def on_connectivity_changed(self, online_now: bool, now_ms: int) -> dict[str, bool]:
-        tr = {"became_offline": False, "became_online": False, "close_door": False, "beep": False, "need_resync": False}
+        tr = {"became_offline": False, "became_online": False, "close_door": False, "need_resync": False}
         if online_now == self.server_online:
             return tr
         if not online_now:
@@ -299,7 +299,6 @@ class _OfflineFsmModel:
             self.offline_since_ms = now_ms
             tr["became_offline"] = True
             tr["close_door"] = True
-            tr["beep"] = self.has_ever_been_online
             for door_id in _devices_of_type("door"):
                 if self.states[door_id]:
                     self.states[door_id] = False
@@ -431,7 +430,7 @@ class _OfflineFsmModel:
                     "reply_vi": self.cfg["REPLY_DOOR_OPEN_FORBIDDEN_VI"],
                 }
             if action and is_offline_action_allowed(dev_id, action):
-                self.record_change(dev_id, False, now_ms, "offline_voice")
+                self.record_change(dev_id, False, now_ms, str(self.cfg["OFFLINE_DEFAULT_SOURCE_REASON"]))
                 return {
                     "ok": True,
                     "refused": False,
@@ -467,7 +466,7 @@ class _OfflineFsmModel:
                 "reply_vi": self.cfg["REPLY_CUSTOM_FORBIDDEN_VI"],
             }
 
-        self.record_change(dev_id, target_on, now_ms, "offline_voice", clear_pump_lock=True)
+        self.record_change(dev_id, target_on, now_ms, str(self.cfg["OFFLINE_DEFAULT_SOURCE_REASON"]), clear_pump_lock=True)
         return {
             "ok": True,
             "refused": False,
@@ -508,23 +507,35 @@ def test_pure_cpp_headers_have_zero_arduino_includes_and_match_ssot() -> None:
     assert cfg["HEARTBEAT_INTERVAL_MS"] == HEARTBEAT_INTERVAL_MS
     assert cfg["PUMP_MAX_CONTINUOUS_RUN_MS"] == PUMP_MAX_CONTINUOUS_RUN_MS
     assert cfg["SIREN_MAX_OFFLINE_RUN_MS"] == SIREN_MAX_OFFLINE_RUN_MS
-    assert cfg["SPEAKER_AMP_IDLE_TAIL_DEFAULT_MS"] == SPEAKER_AMP_IDLE_TAIL_MS
-    assert cfg["OFFLINE_LED_CYCLE_MS"] == OFFLINE_LED_CYCLE_MS
+
+    # hw17: Dedicated SD3/GPIO10 status LED replaces D0 double-blink & D8 disconnect beep; zero hardware voice/chime
+    assert STATUS_LED_PIN == "SD3"
+    assert cfg["PIN_STATUS_LED_GPIO"] == STATUS_LED_GPIO == 10
+    assert cfg["STATUS_LED_ACTIVE_HIGH"] is STATUS_LED_ACTIVE_HIGH is True
+    assert cfg["OFFLINE_DEFAULT_SOURCE_REASON"] == "offline_local"
+    assert OFFLINE_DISCONNECT_BEEP_ENABLED is False
+    assert OFFLINE_D0_BLINK_ENABLED is False
+    assert HARDWARE_VOICE_AUDIO_ENABLED is False
+    assert OFFLINE_LED_CYCLE_MS == 0
 
     # Structural invariants for local indicators / SoftAP / thresholds (no magic numbers)
     assert int(cfg["OFFLINE_HTTP_PORT"]) > 0
     assert int(cfg["WIFI_AP_FALLBACK_AFTER_MS"]) > 0
-    assert int(cfg["OFFLINE_LED_PULSES_PER_CYCLE"]) >= 2
-    led_burst_ms = (
-        int(cfg["OFFLINE_LED_PULSES_PER_CYCLE"]) * int(cfg["OFFLINE_LED_PULSE_MS"])
-        + (int(cfg["OFFLINE_LED_PULSES_PER_CYCLE"]) - 1) * int(cfg["OFFLINE_LED_GAP_MS"])
-    )
-    assert 0 < led_burst_ms < int(cfg["OFFLINE_LED_CYCLE_MS"])
-    assert int(cfg["OFFLINE_DISCONNECT_BEEP_COUNT"]) >= 1
-    assert int(cfg["OFFLINE_DISCONNECT_BEEP_MS"]) > 0
     assert 0.0 < float(cfg["SOIL_PUMP_ON_THRESHOLD_PCT"]) < float(cfg["SOIL_PUMP_OFF_THRESHOLD_PCT"]) < 100.0
     door_id = next(iter(OFFLINE_FORBIDDEN_DEVICE_ACTIONS.keys()))
     assert str(DEFAULT_DEVICES[door_id]["name"]).lower() in str(cfg["REPLY_DOOR_OPEN_FORBIDDEN_VI"]).lower()
+
+    # Verify removed pre-hw17 beep/blink/chime/voice symbols stay absent from headers and .ino
+    hdr_combined = CONFIG_H.read_text(encoding="utf-8") + "\n" + FSM_H.read_text(encoding="utf-8")
+    for removed_sym in (
+        "OfflineDisconnectBeeper",
+        "OfflineLedPattern",
+        "OFFLINE_DISCONNECT_BEEP_",
+        "OFFLINE_LED_PULSE_MS",
+        "trigger_disconnect_beep",
+        "offline_voice",
+    ):
+        assert removed_sym not in hdr_combined, f"Removed legacy symbol still in C++ headers: {removed_sym}"
 
     # Verify DEVICE_POLICIES in offline_safety_config.h matches DEFAULT_DEVICES & offline_contract 1-to-1
     policies = cfg["DEVICE_POLICIES"]
@@ -619,10 +630,18 @@ static_assert(OFFLINE_CUSTOM_COMMANDS_ALLOWED == {str(OFFLINE_CUSTOM_COMMANDS_AL
 static_assert(!OFFLINE_MAIN_DOOR_OPEN_ALLOWED, "A3 door open forbidden offline");
 static_assert(PUMP_MAX_CONTINUOUS_RUN_MS == {PUMP_MAX_CONTINUOUS_RUN_MS}UL, "Pump max runtime parity");
 static_assert(SIREN_MAX_OFFLINE_RUN_MS == {SIREN_MAX_OFFLINE_RUN_MS}UL, "Siren max offline runtime parity");
+static_assert(PIN_STATUS_LED_GPIO == 10U, "Dedicated status LED must be SD3/GPIO10");
+static_assert(STATUS_LED_ACTIVE_HIGH == true, "Dedicated status LED must be Active-HIGH");
 static_assert(WIFI_BACKOFF_INITIAL_MS == {WIFI_BACKOFF_INITIAL_MS}UL &&
               WIFI_BACKOFF_MAX_MS == {WIFI_BACKOFF_MAX_MS}UL, "Backoff bounds parity");
 
 int main() {{
+  // Dedicated SD3/GPIO10 status LED truth table (ON except when Wi-Fi AND Server OK)
+  assert(computeStatusLedOn(false, false) == true);
+  assert(computeStatusLedOn(false, true) == true);
+  assert(computeStatusLedOn(true, false) == true);
+  assert(computeStatusLedOn(true, true) == false);
+
   ExponentialBackoff bo(WIFI_BACKOFF_INITIAL_MS, WIFI_BACKOFF_MAX_MS, WIFI_BACKOFF_MULTIPLIER);
   assert(bo.shouldAttempt(0));
   unsigned long now = 0;
@@ -677,8 +696,9 @@ int main() {{
 
   fsm.syncHardwareState({policies[door_id]}, true, t0 + PUMP_MAX_CONTINUOUS_RUN_MS + 2000UL);
   ConnectivityTransition tr_off = fsm.onConnectivityChanged(false, t0 + PUMP_MAX_CONTINUOUS_RUN_MS + 3000UL);
-  assert(tr_off.became_offline && tr_off.close_door_for_safety && tr_off.trigger_disconnect_beep);
+  assert(tr_off.became_offline && tr_off.close_door_for_safety);
   assert(!fsm.getDeviceState({policies[door_id]}));
+  assert(strcmp(OFFLINE_DEFAULT_SOURCE_REASON, "offline_local") == 0);
 
   return 0;
 }}
@@ -719,6 +739,7 @@ def test_platformio_ini_and_esp8266_ino_offline_contract() -> None:
         "src_dir = .",
         "platform = espressif8266",
         "board = nodemcuv2",
+        "board_build.flash_mode = dio",
         "PubSubClient",
         "ArduinoJson",
         "DHT sensor library",
@@ -727,6 +748,20 @@ def test_platformio_ini_and_esp8266_ino_offline_contract() -> None:
         assert token in ini, f"platformio.ini missing required setting: {token}"
 
     ino = INO_PATH.read_text(encoding="utf-8")
+
+    # hw17: Dedicated SD3/GPIO10 status LED; zero D8 disconnect beep, zero D0 double-blink, zero auto chime/enroll_blink
+    assert "#define PIN_STATUS_LED       10" in ino
+    assert "computeStatusLedOn(wifiConnected, serverReachable)" in ino
+    assert "writeStatusLed(" in ino
+    for removed_ino_tok in (
+        "OfflineDisconnectBeeper",
+        "OfflineLedPattern",
+        "playSpeakerFeedbackTone",
+        "enroll_blink",
+        "smarthome/cmd/chime",
+        "offline_voice",
+    ):
+        assert removed_ino_tok not in ino, f"Removed legacy token still in esp8266_smarthome.ino: {removed_ino_tok}"
 
     # A1: Local LAN ESP8266WebServer + mDNS + SoftAP fallback
     assert "#include <ESP8266WebServer.h>" in ino
@@ -795,7 +830,7 @@ def test_exponential_backoff_sequence_and_reset() -> None:
     assert bo.should_attempt(now)
 
 
-def test_online_to_offline_fail_safe_closes_door_and_beeps_once() -> None:
+def test_online_to_offline_fail_safe_closes_door_with_zero_disconnect_beep() -> None:
     cfg = _load_config_constants()
     fsm = _OfflineFsmModel(cfg)
     fsm.on_connectivity_changed(True, HEARTBEAT_INTERVAL_MS)
@@ -808,65 +843,31 @@ def test_online_to_offline_fail_safe_closes_door_and_beeps_once() -> None:
     tr = fsm.on_connectivity_changed(False, HEARTBEAT_INTERVAL_MS * 2)
     assert tr["became_offline"] is True
     assert tr["close_door"] is True
-    assert tr["beep"] is True
+    assert "beep" not in tr, "hw17 removed D8 disconnect beeper; status is indicated only by SD3/GPIO10 LED"
+    assert OFFLINE_DISCONNECT_BEEP_ENABLED is False
     for door_id in door_ids:
         assert fsm.states[door_id] is False
         matching = [e for e in fsm.events if e["device_id"] == door_id and e["reason"] == "offline_fail_safe"]
         assert matching and matching[-1]["state"] == OFFLINE_SAFETY_DEFAULTS[door_id]
 
-    # One-shot disconnect beeper timing derived strictly from offline_safety_config.h
-    beep_ms = int(cfg["OFFLINE_DISCONNECT_BEEP_MS"])
-    gap_ms = int(cfg["OFFLINE_DISCONNECT_BEEP_GAP_MS"])
-    beep_count = int(cfg["OFFLINE_DISCONNECT_BEEP_COUNT"])
-    period = beep_ms + gap_ms
-    total = (beep_count - 1) * period + beep_ms
 
-    def beep_at(elapsed: int) -> bool:
-        return elapsed < total and (elapsed % period) < beep_ms
-
-    for idx in range(beep_count):
-        slot_start = idx * period
-        assert beep_at(slot_start) is True
-        assert beep_at(slot_start + beep_ms - 1) is True
-        if idx < beep_count - 1:
-            assert beep_at(slot_start + beep_ms) is False
-            assert beep_at(slot_start + period - 1) is False
-    assert beep_at(total) is False
-    assert beep_at(total + OFFLINE_LED_CYCLE_MS) is False
-
-
-def test_offline_led_double_blink_cadence_and_user_state_restore() -> None:
+def test_dedicated_status_led_sd3_truth_table_and_d0_pure_living_light() -> None:
     cfg = _load_config_constants()
-    cycle = int(cfg["OFFLINE_LED_CYCLE_MS"])
-    pulse = int(cfg["OFFLINE_LED_PULSE_MS"])
-    gap = int(cfg["OFFLINE_LED_GAP_MS"])
-    p2_start = pulse + gap
-    p2_end = p2_start + pulse
+    assert int(cfg["PIN_STATUS_LED_GPIO"]) == 10
+    assert cfg["STATUS_LED_ACTIVE_HIGH"] is True
+    assert OFFLINE_D0_BLINK_ENABLED is False
+    assert OFFLINE_LED_CYCLE_MS == 0
 
-    def led_out(user_on: bool, is_online: bool, elapsed: int) -> bool:
-        if is_online:
-            return user_on
-        e = elapsed % cycle
-        in_pulse = (e < pulse) or (p2_start <= e < p2_end)
-        return (not user_on) if in_pulse else user_on
+    def compute_status_led_on(wifi_connected: bool, server_reachable: bool) -> bool:
+        return not (wifi_connected and server_reachable)
 
-    # User light OFF: pulses HIGH during pulse 1 & pulse 2, OFF otherwise
-    assert led_out(False, False, 0) is True
-    assert led_out(False, False, pulse - 1) is True
-    assert led_out(False, False, pulse) is False
-    assert led_out(False, False, p2_start - 1) is False
-    assert led_out(False, False, p2_start) is True
-    assert led_out(False, False, p2_end - 1) is True
-    assert led_out(False, False, p2_end) is False
-    assert led_out(False, False, cycle - 1) is False
-    assert led_out(False, False, cycle) is True
-
-    # User light ON: dips LOW during pulse, restores ON cleanly afterward
-    assert led_out(True, False, pulse // 2) is False
-    assert led_out(True, False, p2_end + 1) is True
-    # Online: always reflects user light immediately
-    assert led_out(True, True, pulse // 2) is True
-    assert led_out(False, True, pulse // 2) is False
+    # Boot / Wi-Fi lost / SoftAP -> LED ON steadily
+    assert compute_status_led_on(False, False) is True
+    assert compute_status_led_on(False, True) is True
+    # Wi-Fi connected, server unreachable -> LED ON steadily
+    assert compute_status_led_on(True, False) is True
+    # Only OFF when Wi-Fi AND Server (MQTT or HTTP) are both OK
+    assert compute_status_led_on(True, True) is False
 
 
 def test_safety_timers_pump_120s_lockout_and_siren_30s_offline() -> None:
@@ -881,7 +882,7 @@ def test_safety_timers_pump_120s_lockout_and_siren_30s_offline() -> None:
 
     t0 = HEARTBEAT_INTERVAL_MS
     fsm.record_change(pump_id, True, t0, "soil_auto_offline")
-    fsm.record_change(siren_id, True, t0, "offline_voice")
+    fsm.record_change(siren_id, True, t0, "offline_local")
 
     assert fsm.tick_safety_timers(t0 + siren_limit_ms - 1) == {"pump_tripped": False, "siren_tripped": False}
     assert fsm.tick_safety_timers(t0 + siren_limit_ms) == {"pump_tripped": False, "siren_tripped": True}

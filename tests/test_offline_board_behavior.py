@@ -39,10 +39,13 @@ from backend.engine.constants_and_time import (
     get_board_heartbeat_timeout_sec,
 )
 from backend.engine.offline_contract import (
+    HARDWARE_VOICE_AUDIO_ENABLED,
     HEARTBEAT_INTERVAL_MS,
     OFFLINE_ALLOWED_DEVICE_ACTIONS,
     OFFLINE_AUTOMATION_MUTATION_ALLOWED,
     OFFLINE_CUSTOM_COMMANDS_ALLOWED,
+    OFFLINE_D0_BLINK_ENABLED,
+    OFFLINE_DISCONNECT_BEEP_ENABLED,
     OFFLINE_FORBIDDEN_DEVICE_ACTIONS,
     OFFLINE_LED_CYCLE_MS,
     OFFLINE_ROLE_CHECK_ENABLED,
@@ -53,6 +56,9 @@ from backend.engine.offline_contract import (
     SERVER_BACKOFF_MULTIPLIER,
     SIREN_MAX_OFFLINE_RUN_MS,
     SPEAKER_AMP_IDLE_TAIL_MS,
+    STATUS_LED_ACTIVE_HIGH,
+    STATUS_LED_GPIO,
+    STATUS_LED_PIN,
     WIFI_BACKOFF_INITIAL_MS,
     WIFI_BACKOFF_MAX_MS,
     WIFI_BACKOFF_MULTIPLIER,
@@ -628,7 +634,7 @@ def test_hardware_resync_adopts_offline_physical_states_and_writes_audit_log(
                 offline_events.append({
                     "device_id": dev_id,
                     "state": "ON",
-                    "reason": "offline_voice",
+                    "reason": "offline_local",
                     "offset_ms": 1500 * (idx + 1),
                 })
             else:
@@ -823,7 +829,6 @@ def test_offline_contract_parity_with_registry_wiring_and_firmware_header() -> N
 
         assert _extract_cpp_int("PUMP_MAX_CONTINUOUS_RUN_MS") == PUMP_MAX_CONTINUOUS_RUN_MS
         assert _extract_cpp_int("SIREN_MAX_OFFLINE_RUN_MS") == SIREN_MAX_OFFLINE_RUN_MS
-        assert _extract_cpp_int("SPEAKER_AMP_IDLE_TAIL_DEFAULT_MS") == SPEAKER_AMP_IDLE_TAIL_MS
         assert _extract_cpp_int("WIFI_BACKOFF_INITIAL_MS") == WIFI_BACKOFF_INITIAL_MS
         assert _extract_cpp_int("WIFI_BACKOFF_MAX_MS") == WIFI_BACKOFF_MAX_MS
         assert _extract_cpp_int("WIFI_BACKOFF_MULTIPLIER") == WIFI_BACKOFF_MULTIPLIER
@@ -831,7 +836,17 @@ def test_offline_contract_parity_with_registry_wiring_and_firmware_header() -> N
         assert _extract_cpp_int("SERVER_BACKOFF_MAX_MS") == SERVER_BACKOFF_MAX_MS
         assert _extract_cpp_int("SERVER_BACKOFF_MULTIPLIER") == SERVER_BACKOFF_MULTIPLIER
         assert _extract_cpp_int("HEARTBEAT_INTERVAL_MS") == HEARTBEAT_INTERVAL_MS
-        assert _extract_cpp_int("OFFLINE_LED_CYCLE_MS") == OFFLINE_LED_CYCLE_MS
+
+        # hw17: Dedicated SD3/GPIO10 status LED replaces D0 double-blink & D8 disconnect beep; no hardware voice/chime
+        assert STATUS_LED_PIN == "SD3"
+        assert _extract_cpp_int("PIN_STATUS_LED_GPIO") == STATUS_LED_GPIO == 10
+        assert _extract_cpp_bool("STATUS_LED_ACTIVE_HIGH") is STATUS_LED_ACTIVE_HIGH is True
+        assert OFFLINE_DISCONNECT_BEEP_ENABLED is False
+        assert OFFLINE_D0_BLINK_ENABLED is False
+        assert HARDWARE_VOICE_AUDIO_ENABLED is False
+        assert OFFLINE_LED_CYCLE_MS == 0
+        assert '"offline_local"' in hdr_text
+        assert "offline_voice" not in hdr_text
 
         for dev_id in DEFAULT_DEVICES:
             assert f'"{dev_id}"' in hdr_text, f"Missing device_id {dev_id!r} in {hdr_path}"
@@ -979,7 +994,7 @@ def test_voice_command_endpoint_returns_503_and_offline_metadata(
     resp = client.post(
         "/api/voice_command",
         headers={"X-Session-Token": sessions[1].session_id},
-        json={"transcript": cmd_vi, "source": "web_voice"},
+        json={"transcript": f"Jeb, {cmd_vi}", "source": "web_voice"},
     )
     assert resp.status_code == 503, f"Expected 503 from /api/voice_command, got {resp.status_code}: {resp.text}"
     body = resp.json()

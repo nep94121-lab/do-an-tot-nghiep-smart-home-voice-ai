@@ -238,7 +238,7 @@ class TestF1GeminiLiveAoedeAudio:
             with TestClient(app) as client:
                 hdrs = {"X-Session-Token": "sess_owner_t1_nep94121"}
 
-                r_voice = client.post("/api/voice_command", headers=hdrs, json={"transcript": "Mở cửa chính"})
+                r_voice = client.post("/api/voice_command", headers=hdrs, json={"transcript": "Jeb, Mở cửa chính"})
                 assert r_voice.status_code == 200, r_voice.text
                 dv = r_voice.json()
                 assert dv["ok"] is True

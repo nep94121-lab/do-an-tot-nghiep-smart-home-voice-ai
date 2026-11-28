@@ -6,7 +6,20 @@ import time
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _FastAPITestClient
+
+
+class TestClient(_FastAPITestClient):
+    """Post-wake session RBAC TestClient wrapper: sets `require_wake_word=False` on `/api/voice_command`
+    unless explicitly provided (wake-word gate is verified separately in `test_hw17_led_wake_bom.py`).
+    """
+
+    def post(self, url, *args, **kwargs):
+        if str(url) == "/api/voice_command" and isinstance(kwargs.get("json"), dict):
+            payload = dict(kwargs["json"])
+            payload.setdefault("require_wake_word", False)
+            kwargs["json"] = payload
+        return super().post(url, *args, **kwargs)
 
 from backend.auth.guest_invites import (
     create_invite,

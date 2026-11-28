@@ -233,8 +233,12 @@ class TestKiCadOnBoardPassivesAndManufacturing:
             assert p.exists(), f"Missing KiCad artifact: {p}"
 
         fps = _parse_kicad_pcb_footprints(pcb_path)
-        assert len(fps) == 51, f"Expected 51 footprints in smarthome_hub.kicad_pcb, got {len(fps)}"
+        # hw17: 53 footprints = 49 soldered parts (47 old + D4 + R11 on SD3/GPIO10) + 4 M3 mounting holes
+        assert len(fps) == 53, f"Expected 53 footprints in smarthome_hub.kicad_pcb, got {len(fps)}"
         pcb_by_ref = {fp["ref"]: fp["value"] for fp in fps}
+        mounting_holes = [fp for fp in fps if fp["ref"] in ("H1", "H2", "H3", "H4")]
+        assert len(mounting_holes) == 4
+        assert len(fps) - len(mounting_holes) == 49
 
         with bom_path.open("r", encoding="utf-8", newline="") as fh:
             bom_by_ref = {row["Refs"].strip(): row["Value"].strip() for row in csv.DictReader(fh)}
@@ -245,11 +249,18 @@ class TestKiCadOnBoardPassivesAndManufacturing:
         sch_text = sch_path.read_text(encoding="utf-8")
         sch_refs = set(re.findall(r'\(property\s+"Reference"\s+"([^"]+)"', sch_text))
 
-        for ref in (*REQUIRED_CAPS, *REQUIRED_DIODES):
+        for ref in (*REQUIRED_CAPS, *REQUIRED_DIODES, "D4", "R11"):
             assert ref in pcb_by_ref, f"{ref} missing from KiCad PCB"
             assert ref in sch_refs, f"{ref} missing from KiCad schematic"
             assert ref in bom_by_ref, f"{ref} missing from bom.csv"
             assert ref in pos_by_ref, f"{ref} missing from smarthome_hub-all-pos.csv"
+
+        assert pcb_by_ref["D4"] == "LED_STATUS_RED"
+        assert bom_by_ref["D4"] == "LED_STATUS_RED"
+        assert pos_by_ref["D4"] == "LED_STATUS_RED"
+        assert pcb_by_ref["R11"] == "220R"
+        assert bom_by_ref["R11"] == "220R"
+        assert pos_by_ref["R11"] == "220R"
 
         assert pcb_by_ref["C8"] == "100nF"
         assert bom_by_ref["C8"] == "100nF"

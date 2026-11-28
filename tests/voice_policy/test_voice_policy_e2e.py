@@ -21,7 +21,20 @@ import time
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient as _FastAPITestClient
+
+
+class TestClient(_FastAPITestClient):
+    """Post-wake NLU policy TestClient wrapper: sets `require_wake_word=False` on `/api/voice_command`
+    unless explicitly provided, since the 'Jeb' wake-word gate itself is verified in `test_hw17_led_wake_bom.py`.
+    """
+
+    def post(self, url: Any, *args: Any, **kwargs: Any) -> Any:
+        if str(url) == "/api/voice_command" and isinstance(kwargs.get("json"), dict):
+            payload = dict(kwargs["json"])
+            payload.setdefault("require_wake_word", False)
+            kwargs["json"] = payload
+        return super().post(url, *args, **kwargs)
 
 from tests.voice_policy.audio_synth import synth_pure_white_noise
 from tests.voice_policy.run_voice_journeys import verify_vietnamese_only_output

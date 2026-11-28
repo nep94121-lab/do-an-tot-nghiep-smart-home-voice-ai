@@ -66,7 +66,7 @@ class TestAdversarialM2(unittest.TestCase):
             "Đèn phòng ngủ (D4)",
             "Máy bơm tưới cây (D6)",
             "Còi báo động (D8)",
-            "Nguồn mạch loa PAM8403 (D7, âm thanh PWM ra D3)",
+            "Nguồn mạch loa PAM8403 (D7, công tắc thủ công",
         ]
         for dev in expected_devices:
             self.assertIn(dev, prompt, f"Thiếu thiết bị {dev} trong System Instruction!")

@@ -84,7 +84,7 @@ class TestM2VietnameseLiveAndRAG(unittest.TestCase):
         self.assertIn("Đèn phòng ngủ (D4)", prompt)
         self.assertIn("Máy bơm tưới cây (D6)", prompt)
         self.assertIn("Còi báo động (D8)", prompt)
-        self.assertIn("Nguồn mạch loa PAM8403 (D7, âm thanh PWM ra D3)", prompt)
+        self.assertIn("Nguồn mạch loa PAM8403 (D7, công tắc thủ công", prompt)
 
     def test_03_rag_6_devices_synchronization(self) -> None:
         """Kiểm tra RAG trả lời chính xác 6 thiết bị và bao gồm Máy bơm tưới cây."""

@@ -874,13 +874,14 @@ class TestKiCadErcDrcAndOnboardPassives:
             pcb_text,
             re.DOTALL,
         )
-        assert len(pcb_fps) == 51, f"Expected 51 footprints in PCB, got {len(pcb_fps)}"
+        # hw17: 53 footprints = 49 soldered parts (incl. D4 LED_STATUS_RED + R11 220R on SD3/GPIO10) + 4 M3 holes
+        assert len(pcb_fps) == 53, f"Expected 53 footprints in PCB, got {len(pcb_fps)}"
         pcb_refs = {ref for _, ref in pcb_fps}
 
         sch_text = sch_path.read_text(encoding="utf-8")
         sch_refs = set(re.findall(r'\(property\s+"Reference"\s+"([^"]+)"', sch_text))
 
-        for ref in (*REQUIRED_CAPS, *REQUIRED_DIODES):
+        for ref in (*REQUIRED_CAPS, *REQUIRED_DIODES, "D4", "R11"):
             assert ref in pcb_refs, f"{ref} missing from smarthome_hub.kicad_pcb"
             assert ref in sch_refs, f"{ref} missing from smarthome_hub.kicad_sch"
 

@@ -209,9 +209,14 @@ class TestP1VoiceCommandConfirmationFlow:
         from backend.automation_repo import list_schedules, reset_timers_and_schedules_scoped
         from backend.rule_engine import SmartHomeEngine
         from backend.voice.session_voice_command import (
-            process_session_voice_command,
+            process_session_voice_command as _raw_psvc,
             reset_session_echo_guards,
         )
+
+        async def process_session_voice_command(*, engine: Any, session: Any, payload: dict[str, Any], **kw: Any) -> Any:
+            pl = dict(payload or {})
+            pl.setdefault("require_wake_word", False)
+            return await _raw_psvc(engine=engine, session=session, payload=pl, **kw)
 
         reset_session_echo_guards()
         reset_timers_and_schedules_scoped(clear_all=True)
@@ -290,9 +295,14 @@ class TestP1VoiceCommandConfirmationFlow:
         from backend.database_sqlite import open_wal_connection, resolve_sqlite_db_path
         from backend.rule_engine import SmartHomeEngine
         from backend.voice.session_voice_command import (
-            process_session_voice_command,
+            process_session_voice_command as _raw_psvc,
             reset_session_echo_guards,
         )
+
+        async def process_session_voice_command(*, engine: Any, session: Any, payload: dict[str, Any], **kw: Any) -> Any:
+            pl = dict(payload or {})
+            pl.setdefault("require_wake_word", False)
+            return await _raw_psvc(engine=engine, session=session, payload=pl, **kw)
 
         assert PENDING_CONFIRM_TTL_SEC >= 60.0
         reset_session_echo_guards()
@@ -368,14 +378,14 @@ class TestP1VoiceCommandConfirmationFlow:
 
         with TestClient(app) as client:
             # Tier 3 tries "mở cửa chính" -> 403 immediately, door stays CLOSED
-            r_t3 = client.post("/api/voice_command", headers=h3, json={"transcript": "mở cửa chính"})
+            r_t3 = client.post("/api/voice_command", headers=h3, json={"transcript": "mở cửa chính", "require_wake_word": False})
             assert r_t3.status_code == 403
             assert r_t3.json().get("rbac_blocked") is True
             assert engine.devices["main_door"]["state"] == "CLOSED"
 
             # Greeting "chào bạn" MUST succeed with HTTP 200 and NO RBAC block for ALL tiers
             for hdr in (h1, h3):
-                r_hi = client.post("/api/voice_command", headers=hdr, json={"transcript": "chào bạn"})
+                r_hi = client.post("/api/voice_command", headers=hdr, json={"transcript": "chào bạn", "require_wake_word": False})
                 assert r_hi.status_code == 200
                 d_hi = r_hi.json()
                 assert d_hi["ok"] is True and d_hi.get("rbac_blocked") is False
@@ -390,13 +400,13 @@ class TestP1VoiceCommandConfirmationFlow:
                 payload={"device_id": "main_door", "action": "open", "intents": [{"device_id": "main_door", "action": "open"}]},
                 prompt_question="Mở cửa chính, đúng không ạ?",
             )
-            r_t3_ok = client.post("/api/voice_command", headers=h3, json={"transcript": "ok"})
+            r_t3_ok = client.post("/api/voice_command", headers=h3, json={"transcript": "ok", "require_wake_word": False})
             assert r_t3_ok.status_code == 403
             assert r_t3_ok.json().get("rbac_blocked") is True
             assert engine.devices["main_door"]["state"] == "CLOSED"
 
             # Sensor query executes immediately without confirmation
-            r_sens = client.post("/api/voice_command", headers=h1, json={"transcript": "nhiệt độ và độ ẩm hiện tại là bao nhiêu"})
+            r_sens = client.post("/api/voice_command", headers=h1, json={"transcript": "nhiệt độ và độ ẩm hiện tại là bao nhiêu", "require_wake_word": False})
             assert r_sens.status_code == 200
             ds = r_sens.json()
             assert ds["ok"] is True

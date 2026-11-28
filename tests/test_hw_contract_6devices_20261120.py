@@ -159,10 +159,11 @@ def test_prompt_builder_and_knowledge_base_contract() -> None:
         "Đèn phòng ngủ (D4)",
         "Máy bơm tưới cây (D6)",
         "Còi báo động (D8)",
-        "Nguồn mạch loa PAM8403 (D7, âm thanh PWM ra D3)",
+        "Nguồn mạch loa PAM8403 (D7, công tắc thủ công",
         "DHT11 (D2)",
         "Độ ẩm đất (A0)",
         "KY-037 DO (D5",
+        "Jeb",
     ):
         assert expected_fragment in prompt
 
@@ -194,32 +195,35 @@ def test_firmware_ino_10pin_boot_safety_and_speaker_tail() -> None:
         "#define PIN_SPEAKER_AMP      13",
         "#define PIN_ALARM_SIREN      15",
         "#define PIN_SOIL_MOISTURE    A0",
+        "#define PIN_STATUS_LED       10",
     ]
     for line in expected_defines:
         assert line in ino, f"Missing pin definition: {line}"
 
     # Boot-safety invariants:
+    # 0. Dedicated status LED D4 (SD3/GPIO10) written HIGH before pinMode OUTPUT (lit during boot until Wi-Fi + Server OK)
+    led_write = ino.index("digitalWrite(PIN_STATUS_LED, HIGH);")
+    led_mode = ino.index("pinMode(PIN_STATUS_LED, OUTPUT);")
+    assert led_write < led_mode
+    assert "computeStatusLedOn(wifiConnected, serverReachable)" in ino
+
     # 1. D4 (GPIO2) active-LOW & written HIGH before pinMode OUTPUT
     assert "#define BEDROOM_LED_ACTIVE_LOW    true" in ino
     d4_write = ino.index("digitalWrite(PIN_BEDROOM_LIGHT, BEDROOM_LED_ACTIVE_LOW ? HIGH : LOW);")
     d4_mode = ino.index("pinMode(PIN_BEDROOM_LIGHT, OUTPUT);")
     assert d4_write < d4_mode
 
-    # 2. D3 (GPIO0) INPUT at setup and returned to INPUT after noTone()
+    # 2. D3 (GPIO0) strictly INPUT at setup with zero tone()/noTone()/auto-chime calls
     assert "pinMode(PIN_AUDIO_PWM, INPUT);" in ino
-    notone_idx = ino.index("noTone(PIN_AUDIO_PWM);")
-    post_notone_input = ino.index("pinMode(PIN_AUDIO_PWM, INPUT);", notone_idx)
-    assert post_notone_input > notone_idx
+    for removed_audio_sym in ("noTone(", "tone(", "playSpeakerFeedbackTone", "speakerAmpChimeActive", "smarthome/cmd/chime", "enroll_blink"):
+        assert removed_audio_sym not in ino, f"Removed hardware voice/chime/enroll symbol still in .ino: {removed_audio_sym}"
 
     # 3. D8 (GPIO15) written LOW before pinMode OUTPUT
     d8_write = ino.index("digitalWrite(PIN_ALARM_SIREN, LOW);")
     d8_mode = ino.index("pinMode(PIN_ALARM_SIREN, OUTPUT);")
     assert d8_write < d8_mode
 
-    # 4. speaker_amp 1500ms auto-on/idle-off tail + KY-037 + soil hysteresis + zero fan/ac/IR
-    assert "#define SPEAKER_AMP_IDLE_TAIL_MS  1500UL" in ino
-    assert "speakerAmpChimeActive = true;" in ino
-    assert "speakerAmpAutoOffAtMs = millis() + SPEAKER_AMP_IDLE_TAIL_MS;" in ino
+    # 4. speaker_amp manual-only switch + KY-037 + soil hysteresis + zero fan/ac/IR
     assert "speakerAmpManualOn" in ino
     assert "soilPct < 40.0f && !pumpAutoTriggered" in ino
     assert "soilPct >= 70.0f && pumpAutoTriggered" in ino
@@ -388,12 +392,12 @@ def test_wokwi_page_and_wiring_table_match_100x80_diy_pcb() -> None:
     assert "100nF–1µF" not in wokwi_js and "100nF-1uF" not in wokwi_js
     assert "C4 10µF 16V" in wokwi_js
 
-    # (4) WIRING_TABLE.md section 3: 100x80 mm, R10/Q1, C1-C9 (incl. onboard C8/C9), 23 active/passive/indicator parts, 51 BOM footprints
+    # (4) WIRING_TABLE.md section 3: 100x80 mm, R1-R11/Q1, C1-C9 (incl. onboard C8/C9), D1-D4 (incl. D4 status LED), 25 active/passive/indicator parts, 53 BOM footprints
     assert "80.0 × 65.0" not in wiring_md
     assert "100.0 × 80.0 × 1.6 mm" in wiring_md
-    assert "`R1`–`R10`, `Q1`, `C1`–`C9`, `D1`–`D3`" in wiring_md
-    assert "All 23 on-board active/passive/indicator components" in wiring_md
-    assert "51 total BOM footprints" in wiring_md
+    assert "`R1`–`R11`, `Q1`, `C1`–`C9`, `D1`–`D4`" in wiring_md
+    assert "All 25 on-board active/passive/indicator components" in wiring_md
+    assert "53 total BOM footprints" in wiring_md
 
     # (5) Vietnamese PCB & D8 pull-down note on /wokwi
     assert 'id="pcbWiringNote"' in wokwi_html

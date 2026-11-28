@@ -43,9 +43,16 @@ from backend.live.prompt_builder import build_system_instruction, make_live_conf
 from backend.rule_engine import SmartHomeEngine
 from backend.server import app
 from backend.voice.session_voice_command import (
-    process_session_voice_command,
+    process_session_voice_command as _raw_process_session_voice_command,
     reset_session_echo_guards,
 )
+
+
+async def process_session_voice_command(*, engine: Any, session: Any, payload: dict[str, Any], **kwargs: Any) -> Any:
+    """Post-wake wrapper for custom-command/confirmation tests (wake gate verified in test_hw17_led_wake_bom.py)."""
+    pl = dict(payload or {})
+    pl.setdefault("require_wake_word", False)
+    return await _raw_process_session_voice_command(engine=engine, session=session, payload=pl, **kwargs)
 from backend.voice.vietnamese_policy import classify_small_talk_vi
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -797,6 +804,7 @@ class TestAudioVadStutterAndClientJitterBuffer:
                 return False
 
         # Case 1: 360ms gap (> 300ms) -> stutter_count >= 1 & max_chunk_gap_ms > 300
+        bridge._reset_wake_turn_state(force_accepted=True)
         bridge.client = SimpleNamespace(
             aio=SimpleNamespace(live=SimpleNamespace(connect=lambda **kw: _FakeConnectCtx([0.0, 0.03, 0.36])))
         )
@@ -818,6 +826,7 @@ class TestAudioVadStutterAndClientJitterBuffer:
         # Case 2: Smooth chunks (~20ms gaps) -> stutter_count == 0
         bridge2, ws2 = _make_live_bridge(engine, owner)
         bridge2.speech_end_ts = time.perf_counter()
+        bridge2._reset_wake_turn_state(force_accepted=True)
 
         class _FakeSmoothSession:
             def __init__(self) -> None:

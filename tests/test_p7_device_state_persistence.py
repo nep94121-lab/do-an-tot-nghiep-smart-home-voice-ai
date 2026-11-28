@@ -426,7 +426,7 @@ def test_serverless_multi_instance_p7_reported_failures_fixed() -> None:
         process_session_voice_command(
             engine=instance_cmd_1,
             session=sess_l1,
-            payload={"transcript": "bật đèn phòng ngủ và nguồn mạch loa"},
+            payload={"transcript": "bật đèn phòng ngủ và nguồn mạch loa", "require_wake_word": False},
         )
     )
     assert status_cau5 == 200
@@ -447,7 +447,7 @@ def test_serverless_multi_instance_p7_reported_failures_fixed() -> None:
         process_session_voice_command(
             engine=instance_cmd_2,
             session=sess_l2,
-            payload={"wav_b64": _wav_b64(ROLE_DIR / "level2_bat_den_phong_khach.wav")},
+            payload={"wav_b64": _wav_b64(ROLE_DIR / "level2_bat_den_phong_khach.wav"), "require_wake_word": False},
         )
     )
     assert status_l2 == 200
@@ -469,7 +469,7 @@ def test_serverless_multi_instance_p7_reported_failures_fixed() -> None:
         process_session_voice_command(
             engine=instance_cmd_3,
             session=sess_l3,
-            payload={"wav_b64": _wav_b64(ROLE_DIR / "level3_bat_den_phong_khach.wav")},
+            payload={"wav_b64": _wav_b64(ROLE_DIR / "level3_bat_den_phong_khach.wav"), "require_wake_word": False},
         )
     )
     assert status_l3 == 200
@@ -574,7 +574,11 @@ def test_24_sequential_command_and_read_cycles_across_serverless_instances(
             if c.get("reset_echo"):
                 reset_session_echo_guards()
             hdrs_v = _headers_for(level=c["level"])
-            payload_v = {"transcript": c["transcript"]} if "transcript" in c else {"wav_b64": _wav_b64(c["wav"])}
+            payload_v = (
+                {"transcript": c["transcript"], "require_wake_word": False}
+                if "transcript" in c
+                else {"wav_b64": _wav_b64(c["wav"]), "require_wake_word": False}
+            )
             resp = client.post(
                 "/api/voice_command",
                 json=payload_v,
@@ -788,7 +792,7 @@ def test_voice_command_succeeds_under_403_store_suspended_preserving_auth(
     hdrs_owner = _headers_for(level=1)
     resp_owner = client.post(
         "/api/voice_command",
-        json={"wav_b64": _wav_b64(SEP_DIR / "cau_3_dong_cua_chinh.wav")},
+        json={"wav_b64": _wav_b64(SEP_DIR / "cau_3_dong_cua_chinh.wav"), "require_wake_word": False},
         headers=hdrs_owner,
     )
     assert resp_owner.status_code == 200, f"Owner command failed with status {resp_owner.status_code}: {resp_owner.text}"
@@ -806,7 +810,7 @@ def test_voice_command_succeeds_under_403_store_suspended_preserving_auth(
     # 2. Thành viên Cấp 2 cố mở cửa chính -> RBAC DENIED (HTTP 403), cửa vẫn đóng (Không bypass RBAC)
     resp_l2 = client.post(
         "/api/voice_command",
-        json={"wav_b64": _wav_b64(ROLE_DIR / "level2_mo_cua_chinh.wav")},
+        json={"wav_b64": _wav_b64(ROLE_DIR / "level2_mo_cua_chinh.wav"), "require_wake_word": False},
         headers=_headers_for(level=2),
     )
     assert resp_l2.status_code == 403

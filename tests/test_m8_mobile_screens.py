@@ -266,7 +266,9 @@ class TestM4VoiceBottomSheet:
         assert html_soup.find(id="mobileVoiceTimerTotal") is not None, "Thiếu mốc thời gian tổng #mobileVoiceTimerTotal"
         phrase = html_soup.find(id="mobileVoicePhrase")
         assert phrase is not None, "Thiếu khung câu mẫu #mobileVoicePhrase"
-        assert "cửa" in phrase.text.lower(), "Câu mẫu phải chứa nội dung điều khiển ngôi nhà"
+        assert "jeb" in phrase.text.lower() and ("đèn" in phrase.text.lower() or "cửa" in phrase.text.lower()), (
+            f"Câu mẫu phải chứa từ khóa 'Jeb' và lệnh điều khiển ngôi nhà: {phrase.text!r}"
+        )
 
     def test_m4_sheet_actions_and_result(self, html_soup: BeautifulSoup):
         assert html_soup.find(id="mobileBtnVoiceSheetStop") is not None

@@ -90,12 +90,14 @@ class TestDocsIntegrityS2:
         top_section = "\n".join(readme.splitlines()[:25])
         assert "docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md" in top_section
         assert (ROOT / "docs" / "huong_dan" / "CAI_DAT_WIFI_VA_NAP_USB.md").is_file()
-        # Must clearly state software/web/app are complete with only hardware flash remaining
+        # Must clearly state software/web/app are complete with v3.9.0 / 53 footprints (49 soldered) & flash guide
         lower = readme.lower()
         assert "backend" in lower and "web" in lower and "android" in lower
+        assert "3.9.0" in readme
+        assert "53" in readme and "49" in readme
         assert "hoàn thiện 100%" in lower or "hoàn thiện" in lower
-        assert "chỉ còn duy nhất" in lower or "chỉ còn" in lower
-        assert "nạp firmware" in lower or "usb" in lower
+        assert "sẵn sàng" in lower or "chỉ còn" in lower
+        assert "nạp usb" in lower or "nạp firmware" in lower or "usb" in lower
 
     def test_archive_readme_exists_and_project_md_removed(self) -> None:
         archive_readme = DOCS_DIR / "luu_tru" / "README.md"
@@ -212,8 +214,12 @@ class TestGraduationReportIntegrityS3:
             assert len(indexed_tables) >= 12, (
                 f"Expected >= 12 indexed tables in front matter, got {len(indexed_tables)}"
             )
-            assert len(indexed_listings) >= 5, (
-                f"Expected >= 5 indexed code listings in front matter, got {len(indexed_listings)}"
+            assert len(indexed_listings) == 8, (
+                f"Expected 8 indexed code listings in front matter (hw17), got {len(indexed_listings)}"
+            )
+            assert "Jeb" in full_text, "Expected wake word 'Jeb' documented in graduation report PDF"
+            assert "SD3" in full_text and "GPIO10" in full_text, (
+                "Expected dedicated status LED SD3/GPIO10 documented in graduation report PDF"
             )
 
 

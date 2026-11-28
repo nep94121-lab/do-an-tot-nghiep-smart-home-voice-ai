@@ -1574,22 +1574,22 @@ class TestF06HttpAudioNoWeSpeaker:
             client.post("/api/device", headers=H_TIER1, json={"device_id": "main_door", "action": "close"})
 
             # 2. Owner's WAV ("bật đèn phòng khách") sent with Tier 3 guest session -> allowed immediately
-            r_g_light = client.post("/api/voice_command", headers=H_TIER3, json={"wav_b64": base64.b64encode(cau4).decode()})
+            r_g_light = client.post("/api/voice_command", headers=H_TIER3, json={"wav_b64": base64.b64encode(cau4).decode(), "require_wake_word": False})
             assert r_g_light.status_code == 200
             assert r_g_light.json().get("authorized") is True and r_g_light.json().get("permission") == "ALLOWED"
             assert _REST_ENGINE.devices["living_room_light"]["state"] == "ON"
 
             # 3. Owner's WAV ("mở cửa chính") sent with Tier 3 guest session -> denied 403 immediately by session RBAC
-            r_g_door = client.post("/api/voice_command", headers=H_TIER3, json={"wav_b64": base64.b64encode(cau2).decode()})
+            r_g_door = client.post("/api/voice_command", headers=H_TIER3, json={"wav_b64": base64.b64encode(cau2).decode(), "require_wake_word": False})
             assert r_g_door.status_code == 403
             assert r_g_door.json().get("rbac_blocked") is True
             assert _REST_ENGINE.devices["main_door"]["state"] == "CLOSED"
 
             # 4. Owner's WAV ("mở cửa chính" / "đóng cửa chính") sent with Tier 1 owner session -> allowed immediately
-            r_o_open = client.post("/api/voice_command", headers=H_TIER1, json={"wav_b64": base64.b64encode(cau2).decode()})
+            r_o_open = client.post("/api/voice_command", headers=H_TIER1, json={"wav_b64": base64.b64encode(cau2).decode(), "require_wake_word": False})
             assert r_o_open.status_code == 200 and _REST_ENGINE.devices["main_door"]["state"] == "OPEN"
 
-            r_o_close = client.post("/api/voice_command", headers=H_TIER1, json={"wav_b64": base64.b64encode(cau3).decode()})
+            r_o_close = client.post("/api/voice_command", headers=H_TIER1, json={"wav_b64": base64.b64encode(cau3).decode(), "require_wake_word": False})
             assert r_o_close.status_code == 200 and _REST_ENGINE.devices["main_door"]["state"] == "CLOSED"
             client.post("/api/device", headers=H_TIER1, json={"device_id": "living_room_light", "action": "turn_off"})
             assert called["n"] == 0

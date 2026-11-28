@@ -735,7 +735,7 @@ def test_s1c_voice_and_text_open_door_cross_instance_truth(
     code_vc, body_vc = _http_json(
         f"{inst_a}/api/voice_command",
         method="POST",
-        payload={"transcript": "mở cửa", "source": "s1c_voice"},
+        payload={"transcript": "Jeb, mở cửa", "source": "s1c_voice"},
         token=token,
     )
     assert code_vc == 200 and body_vc.get("ok") is True, body_vc
