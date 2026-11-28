@@ -1,0 +1,148 @@
+(footprint "LED_D5.0mm_P5.08mm_DIY"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "5mm Red Status LED formed P5.08mm (B.Cu 2.8mm pads, 0.9mm drill)")
+	(property "Reference" "REF**"
+		(at 0 -3.5 270)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "a775a599-6782-4a01-9038-f6408fccad0a")
+		(effects
+			(font
+				(size 1.5 1.5)
+				(thickness 0.25)
+			)
+		)
+	)
+	(property "Value" "LED_D5.0mm_P5.08mm_DIY"
+		(at 0 3.5 270)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "37f3c3ab-b5bd-4da7-8ea1-2d8d69841487")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 270)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8d86d18d-06d6-46b5-bdeb-753232d31a09")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" "Dedicated Offline/Disconnect Status LED (5mm Red, Active-HIGH on SD3/GPIO10, Flash=DIO)"
+		(at 0 0 270)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "3007ad9e-9140-4e40-93cb-bdf937e5a6fc")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start 0.85 -1.75)
+		(end 0.85 1.75)
+		(stroke
+			(width 0.35)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "0d3aaf04-2705-5476-99c9-8c3ea2ab33f5")
+	)
+	(fp_line
+		(start 4.55 -2.55)
+		(end 5.55 -2.55)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "f118fc81-108a-521a-bdd7-d45c85aeaab2")
+	)
+	(fp_line
+		(start 5.05 -3.05)
+		(end 5.05 -2.05)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "b24286ca-3eb9-5ab9-a573-ab7e9b0769d3")
+	)
+	(fp_circle
+		(center 2.54 0)
+		(end 5.19 0)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "cf912ded-d530-5166-ba03-724c74bf4ce3")
+	)
+	(fp_rect
+		(start -1.6 -3)
+		(end 6.68 3)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "72087c02-47b9-5719-8009-775de113ff19")
+	)
+	(fp_circle
+		(center 2.54 0)
+		(end 5.04 0)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "4c63a331-26c0-5a9a-9a14-81cf599b1128")
+	)
+	(pad "1" thru_hole rect
+		(at 0 0)
+		(size 2.8 2.8)
+		(drill 0.9)
+		(layers "*.Cu" "B.Mask")
+		(remove_unused_layers no)
+		(uuid "586dd4c0-e066-54c6-b370-9392e700dbab")
+	)
+	(pad "2" thru_hole circle
+		(at 5.08 0)
+		(size 2.8 2.8)
+		(drill 0.9)
+		(layers "*.Cu" "B.Mask")
+		(remove_unused_layers no)
+		(uuid "fd85bfbd-88e8-51c2-be92-8f9a7d925cd3")
+	)
+	(embedded_fonts no)
+	(model "${KICAD10_3DMODEL_DIR}/LED_THT.3dshapes/LED_D5.0mm.step"
+		(offset
+			(xyz 1.27 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

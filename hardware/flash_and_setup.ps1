@@ -3,9 +3,11 @@
     Turnkey USB firmware flash and runtime Wi-Fi setup for NodeMCU ESP8266 v2 (nodemcuv2).
 .DESCRIPTION
     Audits PlatformIO toolchain, checks CP210x/CH340 driver status (read-only),
-    enumerates COM ports, compiles firmware/esp8266_smarthome, and (unless -DryRun
-    or -CompileOnly is specified) uploads over USB, provisions runtime Wi-Fi config
-    over Serial (never printing passwords or API keys), and runs SELF_TEST + WIFI_STATUS.
+    enumerates COM ports, compiles firmware/esp8266_smarthome (with DIO flash
+    mode pinned in platformio.ini so SD3/GPIO10 can drive status LED D4 safely),
+    and (unless -DryRun or -CompileOnly is specified) uploads over USB, provisions
+    runtime Wi-Fi config over Serial (never printing passwords or API keys), and
+    runs SELF_TEST + WIFI_STATUS.
 .PARAMETER Port
     Optional explicit COM port (e.g. COM3). Auto-detected if omitted.
 .PARAMETER DryRun
@@ -408,6 +410,7 @@ Write-Host " Smart Home Voice AI - ESP8266 USB Flash & Wi-Fi Setup"
 Write-Host "============================================================"
 Write-Info "Repository: $repoRoot"
 Write-Info "Firmware  : $firmwareDir"
+Write-Info "FlashMode : DIO pinned in platformio.ini (board_build.flash_mode = dio; required for SD3/GPIO10 Status LED D4)"
 Write-Info "Mode      : $(if ($isDryMode) { 'DRY-RUN / COMPILE-ONLY (no upload)' } else { 'FLASH + RUNTIME SETUP' })"
 
 if (-not (Test-Path -LiteralPath $pioIniPath) -or -not (Test-Path -LiteralPath $inoPath)) {

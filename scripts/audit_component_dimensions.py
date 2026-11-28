@@ -341,7 +341,7 @@ def run_audit(receipt_out: pathlib.Path) -> dict[str, Any]:
         fail_count == 0
         and len(mismatches) == 0
         and all(v for k, v in policy_checks.items() if isinstance(v, bool))
-        and kicad["footprint_count"] == 51
+        and kicad["footprint_count"] == 53
         and scene_spec.get("routed_wires_count") == 40
     )
 
@@ -387,7 +387,7 @@ def run_audit(receipt_out: pathlib.Path) -> dict[str, Any]:
         "",
         "### 1.2 Zero Breadboard & On-Board Protection Policy (PCB-Direct)",
         "- **Zero white breadboard (`400-hole` / `830-hole`):** Completely eliminated from KiCad (`smarthome_hub.kicad_pcb`), Blender (`smarthome_villa.glb`, `breadboard_used = false`), 3D-Print v2 (`hardware/in 3 d/`), wired assembly (`system_wired_assembly.glb`), and the default `/wokwi` PCB-direct view.",
-        f"- **All protection & decoupling parts on-board (`{kicad['footprint_count']}` footprints, 0 ERC / 0 DRC):** `C1–C9` (explicitly including **`C8` 100 nF 50V on `+3V3_SOIL`** and **`C9` 100 µF 16V on `AMP_5V`**), `D1–D2` (`1N4007` flyback), `D3` (3 mm power LED), `Q1` (`S8050` NPN buzzer driver), `R1–R10`, `J1–J15`, `U1–U2`, `JP1–JP7`, and `H1–H4` (`M3 Ø3.2 mm` @ `90×70 mm`).",
+        f"- **All protection & decoupling parts on-board (`{kicad['footprint_count']}` footprints, 0 ERC / 0 DRC):** `C1–C9` (explicitly including **`C8` 100 nF 50V on `+3V3_SOIL`** and **`C9` 100 µF 16V on `AMP_5V`**), `D1–D2` (`1N4007` flyback), `D3` (3 mm power LED), `D4` (5 mm red status LED on `SD3/GPIO10`), `Q1` (`S8050` NPN buzzer driver), `R1–R11`, `J1–J15`, `U1–U2`, `JP1–JP7`, and `H1–H4` (`M3 Ø3.2 mm` @ `90×70 mm`).",
         "- **Removed forbidden parts:** Zero `fan`, zero `AC` mains relay, zero `IR` (`VS1838B` / `940 nm` LED), zero `breadboard`.",
         "",
         "## 2. R2 Cross-Domain Component Dimensions Audit Table (All 26 SSOT Components + Policy Checks)",
@@ -404,7 +404,7 @@ def run_audit(receipt_out: pathlib.Path) -> dict[str, Any]:
         "| **NodeMCU v3 LoLin (CH340G — REJECTED)** | `58.00×31.00×1.60 mm`; row `27.94 mm` (`1.1 in`) | INCOMPATIBLE with `U1`/`U2` (`22.86 mm` row) | Not used (v2 Amica only) | Not used (v2 Amica only) | Does not fit `SUP06` / `U1–U2` | **OK (REJECTED)** |"
     )
     md_lines.append(
-        "| **400-Hole White Breadboard (LEGACY — REMOVED)** | `84.00×54.30×8.50 mm` | Removed (replaced by `100×80 mm` PCB, 51 FPs incl. `C8`/`C9`) | Hidden when GLB loads; non-default legacy only on `/wokwi` | Removed (`breadboard_used: false`, 0 nodes) | Zero breadboard space needed (`P01A` PCB-direct) | **FIXED (REMOVED)** |"
+        "| **400-Hole White Breadboard (LEGACY — REMOVED)** | `84.00×54.30×8.50 mm` | Removed (replaced by `100×80 mm` PCB, 53 FPs incl. `C8`/`C9`/`D4`/`R11`) | Hidden when GLB loads; non-default legacy only on `/wokwi` | Removed (`breadboard_used: false`, 0 nodes) | Zero breadboard space needed (`P01A` PCB-direct) | **FIXED (REMOVED)** |"
     )
 
     md_lines.extend([

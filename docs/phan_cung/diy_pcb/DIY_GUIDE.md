@@ -1,6 +1,9 @@
 # Hướng Dẫn Tự Làm Mạch PCB Một Lớp Tại Nhà (Toner Transfer + Khoan Tay)
 
-**Dự án**: SmartHome Hub DIY v3.0 — Bo 1 lớp đồng mặt dưới (`B.Cu`), kích thước **100.0 × 80.0 × 1.6 mm**, 4 lỗ ốc M3 (`90 × 70 mm`), chỉ 4 cỡ mũi khoan và 7 dây nhảy mặt trên.
+**Dự án**: SmartHome Hub DIY v3.1 — Bo 1 lớp đồng mặt dưới (`B.Cu`), kích thước **100.0 × 80.0 × 1.6 mm**, 4 lỗ ốc M3 (`90 × 70 mm`), **53 footprints** (**49 linh kiện hàn** + 4 lỗ M3), chỉ 4 cỡ mũi khoan và 7 dây nhảy mặt trên.
+
+> **PCB có đổi: CÓ, tối thiểu: +1 LED +1 điện trở, không đổi kích thước, lỗ, đường nguồn.**
+> Chỉ thêm đúng **`D4` (LED đỏ 5 mm báo mất kết nối)** + **`R11` (220 Ω 1/4W)** nối chân `U1.4 (SD3/GPIO10)` xuống `GND` (chế độ nạp `board_build.flash_mode = dio`). Nếu bạn đã làm xong PCB bản cũ v3.0, **KHÔNG cần làm lại PCB** — xem ngay **Mục 8** cuối tài liệu.
 
 ---
 
@@ -66,11 +69,11 @@
 
 Trong file toner đã có sẵn **dấu tâm lỗ khoan nhỏ** giữa mỗi pad đồng để tự định tâm mũi khoan. Ngoài ra, có thể dán tờ **`drill_map.pdf`** (tỉ lệ 1:1) lên mặt trên phíp (căn khít 4 góc `Edge.Cuts` và 4 tâm lỗ M3) để kiểm tra chéo cỡ mũi từng cụm lỗ theo bảng **`drill_table.md`**.
 
-**Thứ tự khoan từ nhỏ đến lớn (tổng 127 lỗ)**:
+**Thứ tự khoan từ nhỏ đến lớn (tổng 135 lỗ — đối chiếu trực tiếp [`drill_table.md`](drill_table.md))**:
 
 | Bước | Cỡ mũi khoan | Số lỗ | Nhóm linh kiện cần khoan |
 | :---: | :---: | :---: | :--- |
-| **1** | **0.9 mm** | **53 lỗ** | Tất cả điện trở (`R1..R10`), transistor NPN (`Q1 S8050`), tụ điện (`C1..C7`), LED nguồn (`D3`), và 7 dây nhảy (`JP1..JP7`) |
+| **1** | **0.9 mm** | **61 lỗ** | Tất cả điện trở (`R1..R11`, gồm **`R11` MỚI**), transistor NPN (`Q1 S8050`), tụ điện (`C1..C9`), LED nguồn (`D3`), **LED trạng thái (`D4` MỚI)**, và 7 dây nhảy (`JP1..JP7`) |
 | **2** | **1.1 mm** | **66 lỗ** | 2 đế cái NodeMCU (`U1, U2`), tất cả header cắm module (`J3..J15`), và 2 diode 1N4007 (`D1, D2`) |
 | **3** | **1.3 mm** | **4 lỗ** | 2 domino bắt vít 5.08 mm (`J1` nguồn 5V vào, `J2` đầu ra bơm) |
 | **4** | **3.2 mm** | **4 lỗ** | 4 lỗ bắt ốc M3 ở 4 góc bo (`H1..H4`, tâm cách mép bo đúng `5.0 mm`) |
@@ -87,13 +90,15 @@ Trong file toner đã có sẵn **dấu tâm lỗ khoan nhỏ** giữa mỗi pad
    - Dùng dây đồng lõi đặc **22 AWG** có vỏ cách điện (gợi ý: **Cam** cho `J-1, J-2, J-3` là `+3.3V`; **Đỏ** cho `J-4, J-5, J-6, J-7` là `+5V`).
    - Tra chiều dài từng dây trong **`jumper_list.md`** (`7.62 mm` đến `35.56 mm`), cắt dư `+12 mm`, tuốt 2 đầu, bẻ góc 90° cắm từ mặt trên xuống mặt đồng `B.Cu` và hàn chặt.
    - Đảm bảo **`J-1`** (và `R4`) nằm sát mặt phíp để không cấn đáy NodeMCU.
-2. **Điện trở 1/4W (`R1..R10`)**: `R1, R2 = 220 Ω`; `R8, R10 = 1 kΩ`; `R5, R6 = 2.2 kΩ`; `R3, R4, R7, R9 = 10 kΩ`.
+2. **Điện trở 1/4W (`R1..R11`)**: `R1, R2,` **`R11 [MỚI]`** `= 220 Ω`; `R8, R10 = 1 kΩ`; `R5, R6 = 2.2 kΩ`; `R3, R4, R7, R9 = 10 kΩ`.
 3. **Diode 1N4007 (`D1, D2`)**: Kiểm tra kỹ **vạch bạc cực âm (Cathode = chân 1)** hướng về phía `+PUMP_5V` (ở `D1`) và `+5V` (ở `D2`, dập xung cuộn dây còi buzzer nối giữa `+5V` và cực C của `Q1`), đúng theo vạch dày trên bản `placement_top_silk_1to1.pdf`.
 4. **Transistor NPN `Q1` (`S8050` hoặc `2N2222A`, vỏ TO-92, chân `E-B-C`)**: Uốn nhẹ 3 chân theo mẫu tam giác rộng (`TO-92_Wide_DIY`), đặt **mặt vát phẳng quay xuống cạnh dưới** đúng hình chữ D in trên silkscreen (`E` trái nối `GND`, `B` giữa nối `R10 1k`, `C` phải nối `J6.2` & `D2.2`).
-5. **Tụ gốm (`C3, C5, C6, C7`)** và **LED nguồn 3 mm (`D3`)**: `C3, C6, C7 = 100 nF`, `C5 = 10 nF` (không phân cực); LED `D3` chân dài hơn (Anode `+`) vào chân 2 nối `R8`, chân ngắn / cạnh vát phẳng (Cathode `-`) vào chân 1 nối `GND`.
+5. **Tụ gốm (`C3, C5, C6, C7, C8`)**, **LED nguồn xanh 3 mm (`D3`)** và **LED trạng thái đỏ 5 mm (`D4` [MỚI])**:
+   - Tụ gốm không phân cực: `C3, C6, C7, C8 = 100 nF (104)`, `C5 = 10 nF (103)`.
+   - LED nguồn xanh `D3` (3 mm) & **LED trạng thái đỏ `D4` [MỚI] (5 mm, cạnh trái `U1`)**: uốn nhẹ chân ra bước `5.08 mm`; **chân DÀI hơn (Anode `+`)** cắm vào **chân 2 (pad tròn, có dấu `+`)** nối về `R8` (`D3`) / `R11` (`D4`); **chân NGẮN / cạnh vát phẳng (Cathode `-`)** cắm vào **chân 1 (pad vuông)** nối `GND`.
 6. **Tất cả header 2.54 mm (`J3..J15`) & 2 thanh đế cái 1×15 (`U1, U2`)**:
    - *Mẹo căn thẳng `U1` và `U2`*: Cắm tạm 1 mạch NodeMCU (hoặc 2 header đực) vào 2 thanh cái `U1, U2` để cố định chuẩn khoảng cách `22.86 mm`, hàn trước 2 chân ngoài cùng mỗi thanh rồi kiểm tra vuông góc trước khi hàn hết 30 chân.
-7. **Tụ hóa phân cực (`C1, C2 = 470 µF 16V`, `C4 = 10 µF 16V`)**: Kiểm tra kỹ **chân dương `+` (chân dài)** vào lỗ pad vuông (chân 1), **vạch sọc trắng `-`** vào lỗ pad bầu dục (chân 2).
+7. **Tụ hóa phân cực (`C1, C2 = 470 µF 16V`, `C9 = 100 µF 16V`, `C4 = 10 µF 16V`)**: Kiểm tra kỹ **chân dương `+` (chân dài)** vào lỗ pad vuông (chân 1), **vạch sọc trắng `-`** vào lỗ pad bầu dục (chân 2).
    - *Lưu ý riêng cho `C4` (`10 µF 16V`)*: `C4` nằm ngay phía trước hành lang cắm cáp Micro-USB của NodeMCU; nên dùng tụ lùn (`H ≤ 7 mm`) hoặc **bẻ gập thân tụ `C4` nằm ngang sát mặt bo về phía dưới/trái** trước khi hàn để không cấn đầu nhựa to của cáp Micro-USB.
 8. **2 Domino bắt vít 5.08 mm (`J1, J2`)**: Miệng đưa dây hướng ra cạnh trái bo mạch, hàn đủ thiếc dày vì chịu dòng nguồn 5V và bơm nước.
 
@@ -107,10 +112,51 @@ Chuyển đồng hồ về thang đo **thông mạch (Buzzer / Ω)**, **CHƯA c�
    - Đo giữa `+5V` (`J1.1`) và `GND` (`J1.2`): **KHÔNG kêu bíp** (điện trở tăng dần do tụ 470 µF nạp, sau vài giây > vài kΩ).
    - Đo giữa `+3.3V` (`U1.11`) và `GND` (`U1.10`): **KHÔNG kêu bíp**.
    - Đo giữa `+5V` (`J1.1`) và `+3.3V` (`U1.11`): **KHÔNG kêu bíp**.
-2. **Kiểm tra thông mạch đường nguồn & 7 dây nhảy**:
-   - `GND` (`J1.2`) phải thông mạch tới: `U1.10`, `U1.14`, `U2.7`, `U2.14`, `Q1.1 (E)`, `J2.2`, `J3.3`, `J4.2`, `J7.2`, `J9.2`, `J11.2`, `J12.2`, `J13.3`, `J14.2`, `J15.2`.
+2. **Kiểm tra thông mạch đường nguồn, 7 dây nhảy & nhánh LED trạng thái `D4/R11`**:
+   - `GND` (`J1.2`) phải thông mạch tới: `U1.10`, `U1.14`, `U2.7`, `U2.14`, `D4.1 (Cathode -)`, `Q1.1 (E)`, `J2.2`, `J3.3`, `J4.2`, `J7.2`, `J9.2`, `J11.2`, `J12.2`, `J13.3`, `J14.2`, `J15.2`.
    - `+5V` (`J1.1`) phải thông mạch tới: `U1.15`, `J8.1`, `J10.1`, và qua `J-4..J-7` tới `J6.1 (+)`, `J9.1`, `J7.1`, `J3.2`.
    - `+3.3V` (`U1.11`) phải thông mạch qua `J-1, J-2, J-3` tới: `U2.6`, `U2.15`, `J14.1`, `J15.1`, `J13.1`.
+   - **Nhánh LED trạng thái mới (`SD3 / GPIO10`)**: đo thông mạch `U1.4 (SD3)` ↔ `R11.1`; đo điện trở giữa `U1.4` và `D4.2 (Anode +)` đạt `~220 Ω`; đo `D4.1 (Cathode -)` ↔ `GND` thông mạch `0 Ω`.
 3. **Thử cấp nguồn nguội (Smoke Test)**:
    - Cấp nguồn **5V 2A** vào `J1` (chưa cắm NodeMCU): LED nguồn xanh `D3` phải sáng ngay; dùng đồng hồ đo DC xác nhận `J1.1`, `U1.15`, `J3.2`, `J7.1`, `J9.1` đều đúng `5.0 V ± 0.2 V`.
-   - Ngắt nguồn, cắm **NodeMCU v2 Amica** đúng chiều (**cổng Micro-USB quay xuống cạnh dưới**, hướng về `J12`), cấp nguồn lại và đo `U1.11` / `J13.1` xác nhận đúng `3.3 V ± 0.1 V`, sau đó mới cắm lần lượt các module ngoại vi.
+   - Ngắt nguồn, cắm **NodeMCU v2 Amica** đúng chiều (**cổng Micro-USB quay xuống cạnh dưới**, hướng về `J12`), cấp nguồn lại và đo `U1.11` / `J13.1` xác nhận đúng `3.3 V ± 0.1 V`. Ngay khi NodeMCU chạy firmware bản mới (Flash `DIO`), **LED đỏ `D4` sáng liên tục** trong lúc khởi động/chưa nối Server và **tự TẮT** khi cả Wi-Fi và Server đều kết nối thành công. Sau đó mới cắm lần lượt các module ngoại vi.
+
+---
+
+## 8. Nếu bạn đã làm xong PCB bản cũ (không in lại)
+
+> **PCB có đổi: CÓ, tối thiểu: +1 LED +1 điện trở, không đổi kích thước, lỗ, đường nguồn.**
+> Nếu bạn **đã ăn mòn và hàn xong bo PCB Hub v3.0 (bản cũ 51 footprints)**, bạn **KHÔNG cần in hay ăn mòn lại PCB**. Chỉ cần câu thêm đúng **1 LED đỏ 5 mm (`D4`) + 1 điện trở `220 Ω` 1/4W (`R11`)** bằng **2 sợi dây mảnh** trong khoảng 5 phút theo hướng dẫn sau:
+
+### 8.1. Chuẩn bị linh kiện câu ngoài (2 linh kiện + 2 dây)
+- `01` bóng **LED đỏ 5 mm** (`D4`, điện áp rơi `Vf ≈ 2.0 V`).
+- `01` điện trở **`220 Ω` 1/4W** (`R11`, vòng màu: Đỏ – Đỏ – Nâu – Vàng kim; dòng `If ≈ (3.3 - 2.0) / 220 ≈ 5.9 mA`, rất an toàn cho chân GPIO10).
+- `02` sợi dây mảnh bọc cách điện (`26–28 AWG` hoặc cắt 1 cặp dây Dupont, dài `10–15 cm`), 1 mẩu ống co nhiệt hoặc băng keo cách điện.
+
+### 8.2. Sơ đồ câu 2 dây từng bước (từ chân `U1.4` và `GND`)
+1. **Xác định đúng chân `U1.4 (SD3 / GPIO10)`** ở mặt đồng (`B.Cu`) phía dưới đế cắm NodeMCU bên trái **`U1`**:
+   - Đặt bo mặt đồng hướng lên (hoặc đếm từ chân `U1.1` = lỗ vuông góc trên bên trái `A0`):
+     - Chân 1: `A0` (nối về tụ `C7` / `J14`)
+     - Chân 2: `RSV` (trống)
+     - Chân 3: `RSV` (trống)
+     - **Chân 4: `SD3 (GPIO10)`** ← **Hàn dây số 1 vào đúng pad này!**
+2. **Hàn nối tiếp `R11 (220 Ω)` với chân dương LED `D4` (đúng cực tính)**:
+
+   | Chân LED đỏ 5 mm (`D4`) | Cách nhận biết trên thân LED | Đấu nối chính xác |
+   | :--- | :--- | :--- |
+   | **Anode (`+`, cực dương)** | **Chân DÀI hơn**, bản cực kim loại bên trong **nhỏ hơn** | Hàn vào một đầu điện trở **`R11 (220 Ω)`** → đầu kia của `R11` hàn dây số 1 về pad **`U1.4 (SD3 / GPIO10)`** |
+   | **Cathode (`-`, cực âm)** | **Chân NGẮN hơn**, vành nhựa đế LED có **cạnh vát phẳng**, bản cực bên trong **to hơn** | Hàn dây số 2 về bất kỳ pad **`GND`** gần nhất trên bo (gần nhất là **`U1.10 (GND)`** — chân thứ 10 cùng hàng `U1`, hoặc vòng đồng `GND` ngoài mép trái) |
+
+3. Bọc kín mối hàn giữa `R11` và 2 chân LED bằng **ống co nhiệt** (hoặc băng keo cách điện) để tuyệt đối không chạm chập vào vỏ kim loại ESP8266 hay các chân lân cận.
+
+### 8.3. Vị trí gắn LED `D4` trong mô hình nhà (KHÔNG sửa file in 3D)
+- **Không cần sửa hay in lại bất kỳ chi tiết STL nào.** Xoắn gọn 2 dây từ mặt dưới `U1.4`/`GND` luồn ra mép bo PCB trên khay `P16_PCB_PLATE`:
+  - **Cách khuyên dùng (nhìn rõ từ mặt ngoài):** Dẫn đầu bóng LED đỏ 5 mm ló nhẹ ra tại **khe thoáng kỹ thuật trên tấm mặt trước `P15_TECH_FASCIA`** (cạnh vị trí lỗ cáp nguồn/loa) và cố định bằng một mẩu băng keo 2 mặt mỏng hoặc ống co nhiệt — không cần khoan hay chỉnh file in 3D.
+  - **Cách gọn trên bo:** Nếu mặt hộp kỹ thuật để thoáng/trong suốt, đặt thân LED đỏ hướng lên ngay khoảng trống bên trái đế `U1` (giữa `C1` và `U1`, chính là vị trí của `D4` trên PCB v3.1).
+
+### 8.4. Lưu ý quan trọng về chế độ nạp Flash `DIO` vs `QIO` cho chân `SD3 (GPIO10)`
+- Trên ESP8266, chân `SD3 (GPIO10)` dùng chung với đường dữ liệu Flash khi chạy chế độ 4-dây (`QIO/QOUT`), nhưng được **giải phóng hoàn toàn làm GPIO thường** khi chip chạy chế độ 2-dây (**`DIO`**).
+- Dự án đã **ghim cứng `board_build.flash_mode = dio`** trong `firmware/esp8266_smarthome/platformio.ini`. Khi bạn nạp firmware bằng `hardware\flash_and_setup.ps1` hoặc `pio run -d firmware/esp8266_smarthome -t upload`, `esptool` sẽ tự ghi header chế độ `DIO` — mạch khởi động ổn định 100% và điều khiển `D4` bình thường.
+- **Nếu bo NodeMCU của bạn trước đó từng nạp bằng chế độ `QIO`** (hoặc dùng Arduino IDE để mặc định `QIO`):
+  1. Nếu nạp ở `QIO` trong khi đã nối `D4+R11` vào `SD3`, mạch có thể không boot hoặc bị reset lặp (Watchdog).
+  2. **Cách xử lý:** Rút tạm NodeMCU khỏi đế (hoặc nhấc tạm dây `U1.4`), nạp lại firmware một lần bằng PlatformIO (`board_build.flash_mode = dio`) hoặc chọn `Tools -> Flash Mode -> DIO` trong Arduino IDE, rồi cắm lại vào bo. Sau khi đã nạp ở chế độ `DIO`, mọi lần cấp nguồn tiếp theo LED `D4` hoạt động hoàn toàn ổn định.

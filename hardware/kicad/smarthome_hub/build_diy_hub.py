@@ -307,6 +307,17 @@ def build_footprint_body(
         lines.append(_pad_sexpr("2", "thru_hole", "circle", 5.08, 0.0, 2.80, 2.80, 0.9, pad_rot=pad_rot, net=p.get("2"), key=f"{kpref}:p2"))
         lines.append(_model("${KICAD10_3DMODEL_DIR}/LED_THT.3dshapes/LED_D3.0mm_Green.step", ox=1.27))
 
+    elif name == "LED_D5.0mm_P5.08mm_DIY":
+        lines.append(_circle(2.54, 0.0, 2.65, "F.SilkS", sw, f"{kpref}:scirc"))
+        lines.append(_line(0.85, -1.75, 0.85, 1.75, "F.SilkS", 0.35, f"{kpref}:kflat"))
+        lines.append(_line(4.55, -2.55, 5.55, -2.55, "F.SilkS", 0.25, f"{kpref}:plus_h"))
+        lines.append(_line(5.05, -3.05, 5.05, -2.05, "F.SilkS", 0.25, f"{kpref}:plus_v"))
+        lines.append(_circle(2.54, 0.0, 2.50, "F.Fab", 0.12, f"{kpref}:fab"))
+        lines.append(_rect(-1.60, -3.00, 6.68, 3.00, "F.CrtYd", 0.05, f"{kpref}:crt"))
+        lines.append(_pad_sexpr("1", "thru_hole", "rect", 0.0, 0.0, 2.80, 2.80, 0.9, pad_rot=pad_rot, net=p.get("1"), key=f"{kpref}:p1"))
+        lines.append(_pad_sexpr("2", "thru_hole", "circle", 5.08, 0.0, 2.80, 2.80, 0.9, pad_rot=pad_rot, net=p.get("2"), key=f"{kpref}:p2"))
+        lines.append(_model("${KICAD10_3DMODEL_DIR}/LED_THT.3dshapes/LED_D5.0mm.step", ox=1.27))
+
     elif name == "TO-92_Wide_DIY":
         # Flat face at +Y (bottom when rot=0), curved back at -Y; Pin 1=E (0,0), Pin 2=B (2.54,-2.54), Pin 3=C (5.08,0)
         lines.append(_line(0.74, 1.85, 4.34, 1.85, "F.SilkS", 0.35, f"{kpref}:sflat"))
@@ -380,6 +391,7 @@ FP_DESCRS: dict[str, str] = {
     "CP_Radial_D5.0mm_P3.50mm_DIY": "Electrolytic Cap D5.0mm P3.50mm formed (B.Cu 2.6x3.4mm pads, 0.9mm drill)",
     "C_Disc_D5.0mm_P5.00mm_DIY": "Ceramic Disc Cap D5.0mm P5.00mm (B.Cu 2.6mm pads, 0.9mm drill)",
     "LED_D3.0mm_P5.08mm_DIY": "3mm LED formed P5.08mm (B.Cu 2.8mm pads, 0.9mm drill)",
+    "LED_D5.0mm_P5.08mm_DIY": "5mm Red Status LED formed P5.08mm (B.Cu 2.8mm pads, 0.9mm drill)",
     "TO-92_Wide_DIY": "TO-92 Wide Formed NPN BJT E-B-C (B.Cu 2.6mm round pads, 0.9mm drill)",
     "WireJumper_P7.62mm_DIY": "Top-side 22AWG Insulated Wire Jumper P7.62mm (B.Cu 2.8mm pads, 0.9mm drill)",
     "WireJumper_P12.70mm_DIY": "Top-side 22AWG Insulated Wire Jumper P12.70mm (B.Cu 2.8mm pads, 0.9mm drill)",
@@ -405,7 +417,7 @@ class ComponentSpec:
 
 
 def get_components() -> list[ComponentSpec]:
-    """44 circuit parts (incl. Q1 S8050, R10 1k, and on-board C8 100nF +3V3 & C9 100uF AMP_5V) + 7 wire jumpers (JP1..JP7) = 51 footprints."""
+    """46 circuit parts (incl. Q1 S8050, R10 1k, C8 100nF, C9 100uF, and NEW status LED D4 + R11 220R on SD3/GPIO10) + 7 wire jumpers (JP1..JP7) = 53 footprints (49 soldered + 4 M3)."""
     return [
         # --- 4 Fixed Corner M3 Mounting Holes (90 x 70 mm pattern, 5 mm edge inset) ---
         ComponentSpec("H1", "M3_3.2mm", "MountingHole_3.2mm_M3_DIY", 5.0, 75.0, 0.0, {}),
@@ -416,7 +428,7 @@ def get_components() -> list[ComponentSpec]:
         # --- NodeMCU v2 Amica Female Sockets (2x15 @ 2.54mm pitch, 22.86mm row spacing) ---
         ComponentSpec(
             "U1", "NodeMCU_Left_1x15", "PinSocket_1x15_P2.54mm_DIY", 37.00, 59.00, 0.0,
-            {"1": "A0_SOIL", "10": "GND", "11": "+3V3", "14": "GND", "15": "+5V"},
+            {"1": "A0_SOIL", "4": "SD3_STATUS_LED", "10": "GND", "11": "+3V3", "14": "GND", "15": "+5V"},
         ),
         ComponentSpec(
             "U2", "NodeMCU_Right_1x15", "PinSocket_1x15_P2.54mm_DIY", 59.86, 59.00, 0.0,
@@ -438,6 +450,10 @@ def get_components() -> list[ComponentSpec]:
         ComponentSpec("C3", "100nF", "C_Disc_D5.0mm_P5.00mm_DIY", 29.0, 23.44, 90.0, {"1": "+5V", "2": "GND"}),
         ComponentSpec("R8", "1k", "R_Axial_P10.16mm_DIY", 22.0, 17.0, 180.0, {"1": "+5V", "2": "PWR_LED_A"}),
         ComponentSpec("D3", "LED_PWR_GRN", "LED_D3.0mm_P5.08mm_DIY", 7.5, 12.5, 0.0, {"1": "GND", "2": "PWR_LED_A"}),
+
+        # --- NEW DEDICATED OFFLINE STATUS LED (SD3/GPIO10, Flash=DIO, Active-HIGH, zero outline/hole/power changes) ---
+        ComponentSpec("R11", "220R", "R_Axial_P10.16mm_DIY", 29.5, 55.20, -90.0, {"1": "SD3_STATUS_LED", "2": "STATUS_LED_A"}),
+        ComponentSpec("D4", "LED_STATUS_RED", "LED_D5.0mm_P5.08mm_DIY", 30.0, 36.14, 90.0, {"1": "GND", "2": "STATUS_LED_A"}),
 
         # --- TOP EDGE ---
         ComponentSpec("J14", "SOIL_A0", "PinHeader_1x03_P2.54mm_DIY", 16.5, 71.0, 90.0, {"1": "+3V3_SOIL", "2": "GND", "3": "A0_SOIL"}),
@@ -530,7 +546,7 @@ def compute_pad_coords(comps: list[ComponentSpec]) -> dict[tuple[str, str], tupl
             lps = [("1", 0.0, 0.0), ("2", 3.50, 0.0)]
         elif c.fp_name.startswith("C_Disc"):
             lps = [("1", 0.0, 0.0), ("2", 5.00, 0.0)]
-        elif c.fp_name.startswith("LED_D3"):
+        elif c.fp_name.startswith("LED_D3") or c.fp_name.startswith("LED_D5"):
             lps = [("1", 0.0, 0.0), ("2", 5.08, 0.0)]
         elif c.fp_name.startswith("TO-92_Wide"):
             lps = [("1", 0.0, 0.0), ("2", 2.54, -2.54), ("3", 5.08, 0.0)]
@@ -571,6 +587,7 @@ def get_tracks(pm: dict[tuple[str, str], tuple[float, float, str]]) -> list[tupl
         ("GND", W_PWR, [P("J13", "3"), (P("J13", "3")[0], 77.2)]),
         ("GND", W_PWR, [P("C7", "2"), (35.5, 66.5), (35.5, 77.2)]),
         ("GND", W_PWR, [P("U1", "10", -OFF, 0.0), (32.0, P("U1", "10")[1]), (32.0, 28.44), P("C3", "2")]),
+        ("GND", W_PWR, [(32.0, P("U1", "10")[1]), P("D4", "1")]),
         ("GND", W_PWR, [(32.0, 28.44), (32.0, P("U1", "14")[1]), P("U1", "14"), (40.5, P("U1", "14")[1]), (40.5, 19.0), (38.5, 17.0), P("C6", "2"), (38.5, 2.8)]),
         ("GND", W_PWR, [P("J15", "2", +OFF, 0.0), (97.2, P("J15", "2")[1])]),
         ("GND", W_PWR, [P("J7", "2", +OFF, 0.0), (97.2, P("J7", "2")[1])]),
@@ -592,8 +609,10 @@ def get_tracks(pm: dict[tuple[str, str], tuple[float, float, str]]) -> list[tupl
         ("AMP_5V", W_PWR, [(24.0, 13.5), P("C9", "1")]),
         ("AMP_5V", W_PWR, [(29.0, 13.5), (33.5, 13.5), P("C6", "1")]),
 
-        # 3. ALL 15 SIGNAL NETS (1.0 mm wide, 0 jumpers)
+        # 3. ALL 17 SIGNAL NETS (1.0 mm wide, 0 jumpers)
         ("PWR_LED_A", W_SIG, [P("R8", "2"), P("D3", "2")]),
+        ("SD3_STATUS_LED", W_SIG, [P("U1", "4", -OFF, 0.0), (33.2, P("U1", "4")[1]), (33.2, P("R11", "1")[1]), P("R11", "1")]),
+        ("STATUS_LED_A", W_SIG, [P("R11", "2"), (30.0, 44.5), P("D4", "2")]),
         ("A0_SOIL", W_SIG, [P("J14", "3"), (21.58, 67.5), (26.5, 66.5), P("C7", "1"), (26.5, 59.0), P("U1", "1")]),
         ("D0_LED_LR", W_SIG, [P("U2", "1"), (54.0, 59.0), P("R1", "1")]),
         ("LED_LR_A", W_SIG, [P("R1", "2"), (40.5, 65.5), P("J4", "1")]),
@@ -726,6 +745,21 @@ def sync_schematic(comps: list[ComponentSpec]) -> tuple[dict[str, str], dict[str
     raw = raw.replace(
         '(text "Safe Boot: 10k pull-down -> GPIO15 LOW (silent)"',
         '(text "Low-Side NPN Driver (Q1 S8050 + R10 1k) + R9 10k Boot Pull-Down + D2 1N4007"',
+        1,
+    )
+    # Connect U1.4 (SD3/GPIO10) to SD3_STATUS_LED net instead of no_connect (for D4 Status LED + R11 220R)
+    raw = raw.replace(
+        '\t(no_connect (at 63.5000 76.2000) (uuid "8f873c2d-6488-503d-af29-ee354ae6e11f"))',
+        (
+            f'\t(wire (pts (xy 63.5000 76.2000) (xy 53.3400 76.2000))\n'
+            f'\t\t(stroke (width 0) (type default))\n'
+            f'\t\t(uuid "{duuid("sch:w:U1:4:SD3")}")\n'
+            f'\t)\n'
+            f'\t(label "SD3_STATUS_LED" (at 53.3400 76.2000 180)\n'
+            f'\t\t(effects (font (size 1.27 1.27)) (justify right bottom))\n'
+            f'\t\t(uuid "{duuid("sch:lbl:U1:4:SD3")}")\n'
+            f'\t)'
+        ),
         1,
     )
 
@@ -1181,9 +1215,123 @@ def sync_schematic(comps: list[ComponentSpec]) -> tuple[dict[str, str], dict[str
         f'\t)',
     ]
 
-    # Insert buzzer driver, on-board C8/C9 decoupling & jumper blocks right before `(sheet_instances`
+    # Add Dedicated Offline Status LED R11 (220R) + D4 (5mm Red LED) on SD3/GPIO10 (open area below U1: x=55..105, y=120..150)
+    r11_u = duuid("sch:sym:R11")
+    d4_u = duuid("sch:sym:D4")
+    sch_paths["R11"] = f"/{ROOT_SHEET_UUID}/{r11_u}"
+    sch_descrs["R11"] = "Current-Limiting Resistor for Dedicated Offline Status LED D4 (220R, ~5.9mA @ 3.3V, SD3/GPIO10 DIO)"
+    sch_paths["D4"] = f"/{ROOT_SHEET_UUID}/{d4_u}"
+    sch_descrs["D4"] = "Dedicated Offline/Disconnect Status LED (5mm Red, Active-HIGH on SD3/GPIO10, Flash=DIO)"
+
+    status_led_blocks: list[str] = [
+        f'\n\t(text "Dedicated Offline Status LED (SD3/GPIO10, Flash=DIO, Active-HIGH)" (exclude_from_sim no) (at 55.88 121.92 0)\n'
+        f'\t\t(effects (font (size 1.27 1.27) (bold yes)) (justify left))\n'
+        f'\t\t(uuid "{duuid("sch:d4r11_title")}")\n'
+        f'\t)',
+        # R11 horizontal at (76.20, 132.08, rot=90): Pin 1 at (72.39, 132.08), Pin 2 at (80.01, 132.08)
+        f'\n\t(symbol (lib_id "Device:R") (at 76.2000 132.0800 90) (unit 1)\n'
+        f'\t\t(exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)\n'
+        f'\t\t(uuid "{r11_u}")\n'
+        f'\t\t(property "Reference" "R11" (at 76.2000 128.2700 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Value" "220R" (at 76.2000 135.8900 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Footprint" "DIY_Hub:R_Axial_P10.16mm_DIY" (at 76.2000 132.0800 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Datasheet" "" (at 76.2000 132.0800 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Description" "{sch_descrs["R11"]}" (at 76.2000 132.0800 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(pin "1" (uuid "{duuid("sch:pin:R11:1")}"))\n'
+        f'\t\t(pin "2" (uuid "{duuid("sch:pin:R11:2")}"))\n'
+        f'\t\t(instances\n'
+        f'\t\t\t(project "smarthome_hub"\n'
+        f'\t\t\t\t(path "/{ROOT_SHEET_UUID}" (reference "R11") (unit 1))\n'
+        f'\t\t\t)\n'
+        f'\t\t)\n'
+        f'\t)',
+        f'\n\t(wire (pts (xy 72.3900 132.0800) (xy 66.0400 132.0800))\n'
+        f'\t\t(stroke (width 0) (type default))\n'
+        f'\t\t(uuid "{duuid("sch:w:R11:1")}")\n'
+        f'\t)',
+        f'\n\t(label "SD3_STATUS_LED" (at 66.0400 132.0800 180)\n'
+        f'\t\t(effects (font (size 1.27 1.27)) (justify right bottom))\n'
+        f'\t\t(uuid "{duuid("sch:lbl:R11:SD3")}")\n'
+        f'\t)',
+        f'\n\t(wire (pts (xy 80.0100 132.0800) (xy 91.4400 132.0800))\n'
+        f'\t\t(stroke (width 0) (type default))\n'
+        f'\t\t(uuid "{duuid("sch:w:R11:2")}")\n'
+        f'\t)',
+        f'\n\t(label "STATUS_LED_A" (at 83.8200 132.0800 0)\n'
+        f'\t\t(effects (font (size 1.00 1.00)) (justify left bottom))\n'
+        f'\t\t(uuid "{duuid("sch:lbl:D4:A")}")\n'
+        f'\t)',
+        # D4 LED_STATUS_RED vertical at (91.44, 135.89, rot=90): Pin 2(A)=(91.44, 132.08), Pin 1(K)=(91.44, 139.70)
+        f'\n\t(symbol (lib_id "Device:LED") (at 91.4400 135.8900 90) (unit 1)\n'
+        f'\t\t(exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)\n'
+        f'\t\t(uuid "{d4_u}")\n'
+        f'\t\t(property "Reference" "D4" (at 95.2500 134.6200 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (justify left))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Value" "LED_STATUS_RED" (at 95.2500 137.1600 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (justify left))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Footprint" "DIY_Hub:LED_D5.0mm_P5.08mm_DIY" (at 91.4400 135.8900 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Datasheet" "" (at 91.4400 135.8900 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Description" "{sch_descrs["D4"]}" (at 91.4400 135.8900 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(pin "1" (uuid "{duuid("sch:pin:D4:1")}"))\n'
+        f'\t\t(pin "2" (uuid "{duuid("sch:pin:D4:2")}"))\n'
+        f'\t\t(instances\n'
+        f'\t\t\t(project "smarthome_hub"\n'
+        f'\t\t\t\t(path "/{ROOT_SHEET_UUID}" (reference "D4") (unit 1))\n'
+        f'\t\t\t)\n'
+        f'\t\t)\n'
+        f'\t)',
+        f'\n\t(wire (pts (xy 91.4400 139.7000) (xy 91.4400 143.5100))\n'
+        f'\t\t(stroke (width 0) (type default))\n'
+        f'\t\t(uuid "{duuid("sch:w:D4:K")}")\n'
+        f'\t)',
+        f'\n\t(symbol (lib_id "power:GND") (at 91.4400 143.5100 0) (unit 1)\n'
+        f'\t\t(exclude_from_sim no) (in_bom no) (on_board no) (dnp no)\n'
+        f'\t\t(uuid "{duuid("sch:pwr:#PWR101")}")\n'
+        f'\t\t(property "Reference" "#PWR101" (at 91.4400 149.6060 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Value" "GND" (at 91.4400 147.3200 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Footprint" "" (at 91.4400 143.5100 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Datasheet" "" (at 91.4400 143.5100 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(property "Description" "" (at 91.4400 143.5100 0)\n'
+        f'\t\t\t(effects (font (size 1.27 1.27)) (hide yes))\n'
+        f'\t\t)\n'
+        f'\t\t(pin "1" (uuid "{duuid("sch:pwrpin:#PWR101")}"))\n'
+        f'\t\t(instances\n'
+        f'\t\t\t(project "smarthome_hub"\n'
+        f'\t\t\t\t(path "/{ROOT_SHEET_UUID}" (reference "#PWR101") (unit 1))\n'
+        f'\t\t\t)\n'
+        f'\t\t)\n'
+        f'\t)',
+    ]
+
+    # Insert buzzer driver, on-board C8/C9 decoupling, D4/R11 status LED & jumper blocks right before `(sheet_instances`
     ins = new_body.rindex("\n\t(sheet_instances")
-    final_sch = head + new_body[:ins] + "".join(buzzer_drv_blocks) + "".join(extra_cap_blocks) + "".join(jp_blocks) + new_body[ins:]
+    final_sch = head + new_body[:ins] + "".join(buzzer_drv_blocks) + "".join(extra_cap_blocks) + "".join(status_led_blocks) + "".join(jp_blocks) + new_body[ins:]
     sch_path = KICAD_DIR / "smarthome_hub.kicad_sch"
     sch_path.write_text(final_sch, encoding="utf-8")
 
@@ -1292,14 +1440,18 @@ def update_kicad_pro(power_net_names: list[str]) -> None:
     pro_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+NEW_PART_REFS: set[str] = {"D4", "R11"}
+
+
 def write_bom(comps: list[ComponentSpec]) -> None:
     """Regenerate hardware/kicad/smarthome_hub/bom.csv synchronized with schematic & PCB."""
     bom_path = KICAD_DIR / "bom.csv"
     with bom_path.open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, quoting=csv.QUOTE_ALL)
-        w.writerow(["Refs", "Value", "Footprint", "Qty", "DNP"])
+        w.writerow(["Refs", "Value", "Footprint", "Qty", "DNP", "Moi"])
         for c in sorted(comps, key=lambda x: (re.sub(r"\d+", "", x.ref), int(re.search(r"\d+", x.ref).group()))):
-            w.writerow([c.ref, c.value, f"DIY_Hub:{c.fp_name}", "1", ""])
+            moi_tag = "[MỚI]" if c.ref in NEW_PART_REFS else ""
+            w.writerow([c.ref, c.value, f"DIY_Hub:{c.fp_name}", "1", "", moi_tag])
 
 
 def write_footprint_library(comps: list[ComponentSpec]) -> None:
@@ -1515,16 +1667,17 @@ def build_silkscreen_and_fab(comps: list[ComponentSpec]) -> list[str]:
         ("J2 PUMP", 7.2, 62.5, 0.0, 1.5, 0.25),
         ("+", 2.5, 58.0, 0.0, 1.5, 0.25),
         ("-", 2.5, 52.9, 0.0, 1.5, 0.25),
-        ("J8 SW", 28.5, 52.0, 0.0, 1.5, 0.25),
-        ("P", 27.5, 58.0, 0.0, 1.5, 0.25),
-        ("5V", 28.0, 55.4, 0.0, 1.5, 0.25),
+        ("J8 SW", 23.5, 49.5, 0.0, 1.5, 0.25),
+        ("P", 20.2, 58.0, 0.0, 1.5, 0.25),
+        ("5V", 23.5, 52.3, 0.0, 1.5, 0.25),
         ("J1 5V IN", 10.0, 33.0, 0.0, 1.5, 0.25),
         ("+", 2.5, 26.5, 0.0, 1.5, 0.25),
         ("-", 2.5, 21.4, 0.0, 1.5, 0.25),
 
-        # On-board C8 & C9 silkscreen callouts (100% visible on PCB top view)
+        # On-board C8, C9 & NEW D4 Status LED silkscreen callouts (100% visible on PCB top view)
         ("C8", 14.0, 62.0, 0.0, 1.5, 0.25),
         ("C9", 24.0, 3.0, 0.0, 1.5, 0.25),
+        ("D4 STS", 30.0, 32.2, 0.0, 1.5, 0.25),
 
         # Jumper labels J-1..J-7
         ("J-1", 49.3, 48.5, 0.0, 1.5, 0.25),
@@ -1557,6 +1710,7 @@ def build_silkscreen_and_fab(comps: list[ComponentSpec]) -> list[str]:
         ("D1 1N4007", 13.8, 52.9, 90.0),
         ("D2 1N4007", 80.5, 16.7, 90.0),
         ("D3 PWR", 10.0, 15.8, 0.0),
+        ("D4 RED", 30.0, 38.68, 90.0),
         ("Q1 S8050", 71.5, 11.2, 0.0),
         ("R1 220R", 48.9, 65.5, 0.0),
         ("R2 220R", 81.1, 60.8, 0.0),
@@ -1568,6 +1722,7 @@ def build_silkscreen_and_fab(comps: list[ComponentSpec]) -> list[str]:
         ("R8 1k", 16.9, 17.0, 0.0),
         ("R9 10k", 70.4, 30.2, 0.0),
         ("R10 1k", 75.5, 21.4, 90.0),
+        ("R11 220R", 29.5, 50.1, 90.0),
         ("U1 LEFT 1x15", 34.4, 41.2, 90.0),
         ("U2 RIGHT 1x15", 62.5, 41.2, 90.0),
     ]

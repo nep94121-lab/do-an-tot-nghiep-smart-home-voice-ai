@@ -8,7 +8,7 @@ Tài liệu này là bản tổng hợp chuẩn hóa (SSOT) cho toàn bộ thi�
 - [`hardware/in 3 d/README.md`](../../hardware/in%203%20d/README.md) (bản giảm nhựa `agyhw14`)
 
 > **Chính sách kiến trúc phần cứng chốt (100% PCB-Direct — KHÔNG dùng breadboard trắng):**
-> - Toàn bộ hệ thống gồm **14 khối/module vật lý ngoài bo** kết nối trực tiếp vào **02 bo trung tâm** (`NodeMCU ESP8266 v2 Amica` cắm lên `PCB Hub DIY v3` kích thước `100 × 80 × 1.6 mm`, `51 footprints`, `0 ERC / 0 DRC`).
+> - Toàn bộ hệ thống gồm **14 khối/module vật lý ngoài bo** kết nối trực tiếp vào **02 bo trung tâm** (`NodeMCU ESP8266 v2 Amica` cắm lên `PCB Hub DIY v3.1` kích thước `100 × 80 × 1.6 mm`, `53 footprints` = `49` linh kiện hàn + `4` lỗ M3, `0 ERC / 0 DRC`; **PCB có đổi: CÓ, tối thiểu: +1 LED `D4` +1 điện trở `R11 220 Ω`, không đổi kích thước, lỗ, đường nguồn hay bộ in 3D**).
 > - **Đã loại bỏ hoàn toàn các hạng mục cũ (`legacy — không dùng`):** **Không dùng breadboard trắng**, **không có quạt (`fan`)**, **không có điều hòa 220V (`ac`)**, **không có hồng ngoại (`IR` / `VS1838B` / `IR LED 940nm`)**. Toàn bộ hệ thống hoạt động an toàn ở điện áp một chiều thấp `5V DC` và `3.3V DC`.
 
 ---
@@ -33,16 +33,16 @@ Mặc dù trên bàn thực tế có **14 khối/module ngoài bo** (cộng thê
 | **12** | `soil_probe` | Đầu dò độ ẩm đất 2 nhánh `YL-69` | **Cảm biến 2 (đầu dò vật lý):** `soil_moisture` (Độ ẩm đất %) | `LM393 P1/P2` | Nối `LM393` | `P14_SOIL_BRIDGE` |
 | **13** | `ky037_sound` | Cảm biến âm thanh `KY-037 / KY-038` (cấp `3.3V`, `DO`) | **Cảm biến 3:** `ky037` (Phát hiện vỗ tay / tiếng động lớn) | `J15` | `D5` (`GPIO14`) | `SUP13_KY037_SNAP_CRADLE`, `P05` |
 | **14** | `psu_5v` | Nguồn ngoài `5V 2A` + giắc `DC-022` (`5.5×2.1 mm`) | **Hạ tầng cấp nguồn hệ thống** (`+5V` & `GND` chung) | `J1` | `VIN` (`U1.15`) & `GND` | `P15_TECH_FASCIA`, `SUP16` |
-| *Bo lõi 1* | `nodemcu` | **NodeMCU ESP8266 v2 Amica** (`48.26×25.40 mm`, CP2102) | **Vi điều khiển trung tâm** (Wi-Fi 2.4 GHz, 10 chân khóa cứng) | `U1`, `U2` | Toàn bộ `D0–D8`, `A0` | Cắm trực tiếp đế `U1/U2` trên PCB |
-| *Bo lõi 2* | `hub_pcb` | **PCB Hub DIY v3** (`100×80×1.6 mm`, 1 lớp B.Cu) | **Bo mạch trung tâm tích hợp bảo vệ** (`51 footprints`, 0 breadboard) | `J1–J15`, `U1–U2` | Toàn mạch | `SUP06_HUB_PCB_SNAP_CARRIER`, `P16`, `SUP05` |
+| *Bo lõi 1* | `nodemcu` | **NodeMCU ESP8266 v2 Amica** (`48.26×25.40 mm`, CP2102) | **Vi điều khiển trung tâm** (Wi-Fi 2.4 GHz, 10 chân thiết bị/cảm biến + `SD3/GPIO10` LED trạng thái) | `U1`, `U2` | `D0–D8`, `A0`, `SD3` | Cắm trực tiếp đế `U1/U2` trên PCB |
+| *Bo lõi 2* | `hub_pcb` | **PCB Hub DIY v3.1** (`100×80×1.6 mm`, 1 lớp B.Cu) | **Bo mạch trung tâm tích hợp bảo vệ & LED báo mất kết nối `D4`** (`53 footprints`, 0 breadboard) | `J1–J15`, `U1–U2` | Toàn mạch | `SUP06_HUB_PCB_SNAP_CARRIER`, `P16`, `SUP05` |
 
 ---
 
-## 2. Tóm Tắt Mạch PCB Hub DIY v3 (`hardware/kicad/smarthome_hub/`)
+## 2. Tóm Tắt Mạch PCB Hub DIY v3.1 (`hardware/kicad/smarthome_hub/`)
 
-- **Thông số chế tạo:** Mạch in 1 lớp mặt đáy (`B.Cu`) chuyên dụng cho tự gia công Toner Transfer (ủi mạch) hoặc đặt xưởng, kích thước **`100.0 × 80.0 × 1.6 mm`**, khoảng cách đồng tối thiểu `>= 0.60 mm`.
+- **Thông số chế tạo:** Mạch in 1 lớp mặt đáy (`B.Cu`) chuyên dụng cho tự gia công Toner Transfer (ủi mạch) hoặc đặt xưởng, kích thước **`100.0 × 80.0 × 1.6 mm`**, khoảng cách đồng tối thiểu `>= 0.60 mm`. **PCB có đổi: CÓ, tối thiểu: +1 LED (`D4` đỏ 5 mm) +1 điện trở (`R11 220 Ω`), không đổi kích thước, lỗ M3, đường nguồn hay vỏ in 3D.**
 - **Kiểm định KiCad 10.0.6:** **`0 lỗi ERC`**, **`0 cảnh báo ERC`**, **`0 lỗi DRC`**, **`0 cảnh báo DRC`**, `0` chân hở mạch (xem [`diy_pcb/erc_report.txt`](diy_pcb/erc_report.txt) và [`diy_pcb/drc_report.txt`](diy_pcb/drc_report.txt)).
-- **Tổng số linh kiện BOM (`51 footprints` = `47` linh kiện hàn + `4` lỗ bắt M3 `H1–H4`):**
+- **Tổng số linh kiện BOM (`53 footprints` = `49` linh kiện hàn + `4` lỗ bắt M3 `H1–H4`):**
   - **2 đế cắm NodeMCU (`U1`, `U2`):** `PinSocket 1×15` bước `2.54 mm`, khoảng cách hàng chân chuẩn **`0.9"` (`22.86 mm`)** dành riêng cho **NodeMCU v2 Amica** (không dùng v3 LoLin rộng `31 mm`).
   - **15 đầu nối ngoại vi (`J1–J15`):** `2` domino vít `5.08 mm` (`J1` nguồn `5V 2A`, `J2` ngõ ra bơm) và `13` rào cắm `2.54 mm` (`J3–J15`).
   - **9 tụ lọc & chặn DC hàn trực tiếp trên PCB (`C1–C9`):**
@@ -50,8 +50,8 @@ Mặc dù trên bàn thực tế có **14 khối/module ngoài bo** (cộng thê
     - `C3`, `C6`, `C7`, **`C8`**: `100 nF 50V` gốm lọc nhiễu cao tần cho `+5V`, `AMP_5V`, `A0_SOIL` và rail **`+3V3`** (cạnh `J14`).
     - `C4`: `10 µF 16V` chặn DC cho chân boot-strap `D3 (GPIO0)` vào mạch loa; `C5`: `10 nF 50V` lọc thông thấp RC (`fc ≈ 14.5 kHz`).
     - **`C9`**: `100 µF 16V` dự trữ năng lượng hàn ngay cạnh `J11` song song `C6` cho mạch khuếch đại Class-D `PAM8403`.
-  - **2 diode dập xung ngược (`D1`, `D2` — `1N4007`)** bảo vệ tải cảm ứng bơm (`J2`) và còi (`J6`), cùng **`D3`** LED xanh 3 mm báo nguồn `+5V`.
-  - **1 transistor lái (`Q1` — `S8050` NPN)** + **10 điện trở 1/4W (`R1–R10`)** đảm bảo an toàn tuyệt đối 3 chân boot-strap `D3/D4/D8` + **7 dây nhảy mặt trên (`JP1–JP7`)**.
+  - **2 diode dập xung ngược (`D1`, `D2` — `1N4007`)** bảo vệ tải cảm ứng bơm (`J2`) và còi (`J6`), **`D3`** LED xanh 3 mm báo nguồn `+5V`, và **`D4` `[MỚI]`** LED đỏ 5 mm báo mất kết nối Wi-Fi/Server gắn trên `U1.4 (SD3/GPIO10)` (Active-HIGH, `If ≈ 5.9 mA @ 3.3V`).
+  - **1 transistor lái (`Q1` — `S8050` NPN)** + **11 điện trở 1/4W (`R1–R10` + `R11 220 Ω [MỚI]` hạn dòng `D4`)** đảm bảo an toàn tuyệt đối 3 chân boot-strap `D3/D4/D8` + **7 dây nhảy mặt trên (`JP1–JP7`)**. Xem bảng mua linh kiện hàn chi tiết tại [`diy_pcb/BOM_DIY_SHOPPING.md`](diy_pcb/BOM_DIY_SHOPPING.md).
 
 ---
 

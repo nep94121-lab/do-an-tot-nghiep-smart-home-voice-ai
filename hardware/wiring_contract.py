@@ -214,8 +214,8 @@ WIRING_TABLE: tuple[WireEntry, ...] = (
     # --- Device 2: Living Room 5mm LED (J4 -> LED_LR) ---
     WireEntry("W06", "Living Room LED", "J4", "1", "J4.1 (LED_LR_D0)", "Yellow",
               "led_living", "5mm LED (Living Room)", "Anode (+)", "D0 (U2.1) via R1 220R", "GPIO16", "LED_LR_A",
-              "esp8266_smarthome.ino:55", "Dupont 1x2 F-F",
-              "Active-HIGH through on-board 220R series resistor R1; also enroll_blink"),
+              "esp8266_smarthome.ino:89", "Dupont 1x2 F-F",
+              "Active-HIGH through on-board 220R series resistor R1 (dedicated offline status LED is D4 on SD3/GPIO10)"),
     WireEntry("W07", "Living Room LED", "J4", "2", "J4.2 (LED_LR_D0)", "Black",
               "led_living", "5mm LED (Living Room)", "Cathode (-)", "GND", "Ground", "GND",
               "esp8266_smarthome.ino:55", "Dupont 1x2 F-F",
@@ -282,8 +282,8 @@ WIRING_TABLE: tuple[WireEntry, ...] = (
               "Relay 2 module ground"),
     WireEntry("W21", "Speaker Amp (Relay 2)", "J9", "3", "J9.3 (RLY2_AMP_D7)", "Cyan",
               "relay2_speaker", "Relay 2 (Red Opto 5V, Jmp=H)", "IN", "D7 (U2.10)", "GPIO13", "D7_RLY2_AMP",
-              "esp8266_smarthome.ino:62,71", "Dupont 1x3 F-F",
-              "Active-HIGH trigger (SPEAKER_RELAY_ACTIVE_LOW=false); auto-off 1.5s after chime"),
+              "esp8266_smarthome.ino:96,105", "Dupont 1x3 F-F",
+              "Active-HIGH trigger (SPEAKER_RELAY_ACTIVE_LOW=false); manual switch only (never auto-turns on for voice/TTS/chime)"),
     WireEntry("W22", "Speaker Amp (Relay 2)", "J10", "1", "J10.1 (RLY2_SW)", "Red",
               "relay2_speaker", "Relay 2 (Red Opto 5V, Jmp=H)", "COM (Screw)", "VIN (U1.15)", "Power (+5V)", "+5V",
               "esp8266_smarthome.ino:62", "Dupont F-Pin",
@@ -302,8 +302,8 @@ WIRING_TABLE: tuple[WireEntry, ...] = (
               "PAM8403 power ground"),
     WireEntry("W26", "Speaker Amp (Audio PWM)", "J12", "1", "J12.1 (AUDIO_D3)", "White",
               "pam8403_amp", "PAM8403 Audio Amplifier", "L (Audio In)", "D3 (U2.4) via C4/R5/R6/C5", "GPIO0", "AUD_OUT",
-              "esp8266_smarthome.ino:58,166-184", "Dupont 1x2 F-F",
-              "DC-blocked (C4 10uF) & RC-attenuated (R5/R6 2.2k, C5 10nF) audio; R4 10k pull-up + IDLE=INPUT for boot safety"),
+              "esp8266_smarthome.ino:92,996", "Dupont 1x2 F-F",
+              "Reserved DC-blocked (C4 10uF) & RC-attenuated (R5/R6 2.2k, C5 10nF) audio path; R4 10k pull-up + kept INPUT for boot safety (no auto chime)"),
     WireEntry("W27", "Speaker Amp (Audio PWM)", "J12", "2", "J12.2 (AUDIO_D3)", "Black",
               "pam8403_amp", "PAM8403 Audio Amplifier", "GND (Audio ⊥)", "GND", "Ground", "GND",
               "esp8266_smarthome.ino:58", "Dupont 1x2 F-F",
@@ -364,24 +364,25 @@ WIRING_TABLE: tuple[WireEntry, ...] = (
               "KY-037 ground (AO pin intentionally left NC / unconnected)"),
     WireEntry("W40", "Sound Sensor (KY-037)", "J15", "3", "J15.3 (KY037_D5)", "Yellow",
               "ky037_sound", "KY-037 / KY-038 Sound Module", "DO", "D5 (U2.8)", "GPIO14", "D5_MIC_DO",
-              "esp8266_smarthome.ino:60,412", "Dupont 1x3 F-F",
-              "Digital clap/loud-sound interrupt (RISING edge, debounce >= 400ms)"),
+              "esp8266_smarthome.ino:94,1013", "Dupont 1x3 F-F",
+              "Digital clap/loud-sound interrupt ONLY (RISING edge, debounce >= 400ms; no voice recording/streaming)"),
 )
 
 
 # Datasheet dimensions imported directly from hardware/component_dimensions_ssot.py (R2 SSOT).
-# Locked 10-pin firmware table for deterministic cross-checking
+# Locked 11-pin firmware table for deterministic cross-checking (10 original + SD3/GPIO10 dedicated Status LED D4)
 FIRMWARE_PIN_CONTRACT: dict[str, tuple[str, int, str]] = {
-    "PIN_LIVING_LIGHT":    ("D0", 16, "LED_LR_D0 / J4"),
-    "PIN_MAIN_DOOR_SERVO": ("D1", 5,  "SERVO_D1 / J3"),
-    "PIN_DHT11":           ("D2", 4,  "DHT11_D2 / J13"),
-    "PIN_AUDIO_PWM":       ("D3", 0,  "AUDIO_D3 / J12"),
-    "PIN_BEDROOM_LIGHT":   ("D4", 2,  "LED_BR_D4 / J5"),
-    "PIN_KY037_DO":        ("D5", 14, "KY037_D5 / J15"),
-    "PIN_GARDEN_PUMP":     ("D6", 12, "RLY1_PUMP_D6 / J7"),
-    "PIN_SPEAKER_AMP":     ("D7", 13, "RLY2_AMP_D7 / J9"),
-    "PIN_ALARM_SIREN":     ("D8", 15, "BUZZ_D8 / J6"),
-    "PIN_SOIL_MOISTURE":   ("A0", -1, "SOIL_A0 / J14"),
+    "PIN_LIVING_LIGHT":    ("D0",  16, "LED_LR_D0 / J4"),
+    "PIN_MAIN_DOOR_SERVO": ("D1",  5,  "SERVO_D1 / J3"),
+    "PIN_DHT11":           ("D2",  4,  "DHT11_D2 / J13"),
+    "PIN_AUDIO_PWM":       ("D3",  0,  "AUDIO_D3 / J12"),
+    "PIN_BEDROOM_LIGHT":   ("D4",  2,  "LED_BR_D4 / J5"),
+    "PIN_KY037_DO":        ("D5",  14, "KY037_D5 / J15"),
+    "PIN_GARDEN_PUMP":     ("D6",  12, "RLY1_PUMP_D6 / J7"),
+    "PIN_SPEAKER_AMP":     ("D7",  13, "RLY2_AMP_D7 / J9"),
+    "PIN_ALARM_SIREN":     ("D8",  15, "BUZZ_D8 / J6"),
+    "PIN_SOIL_MOISTURE":   ("A0",  -1, "SOIL_A0 / J14"),
+    "PIN_STATUS_LED":      ("SD3", 10, "SD3_STATUS_LED / D4+R11 (on-board)"),
 }
 
 
@@ -403,8 +404,8 @@ class ProtectionComponent:
 
 
 # Complete audited protection & decoupling inventory (C1..C9 capacitors + D1..D2 flyback diodes).
-# ALL C1..C9 and D1..D2 are soldered directly on the 1-layer 100x80mm Hub DIY v3 PCB
-# (51 footprints, 0 ERC / 0 DRC, >=0.60mm clearance, ZERO white breadboard in final build).
+# ALL C1..C9, D1..D4 (incl. D4 status LED on SD3/GPIO10) and R1..R11 are soldered directly on the 1-layer 100x80mm Hub DIY v3.1 PCB
+# (53 footprints = 49 soldered + 4 M3, 0 ERC / 0 DRC, >=0.60mm clearance, ZERO white breadboard in final build).
 PROTECTION_COMPONENTS: tuple[ProtectionComponent, ...] = (
     ProtectionComponent(
         ref="C1",

@@ -314,7 +314,7 @@ print(json.dumps({{
             parts_by_drill[d].append(h["ref"])
 
     drill_use_notes = {
-        0.9: "Resistors (R1-R10), NPN Transistor (Q1 S8050), Ceramic & Electrolytic Capacitors (C1-C9), Power LED (D3), Top-Side 22AWG Wire Jumpers (JP1-JP7)",
+        0.9: "Resistors (R1-R11), NPN Transistor (Q1 S8050), Ceramic & Electrolytic Capacitors (C1-C9), Power & Status LEDs (D3, D4), Top-Side 22AWG Wire Jumpers (JP1-JP7)",
         1.1: "NodeMCU Female Sockets (U1, U2), All 2.54mm Module Pin Headers (J3-J15), DO-41 Diodes (D1, D2)",
         1.3: "5.08mm Phoenix MKDS Screw Terminal Blocks (J1 Power 5V In, J2 Pump Output)",
         3.2: "4x Corner M3 Mounting Holes (H1-H4, NPTH, 90x70 mm pattern, 5 mm inset from corners)",
@@ -360,7 +360,7 @@ print(json.dumps({{
         "# Danh Sách Dây Nhảy Mặt Trên (Top-Side Wire Jumpers — SmartHome Hub DIY v3.0)",
         "",
         "- **Tổng số dây nhảy**: **7 dây (`JP1..JP7` / ký hiệu silkscreen `J-1..J-7`)**.",
-        "- **Đặc điểm tối ưu hóa mạch 1 lớp**: **0 dây nhảy trên GND** (vòng GND khép kín hoàn toàn trên `B.Cu`) và **0 dây nhảy trên toàn bộ 15 đường tín hiệu GPIO/Audio/Sensor**. Cả 7 dây nhảy đều nằm trên 2 đường nguồn `+3.3V` (3 dây) và `+5V` (4 dây), giúp kiểm tra thông mạch nguồn cực nhanh và chống nhiễu tín hiệu.",
+        "- **Đặc điểm tối ưu hóa mạch 1 lớp**: **0 dây nhảy trên GND** (vòng GND khép kín hoàn toàn trên `B.Cu`) và **0 dây nhảy trên toàn bộ 17 đường tín hiệu GPIO/Audio/Sensor/LED trạng thái**. Cả 7 dây nhảy đều nằm trên 2 đường nguồn `+3.3V` (3 dây) và `+5V` (4 dây), giúp kiểm tra thông mạch nguồn cực nhanh và chống nhiễu tín hiệu.",
         "- **Quy cách dây**: Dây đồng lõi đặc **22 AWG** (đường kính lõi ~0.64 mm, lỗ khoan `0.9 mm`, pad tròn `2.8 mm`) có vỏ bọc cách điện PVC; uốn chân vuông góc và **hàn đầu tiên trước khi cắm các linh kiện cao**.",
         "- **Lưu ý chiều cao**: `JP1` nằm phẳng dưới bụng NodeMCU (cùng `R4` thấp 2.5 mm), nằm gọn hoàn toàn dưới đế cắm cái cao 8.5 mm.",
         "",
@@ -388,69 +388,247 @@ print(json.dumps({{
     ])
     (DIY_OUT / "jumper_list.md").write_text("\n".join(jp_lines) + "\n", encoding="utf-8")
 
-    # 8. Build BOM_DIY_SHOPPING.md
-    bom_groups: dict[tuple[str, str, str], list[str]] = collections.defaultdict(list)
+    # 8. Build BOM_DIY_SHOPPING.md (strictly separated: Table 1 Soldered PCB Parts + Summary Count Table + Short Plug-in Module Appendix)
     fp_drill = {}
     for p in board_data["pads"]:
         if p["drill"] > 0:
             fp_drill[p["fp"]] = p["drill"]
-    for c in comps:
-        if c.ref.startswith("H"):
-            continue
-        key = (c.value, c.fp_name, f"{fp_drill.get(c.fp_name, 0.9):.1f} mm")
+
+    soldered_comps = [c for c in comps if not c.ref.startswith("H")]
+    m3_comps = [c for c in comps if c.ref.startswith("H")]
+    new_refs = set(getattr(B, "NEW_PART_REFS", {"D4", "R11"}))
+
+    # Group soldered parts deterministically; keep NEW parts (D4, R11) on dedicated rows so [MỚI] stands out unambiguously
+    bom_groups: dict[tuple[bool, str, str, str], list[str]] = collections.defaultdict(list)
+    for c in soldered_comps:
+        is_new = c.ref in new_refs
+        key = (is_new, c.value, c.fp_name, f"{fp_drill.get(c.fp_name, 0.9):.1f} mm")
         bom_groups[key].append(c.ref)
 
+    def _buy_recommendation(fp: str, val: str, qty: int) -> str:
+        if fp == "R_Axial_P10.16mm_DIY":
+            return f"{max(qty + 3, 5)} chiếc (dư dự phòng)"
+        if fp.startswith("LED_"):
+            return f"{qty + 2} bóng (dư dự phòng)"
+        if fp == "D_DO41_P10.16mm_DIY":
+            return f"{qty + 2} chiếc"
+        if fp.startswith("CP_Radial_") or fp == "C_Disc_D5.0mm_P5.00mm_DIY":
+            return f"{qty + 2} chiếc"
+        if fp == "TO-92_Wide_DIY":
+            return f"{qty + 2} con"
+        if fp == "PinSocket_1x15_P2.54mm_DIY":
+            return "2 thanh (hoặc 1 thanh 1×40 cắt đôi)"
+        if fp.startswith("PinHeader_"):
+            return f"{qty} cụm (mua 1 thanh đực 1×40 bẻ đủ)"
+        if fp == "TerminalBlock_MKDS_1x02_P5.08mm_DIY":
+            return f"{qty + 1} cái"
+        if fp.startswith("WireJumper_"):
+            return "Cắt từ cuộn dây đồng lõi đặc 22 AWG (~0.5 m)"
+        return f"{qty + 1} chiếc"
+
+    def _spec_and_purpose(val: str, fp: str, is_new: bool) -> tuple[str, str, str]:
+        if is_new and val == "LED_STATUS_RED":
+            return (
+                "LED đỏ 5 mm (chân uốn P=5.08 mm, `LED_D5.0mm_P5.08mm_DIY`)",
+                "Đèn báo mất kết nối Wi-Fi/Server trên chân `SD3/GPIO10` (Active-HIGH, Flash DIO)",
+                "**MỚI (đèn báo)**",
+            )
+        if is_new and val == "220R":
+            return (
+                "Điện trở 220 Ω 1/4W 5% chân cắm (`R_Axial_P10.16mm_DIY`)",
+                "Hạn dòng LED trạng thái `D4` (`If ≈ 5.9 mA @ 3.3V`)",
+                "**MỚI (đèn báo)**",
+            )
+        spec_map = {
+            ("220R", "R_Axial_P10.16mm_DIY"): (
+                "Điện trở 220 Ω 1/4W 5% chân cắm (`R_Axial_P10.16mm_DIY`)",
+                "Hạn dòng LED Phòng khách (`R1`→J4) và Phòng ngủ (`R2`→J5)",
+                "Giữ nguyên",
+            ),
+            ("1k", "R_Axial_P10.16mm_DIY"): (
+                "Điện trở 1 kΩ 1/4W 5% chân cắm (`R_Axial_P10.16mm_DIY`)",
+                "Hạn dòng LED nguồn `D3` (`R8`) và cực Base transistor `Q1` (`R10`)",
+                "Giữ nguyên",
+            ),
+            ("2.2k", "R_Axial_P10.16mm_DIY"): (
+                "Điện trở 2.2 kΩ 1/4W 5% chân cắm (`R_Axial_P10.16mm_DIY`)",
+                "Cầu phân áp RC tín hiệu âm thanh PWM `D3` vào PAM8403 (`R5`, `R6`)",
+                "Giữ nguyên",
+            ),
+            ("10k", "R_Axial_P10.16mm_DIY"): (
+                "Điện trở 10 kΩ 1/4W 5% chân cắm (`R_Axial_P10.16mm_DIY`)",
+                "Kéo lên/kéo xuống an toàn boot & cảm biến: `R3`(DHT11), `R4`(D3), `R7`(D4), `R9`(D8)",
+                "Giữ nguyên",
+            ),
+            ("470uF 16V", "CP_Radial_D8.0mm_P3.50mm_DIY"): (
+                "Tụ hóa 470 µF 16V chân cắm D8.0×P3.5 mm (`CP_Radial_D8.0mm_P3.50mm_DIY`)",
+                "Lọc nguồn chính `+5V`, chống sụt áp cho Servo SG90 (`C1`) và Máy bơm (`C2`)",
+                "Giữ nguyên (có cực +/-)",
+            ),
+            ("100uF 16V", "CP_Radial_D6.3mm_P3.50mm_DIY"): (
+                "Tụ hóa 100 µF 16V chân cắm D6.3×P3.5 mm (`CP_Radial_D6.3mm_P3.50mm_DIY`)",
+                "Tụ dự trữ năng lượng trên bo cho nhánh nguồn loa `AMP_5V` (`C9`)",
+                "Giữ nguyên (có cực +/-)",
+            ),
+            ("10uF 16V", "CP_Radial_D5.0mm_P3.50mm_DIY"): (
+                "Tụ hóa 10 µF 16V lùn H≤7 mm D5.0×P3.5 mm (`CP_Radial_D5.0mm_P3.50mm_DIY`)",
+                "Tụ chặn DC cô lập chân boot-strap `D3/GPIO0` (`C4`, bẻ nằm ngang tránh cáp USB)",
+                "Giữ nguyên (có cực +/-)",
+            ),
+            ("100nF", "C_Disc_D5.0mm_P5.00mm_DIY"): (
+                "Tụ gốm 100 nF (mã 104) 50V P5.0 mm (`C_Disc_D5.0mm_P5.00mm_DIY`)",
+                "Lọc nhiễu cao tần trên `+5V` (`C3`), `AMP_5V` (`C6`), `A0` (`C7`), `+3.3V` (`C8`)",
+                "Giữ nguyên (không cực)",
+            ),
+            ("10nF", "C_Disc_D5.0mm_P5.00mm_DIY"): (
+                "Tụ gốm 10 nF (mã 103) 50V P5.0 mm (`C_Disc_D5.0mm_P5.00mm_DIY`)",
+                "Tụ lọc thông thấp RC trên đường âm thanh dự phòng `J12` (`C5`)",
+                "Giữ nguyên (không cực)",
+            ),
+            ("1N4007", "D_DO41_P10.16mm_DIY"): (
+                "Diode chỉnh lưu 1N4007 1000V 1A vỏ DO-41 (`D_DO41_P10.16mm_DIY`)",
+                "Diode dập xung ngược (flyback) bảo vệ máy bơm (`D1`) và còi 5V (`D2`)",
+                "Giữ nguyên (vạch bạc K)",
+            ),
+            ("LED_PWR_GRN", "LED_D3.0mm_P5.08mm_DIY"): (
+                "LED xanh lá 3 mm (chân uốn P=5.08 mm, `LED_D3.0mm_P5.08mm_DIY`)",
+                "Đèn báo có nguồn chính `+5V` trên bo (`D3` nối tiếp `R8 1kΩ`)",
+                "Giữ nguyên (chân dài +)",
+            ),
+            ("S8050", "TO-92_Wide_DIY"): (
+                "Transistor NPN S8050 (hoặc 2N2222A, TO-92 E-B-C, `TO-92_Wide_DIY`)",
+                "Lái cực âm low-side cho còi báo động 5V (`Q1`, bảo vệ chân boot `D8/GPIO15`)",
+                "Giữ nguyên (mặt vát xuống)",
+            ),
+        }
+        if (val, fp) in spec_map:
+            return spec_map[(val, fp)]
+        if fp == "PinSocket_1x15_P2.54mm_DIY":
+            return (
+                "Đế cái (Female Pin Socket) 1×15 chân P=2.54 mm (`PinSocket_1x15_P2.54mm_DIY`)",
+                "Đế cắm mạch NodeMCU ESP8266 v2 Amica (`U1` trái, `U2` phải, cách nhau 22.86 mm)",
+                "Giữ nguyên",
+            )
+        if fp == "PinHeader_1x02_P2.54mm_DIY":
+            return (
+                "Header đực 1×2 chân thẳng P=2.54 mm (`PinHeader_1x02_P2.54mm_DIY`)",
+                "Cổng cắm dây Dupont 2 chân cho LED, còi, tiếp điểm relay, PAM8403 (`J4..J6, J8, J10..J12`)",
+                "Giữ nguyên",
+            )
+        if fp == "PinHeader_1x03_P2.54mm_DIY":
+            return (
+                "Header đực 1×3 chân thẳng P=2.54 mm (`PinHeader_1x03_P2.54mm_DIY`)",
+                "Cổng cắm dây Dupont 3 chân cho Servo, Relay 1/2, DHT11, LM393, KY-037 (`J3, J7, J9, J13..J15`)",
+                "Giữ nguyên",
+            )
+        if fp == "TerminalBlock_MKDS_1x02_P5.08mm_DIY":
+            return (
+                "Domino bắt vít KF301 / MKDS 2 chân P=5.08 mm (`TerminalBlock_MKDS_1x02_P5.08mm_DIY`)",
+                "Cầu đấu dây chịu dòng cao: nguồn chính 5V (`J1`) và ngõ ra máy bơm (`J2`)",
+                "Giữ nguyên",
+            )
+        if fp.startswith("WireJumper_"):
+            return (
+                f"Dây nhảy đồng lõi đặc 22 AWG bọc cách điện (`{val}` / `{fp}`)",
+                "Cầu nối nguồn mặt trên `+3.3V` / `+5V` (0 dây nhảy trên GND & tín hiệu)",
+                "Giữ nguyên (hàn đầu tiên)",
+            )
+        return (f"`{val}` (`{fp}`)", "Linh kiện hàn trên PCB", "Giữ nguyên")
+
+    # Group PinHeaders & PinSockets by footprint cleanly so shop list is concise, while keeping jumpers grouped cleanly
+    shop_rows: list[tuple[bool, list[str], str, int, str, str, str, str]] = []
+    header_socket_buckets: dict[tuple[str, str], list[str]] = collections.defaultdict(list)
+    jumper_refs: list[str] = []
+    for (is_new, val, fp, dr), refs in bom_groups.items():
+        if fp in ("PinSocket_1x15_P2.54mm_DIY", "PinHeader_1x02_P2.54mm_DIY", "PinHeader_1x03_P2.54mm_DIY", "TerminalBlock_MKDS_1x02_P5.08mm_DIY"):
+            header_socket_buckets[(fp, dr)].extend(refs)
+        elif fp.startswith("WireJumper_"):
+            jumper_refs.extend(refs)
+        else:
+            spec_s, purp_s, note_s = _spec_and_purpose(val, fp, is_new)
+            refs_sorted = sorted(refs, key=lambda r: (re.sub(r"\d+", "", r), int(re.search(r"\d+", r).group())))
+            shop_rows.append((is_new, refs_sorted, spec_s, len(refs_sorted), _buy_recommendation(fp, val, len(refs_sorted)), dr, purp_s, note_s))
+
+    for (fp, dr), refs in sorted(header_socket_buckets.items()):
+        refs_sorted = sorted(refs, key=lambda r: (re.sub(r"\d+", "", r), int(re.search(r"\d+", r).group())))
+        spec_s, purp_s, note_s = _spec_and_purpose("", fp, False)
+        shop_rows.append((False, refs_sorted, spec_s, len(refs_sorted), _buy_recommendation(fp, "", len(refs_sorted)), dr, purp_s, note_s))
+
+    if jumper_refs:
+        jp_sorted = sorted(jumper_refs, key=lambda r: int(re.search(r"\d+", r).group()))
+        shop_rows.append((
+            False,
+            jp_sorted,
+            "Dây nhảy mặt trên đồng lõi đặc 22 AWG (`JP1..JP7`, 7.62–35.56 mm)",
+            len(jp_sorted),
+            "1 cuộn nhỏ / 0.5 m dây đồng 22 AWG (đỏ + cam)",
+            "0.9 mm",
+            "7 cầu nối mặt trên cho đường nguồn `+3.3V` (`JP1–JP3`) và `+5V` (`JP4–JP7`)",
+            "Giữ nguyên (hàn đầu tiên)",
+        ))
+
+    # Sort: NEW rows first, then alphabetical by first ref
+    shop_rows.sort(key=lambda r: (not r[0], r[1][0].startswith("JP"), re.sub(r"\d+", "", r[1][0]), int(re.search(r"\d+", r[1][0]).group())))
+
+    total_soldered = sum(r[3] for r in shop_rows)
+    assert total_soldered == len(soldered_comps), f"BOM soldered sum {total_soldered} != {len(soldered_comps)}"
+    new_soldered = sum(r[3] for r in shop_rows if r[0])
+    old_soldered = total_soldered - new_soldered
+
     bom_md = [
-        "# Danh Sách Linh Kiện Mua Sắm Cho Bo Hub PCB DIY 1 Lớp (BOM v3.0)",
+        "# Danh Sách Linh Kiện Hàn Trên PCB Hub DIY 1 Lớp (BOM Đi Mua & Hàn — v3.1)",
         "",
+        "> **PCB có đổi: CÓ, tối thiểu: +1 LED +1 điện trở, không đổi kích thước, lỗ, đường nguồn.**",
+        "> - Giữ nguyên tuyệt đối kích thước bo **`100.0 × 80.0 × 1.6 mm`**, 1 lớp đồng mặt dưới (`B.Cu`), **0 via**, giữ nguyên 4 lỗ M3 (`H1–H4`, `90 × 70 mm`), giữ nguyên 7 dây nhảy (`JP1–JP7`), **0 thay đổi file in 3D**.",
+        "> - Chỉ bổ sung đúng **2 linh kiện hàn mới**: **`D4`** (LED đỏ 5 mm) và **`R11`** (điện trở 220 Ω 1/4W) nối từ chân `U1.4 (SD3 / GPIO10)` xuống `GND` để báo mất kết nối Wi-Fi/Server (yêu cầu nạp firmware chế độ `board_build.flash_mode = dio`).",
+        "",
+        "## Bảng Tổng Hợp Số Lượng Linh Kiện PCB (Trước / Sau)",
+        "",
+        "| Hạng mục | Bản cũ (v3.0) | Thay đổi | Bản mới (v3.1) | Ghi chú |",
+        "| :--- | :---: | :---: | :---: | :--- |",
+        f"| **Tổng linh kiện hàn trực tiếp lên PCB** | **{old_soldered}** | **+{new_soldered} (`D4`, `R11`)** | **{total_soldered}** | Toàn bộ các dòng trong Bảng 1 bên dưới |",
+        f"| Lỗ khoan bắt ốc M3 (`H1–H4`, NPTH, không hàn) | {len(m3_comps)} | 0 | {len(m3_comps)} | Giữ nguyên tọa độ `(5,5), (95,5), (5,75), (95,75)` mm |",
+        f"| **Tổng Footprints trong KiCad (`bom.csv`)** | **{old_soldered + len(m3_comps)}** | **+{new_soldered}** | **{total_soldered + len(m3_comps)}** | Khớp 100% `smarthome_hub.kicad_pcb` & `bom.csv` |",
+        "",
+        "### Vật tư gia công phíp đồng & cơ khí (mua kèm)",
         "- **Phíp đồng**: 1 tấm phíp đồng **1 mặt FR-4** dày `1.6 mm`, kích thước tối thiểu `110 × 90 mm` (cắt hoàn thiện đúng `100.0 × 80.0 mm`, đồng 1 oz / 35 µm).",
-        "- **Mũi khoan PCB hợp kim/HSS**: đúng 4 cỡ `0.9 mm`, `1.1 mm`, `1.3 mm`, và `3.2 mm` (hoặc mũi khoan 3.0–3.2 mm cho lỗ ốc M3).",
-        "- **Ốc & trụ đồng M3**: 4 bộ ốc M3 × 10 mm + trụ đồng/nylon M3 (pattern lỗ `90.0 × 70.0 mm`).",
+        "- **Mũi khoan PCB hợp kim/HSS**: đúng 4 cỡ `0.9 mm`, `1.1 mm`, `1.3 mm`, và `3.2 mm`.",
+        "- **Ốc & trụ đồng/nylon M3**: 4 bộ M3 × 10 mm (pattern lỗ `90.0 × 70.0 mm`).",
         "",
-        f"## 1. Linh kiện hàn trực tiếp lên PCB ({len(comps) - 4} linh kiện + 4 lỗ M3 = {len(comps)} footprints)",
+        f"## Bảng 1. CHỈ Linh Kiện Hàn Trực Tiếp Lên PCB (Tổng = {total_soldered} linh kiện, KHÔNG bao gồm module cắm ngoài)",
         "",
-        "| STT | Ký hiệu (Refs) | Giá trị / Tên linh kiện | Số lượng | Kiểu chân (Footprint DIY) | Mũi khoan | Nguồn chuẩn kích thước (Datasheet) |",
-        "| ---: | :--- | :--- | :---: | :--- | :---: | :--- |",
+        "| STT | Ký hiệu (Refs) | Giá trị / Quy cách / Kiểu chân | SL / PCB | SL khuyên mua (+dự phòng) | Mũi khoan | Mục đích | Ghi chú |",
+        "| ---: | :--- | :--- | :---: | :--- | :---: | :--- | :--- |",
     ]
-    ds_notes = {
-        "PinSocket_1x15_P2.54mm_DIY": "2.54 mm pitch, row spacing 22.86 mm (0.9 in), height 8.5 mm — NodeMCU v2 Amica (48.26 × 25.40 mm)",
-        "PinHeader_1x02_P2.54mm_DIY": "Standard 2.54 mm male pin header, 0.64 mm sq pin (0.905 mm diag) — Würth 61300211121 / Samtec TSW",
-        "PinHeader_1x03_P2.54mm_DIY": "Standard 2.54 mm male pin header, 0.64 mm sq pin (0.905 mm diag) — Würth 61300311121 / Samtec TSW",
-        "TerminalBlock_MKDS_1x02_P5.08mm_DIY": "Phoenix Contact MKDS 1,5/2-5,08 (pitch 5.08 mm, 0.9×0.9 mm pin, drill 1.3 mm)",
-        "R_Axial_P10.16mm_DIY": "1/4W (0.25W) Metal/Carbon Film DIN 0207 (L=6.3 mm, D=2.5 mm, lead 0.6 mm, P=10.16 mm)",
-        "D_DO41_P10.16mm_DIY": "1N4007 DO-41 / SOD-81 (L=5.2 mm, D=2.7 mm, lead 0.86 mm max, P=10.16 mm) — Vishay 1N4007",
-        "CP_Radial_D8.0mm_P3.50mm_DIY": "470 µF 16V Radial Electrolytic (D=8.0 mm, H=11.5 mm, P=3.50 mm, lead 0.6 mm) — Nichicon UVR/UHE",
-        "CP_Radial_D6.3mm_P3.50mm_DIY": "100 µF 16V Radial Electrolytic (D=6.3 mm, H=11.0 mm, P=3.50 mm formed, lead 0.5 mm) — Nichicon UVR / PAM8403 bulk on-board C9",
-        "CP_Radial_D5.0mm_P3.50mm_DIY": "10 uF 16V Radial Electrolytic (D=5.0 mm, P=3.50 mm formed; use low-profile H<=7mm or lay flat sideways to clear NodeMCU Micro-USB plug)",
-        "C_Disc_D5.0mm_P5.00mm_DIY": "Ceramic Disc / MLCC 50V (D=5.0 mm, P=5.00 mm, lead 0.5 mm) — Murata RDE / Vishay K-series",
-        "LED_D3.0mm_P5.08mm_DIY": "3 mm Green Indicator LED (D=3.0 mm, leads formed to P=5.08 mm for forgiving 2.8 mm DIY pads)",
-        "TO-92_Wide_DIY": "NPN BJT S8050 (hoặc 2N2222A, E-B-C, 0.7A/20V, TO-92 wide-formed leads, 0.9 mm drill, 2.60 mm round pads) — Unisonic S8050",
-    }
-    row_i = 0
-    for (val, fp, dr), refs in sorted(bom_groups.items(), key=lambda kv: (kv[0][1].startswith("WireJumper"), kv[1][0])):
-        row_i += 1
-        note = ds_notes.get(fp, "22 AWG solid insulated hook-up wire jumper (0.64 mm core, 0.9 mm drill, 2.8 mm pads)")
-        bom_md.append(f"| {row_i} | {', '.join(refs)} | `{val}` | **{len(refs)}** | `{fp}` | {dr} | {note} |")
+    for row_i, (_is_new, refs_sorted, spec_s, qty, buy_s, dr, purp_s, note_s) in enumerate(shop_rows, start=1):
+        refs_cell = ", ".join(f"`{r}`" for r in refs_sorted)
+        bom_md.append(f"| {row_i} | {refs_cell} | {spec_s} | **{qty}** | {buy_s} | {dr} | {purp_s} | {note_s} |")
+    bom_md.append(f"| — | **TỔNG CỘNG** | **Tất cả linh kiện hàn trên PCB (`{old_soldered}` cũ + `{new_soldered}` mới)** | **{total_soldered}** | — | **4 cỡ** | **Khớp 100% `bom.csv` & KiCad PCB** | **`D4`, `R11` MỚI** |")
 
     bom_md.extend([
         "",
-        "## 2. 14 Module / Ngoại vi cắm ngoài (kết nối vào các header trên bo, giữ nguyên pin map)",
+        "---",
         "",
-        "| Module | Header trên bo | Chân NodeMCU | Ghi chú dây cắm |",
-        "| :--- | :---: | :---: | :--- |",
-        "| ESP8266 NodeMCU v2 Amica (CP2102) | `U1`, `U2` | 2×15 pin (22.86 mm) | Cắm vào 2 thanh cái 15 pin (`USB` hướng xuống cạnh dưới) |",
-        "| Nguồn DC 5V 2A (Adapter + jack domino) | `J1` (`PWR_5V_IN`) | `+5V`, `GND` | Vặn vít domino 5.08 mm (`+` chân 1 trên, `-` chân 2 dưới) |",
-        "| Servo SG90 (cửa chính) | `J3` (`SERVO_D1`) | `D1 / GPIO5` | 3 dây Dupont: SIG / +5V / GND |",
-        "| LED 5 mm Phòng khách | `J4` (`LED_LR_D0`) | `D0 / GPIO16` | Qua `R1` 220 Ω trên bo (`+` / GND) |",
-        "| LED 5 mm Phòng ngủ | `J5` (`LED_BR_D4`) | `D4 / GPIO2` | Active-LOW safe-boot qua `R2` 220 Ω + `R7` 10k |",
-        "| Còi Buzzer chủ động 5V (TMB12A05) | `J6` (`BUZZ_D8`) | `D8 / GPIO15` | Lái low-side qua `Q1` NPN `S8050` + `R10` 1k, `R9` 10k pull-down an toàn boot, `D2` 1N4007 dập xung (`+5V` / `BUZZ_K`) |",
-        "| Module Relay 1 (Xanh 5V SRD-05VDC — Bơm) | `J7` (điều khiển) + `J8` (tiếp điểm) | `D6 / GPIO12` | `J7`: 5V/GND/D6; `J8`: COM=`+5V`, NO=`PUMP_5V` |",
-        "| Bơm chìm mini DC 5V | `J2` (`PUMP_OUT`) | Qua Relay 1 | Vặn vít domino 5.08 mm, có `D1` 1N4007 dập xung |",
-        "| Module Relay 2 (Đỏ Opto 5V — Cấp nguồn Amp) | `J9` (điều khiển) + `J10` (tiếp điểm) | `D7 / GPIO13` | `J9`: 5V/GND/D7; `J10`: COM=`+5V`, NO=`AMP_5V` |",
-        "| Module khuếch đại PAM8403 + Loa 28 mm 8 Ω | `J11` (nguồn) + `J12` (tín hiệu) | `D3 / GPIO0` | `J11`: AMP_5V/GND; `J12`: AUD_OUT/GND (qua `C4,R5,R6,C5`) |",
-        "| Cảm biến nhiệt độ & độ ẩm DHT11 | `J13` (`DHT11_D2`) | `D2 / GPIO4` | 3.3V / D2 (có `R3` 10k pull-up) / GND |",
-        "| Cảm biến độ ẩm đất YL-69 + mạch LM393 | `J14` (`SOIL_A0`) | `A0` | 3.3V / GND / AO→A0 (có `C7` 100nF lọc nhiễu) |",
-        "| Cảm biến âm thanh KY-037 / KY-038 | `J15` (`KY037_D5`) | `D5 / GPIO14` | 3.3V / GND / DO→D5 |",
+        "## Phụ lục: Module cắm vào PCB (không phải linh kiện hàn)",
+        "",
+        "Các mô-đun dưới đây **đã có sẵn / cắm ngoài vào đế hoặc header** trên PCB bằng dây Dupont / domino vít, **KHÔNG tính vào số lượng 49 linh kiện hàn ở Bảng 1**:",
+        "",
+        "| STT | Module / Ngoại vi cắm ngoài | Cổng trên PCB | Chân NodeMCU | Ghi chú kết nối |",
+        "| ---: | :--- | :---: | :---: | :--- |",
+        "| 1 | NodeMCU ESP8266 v2 Amica (`CP2102`, `48.26 × 25.40 mm`) | `U1`, `U2` | 2×15 pin (`22.86 mm`) | Cắm vào 2 đế cái 1×15 (`USB` hướng xuống cạnh dưới) |",
+        "| 2 | Nguồn DC 5V 2A + giắc `DC-022` | `J1` (`PWR_5V_IN`) | `+5V`, `GND` | Vặn vít domino 5.08 mm (`+` chân 1, `-` chân 2) |",
+        "| 3 | Động cơ Servo `SG90` (cửa chính) | `J3` (`SERVO_D1`) | `D1 / GPIO5` | 3 dây Dupont: SIG / +5V / GND |",
+        "| 4 | Đèn LED 5 mm Phòng khách (ngoài bo) | `J4` (`LED_LR_D0`) | `D0 / GPIO16` | Qua `R1 220 Ω` trên PCB (Active-HIGH) |",
+        "| 5 | Đèn LED 5 mm Phòng ngủ (ngoài bo) | `J5` (`LED_BR_D4`) | `D4 / GPIO2` | Active-LOW an toàn boot qua `R2 220 Ω` + `R7 10 kΩ` |",
+        "| 6 | Còi báo động Buzzer chủ động 5V (`TMB12A05`) | `J6` (`BUZZ_D8`) | `D8 / GPIO15` | Lái low-side qua `Q1 S8050` + `R10 1 kΩ` + `D2 1N4007` |",
+        "| 7 | Module Relay 1 (Xanh 5V `SRD-05VDC` — Bơm) | `J7`, `J8` | `D6 / GPIO12` | `J7`: 5V/GND/D6; `J8`: COM=`+5V`, NO=`PUMP_5V` |",
+        "| 8 | Máy bơm chìm mini DC `3–6V` | `J2` (`PUMP_OUT`) | Qua Relay 1 | Vặn vít domino 5.08 mm, có `D1 1N4007` dập xung |",
+        "| 9 | Module Relay 2 (Đỏ Opto 5V, jumper `H` — Công tắc loa thủ công) | `J9`, `J10` | `D7 / GPIO13` | `J9`: 5V/GND/D7; `J10`: COM=`+5V`, NO=`AMP_5V` |",
+        "| 10 | Mạch khuếch đại âm thanh `PAM8403` | `J11`, `J12` | `D3 / GPIO0` (dự phòng) | `J11`: `AMP_5V`/GND; `J12`: `AUD_OUT`/GND |",
+        "| 11 | Loa tròn mini `28 mm 8 Ω 0.5 W` | `PAM8403 L_OUT+/-` | Cầu BTL | Đấu vi sai vào `PAM8403`, không nối GND |",
+        "| 12 | Cảm biến Nhiệt độ & Độ ẩm `DHT11` (3 chân) | `J13` (`DHT11_D2`) | `D2 / GPIO4` | `3.3V` / `D2` (có `R3 10 kΩ` trên PCB) / `GND` |",
+        "| 13 | Cảm biến Độ ẩm Đất `LM393` + đầu dò `YL-69` | `J14` (`SOIL_A0`) | `A0 / ADC0` | Bắt buộc `3.3V` / `GND` / `AO→A0` (lọc `C7, C8`) |",
+        "| 14 | Cảm biến Âm thanh `KY-037 / KY-038` (vỗ tay / tiếng động lớn) | `J15` (`KY037_D5`) | `D5 / GPIO14` | Bắt buộc `3.3V` / `GND` / `DO→D5` (không ghi âm giọng nói) |",
     ])
     (DIY_OUT / "BOM_DIY_SHOPPING.md").write_text("\n".join(bom_md) + "\n", encoding="utf-8")
 
@@ -671,7 +849,7 @@ def generate_true_1to1_drill_map_pdf(
     c.line((px + 5) * RL_MM, 156.5 * RL_MM, (px + 133) * RL_MM, 156.5 * RL_MM)
 
     rows = [
-        (0.9, "Step 1: 0.9 mm (PTH)", f"{counts[0.9]} holes", "R1-R10, Q1 (S8050), C1-C9, D3, JP1-JP7 (jumpers)", "#1d4ed8"),
+        (0.9, "Step 1: 0.9 mm (PTH)", f"{counts[0.9]} holes", "R1-R11, Q1 (S8050), C1-C9, D3, D4 (NEW), JP1-JP7", "#1d4ed8"),
         (1.1, "Step 2: 1.1 mm (PTH)", f"{counts[1.1]} holes", "U1, U2 (NodeMCU sockets), J3-J15, D1, D2", "#15803d"),
         (1.3, "Step 3: 1.3 mm (PTH)", f"{counts[1.3]} holes", "J1 (5V Power In), J2 (Pump Out) MKDS 5.08mm", "#dc2626"),
         (3.2, "Step 4: 3.2 mm (NPTH)", f"{counts[3.2]} holes", "H1-H4 M3 corners: (5,5),(95,5),(5,75),(95,75)", "#0f172a"),

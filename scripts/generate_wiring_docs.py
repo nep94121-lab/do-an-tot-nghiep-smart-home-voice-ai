@@ -64,7 +64,7 @@ except ImportError:  # pragma: no cover
 
 
 # ---------------------------------------------------------------------------
-# Verified On-Board Hub Active/Passive/Indicator Components (R1..R10, Q1, C1..C9, D1..D3) matching KiCad PCB v3
+# Verified On-Board Hub Active/Passive/Indicator Components (R1..R11, Q1, C1..C9, D1..D4) matching KiCad PCB v3.1
 # ---------------------------------------------------------------------------
 ONBOARD_PASSIVES: tuple[tuple[str, str, str, str, str], ...] = (
     ("R1", "220 Ω", "1/4W Axial (DIN0207)", "D0_LED_LR ↔ LED_LR_A", "Current-limiting resistor for Living Room 5mm LED (J4, Active-HIGH)"),
@@ -77,12 +77,13 @@ ONBOARD_PASSIVES: tuple[tuple[str, str, str, str, str], ...] = (
     ("R8", "1 kΩ", "1/4W Axial (DIN0207)", "+5V ↔ PWR_LED_A", "Current-limiting resistor for on-board +5V power indicator LED D3"),
     ("R9", "10 kΩ", "1/4W Axial (DIN0207)", "D8_BUZZER ↔ GND", "GPIO15 (D8) boot-safety pull-down resistor (keeps GPIO15 LOW & buzzer silent at boot)"),
     ("R10", "1 kΩ", "1/4W Axial (DIN0207)", "D8_BUZZER ↔ BUZZ_BASE", "Base current-limiting resistor for low-side NPN buzzer driver Q1 (~2.6 mA base drive from 3.3V GPIO15)"),
+    ("R11", "220 Ω", "1/4W Axial (DIN0207)", "SD3_STATUS_LED ↔ STATUS_LED_A", "Current-limiting resistor for dedicated offline status LED D4 on SD3/GPIO10 (If ≈ 5.9 mA @ 3.3V)"),
     ("Q1", "S8050", "TO-92 Wide (E-B-C)", "E=GND, B=BUZZ_BASE, C=BUZZ_K", "Low-side NPN BJT driver (S8050 / 2N2222A, 0.7A) switching 5V TMB12A05 buzzer safely off GPIO15"),
     ("C1", "470 µF 16V", "Radial Ø8.0×P3.5mm", "+5V ↔ GND", "Bulk electrolytic decoupling for SG90 servo peak current & main +5V rail"),
     ("C2", "470 µF 16V", "Radial Ø8.0×P3.5mm", "+5V ↔ GND", "Bulk electrolytic decoupling near J1/J2 for garden pump inrush stabilization"),
     ("C3", "100 nF 50V", "Ceramic Disc P5.0mm", "+5V ↔ GND", "High-frequency noise decoupling on main +5V power rail"),
     ("C4", "10 µF 16V", "Radial Ø5.0×P3.5mm", "D3_AUDIO_PWM ↔ AUD_AC", "DC-blocking coupling capacitor isolating GPIO0 boot strap from PAM8403 input"),
-    ("C5", "10 nF 50V", "Ceramic Disc P5.0mm", "AUD_OUT ↔ GND", "RC low-pass filter capacitor smoothing PWM chime carrier into PAM8403"),
+    ("C5", "10 nF 50V", "Ceramic Disc P5.0mm", "AUD_OUT ↔ GND", "RC low-pass filter capacitor on D3 spare line into PAM8403 (firmware keeps D3 strictly INPUT)"),
     ("C6", "100 nF 50V", "Ceramic Disc P5.0mm", "AMP_5V ↔ GND", "High-frequency decoupling on Relay-2-switched +5V rail feeding PAM8403 (J11)"),
     ("C7", "100 nF 50V", "Ceramic Disc P5.0mm", "A0_SOIL ↔ GND", "Analog low-pass noise filter on ESP8266 ADC0 soil moisture input (J14)"),
     ("C8", "100 nF 50V", "Ceramic Disc P5.0mm", "+3V3 ↔ GND", "On-board HF bypass on +3.3V sensor & NodeMCU rail (near J14, paired with AMS1117 10 µF)"),
@@ -90,6 +91,7 @@ ONBOARD_PASSIVES: tuple[tuple[str, str, str, str, str], ...] = (
     ("D1", "1N4007", "DO-41 P10.16mm", "K=PUMP_5V, A=GND", "Inductive flyback clamp diode across 3–6V garden pump motor (J2)"),
     ("D2", "1N4007", "DO-41 P10.16mm", "K=+5V, A=BUZZ_K", "Inductive flyback protection diode across 5V Active Buzzer coil (J6.1 +5V ↔ J6.2 Q1 Collector)"),
     ("D3", "LED_PWR_GRN", "3mm Green LED (T-1)", "A=PWR_LED_A, K=GND", "On-board +5V power rail indicator LED (in series with R8 1kΩ)"),
+    ("D4", "LED_STATUS_RED", "5mm Red LED (T-1 3/4)", "A=STATUS_LED_A, K=GND", "Dedicated Wi-Fi/Server offline status LED on U1.4 SD3/GPIO10 (Active-HIGH via R11 220Ω; ON when offline/boot, OFF when Wi-Fi & Server OK)"),
 )
 
 
@@ -178,7 +180,7 @@ def generate_wiring_table_md(out_path: Path, stats: dict[str, object]) -> None:
     lines.append("# Complete Hardware Wiring Reference Table — Smart Home Voice AI (PCB-Direct Hub DIY v3 — Zero Breadboard)")
     lines.append("")
     lines.append("> **Single Source of Truth (SSOT):** Auto-generated deterministically by `scripts/generate_wiring_docs.py` directly from `hardware/wiring_contract.py` + `hardware/wire_lengths.json`.")
-    lines.append("> **Architecture Policy:** **100% PCB-Direct (ZERO white breadboard)**. NodeMCU **v2 Amica** (`48.26 × 25.40 mm`, CP2102, 0.9\" row spacing) plugs directly into sockets `U1/U2` on the `100.0 × 80.0 × 1.6 mm` Hub DIY v3 PCB (`51 footprints`, `0 ERC / 0 DRC`), with **ALL `C1–C9` & `D1–D2` soldered directly on-board**.")
+    lines.append("> **Architecture Policy:** **100% PCB-Direct (ZERO white breadboard)**. NodeMCU **v2 Amica** (`48.26 × 25.40 mm`, CP2102, 0.9\" row spacing) plugs directly into sockets `U1/U2` on the `100.0 × 80.0 × 1.6 mm` Hub DIY v3.1 PCB (`53 footprints` = `49` soldered parts + `4` M3 mounting holes, `0 ERC / 0 DRC`), with **ALL `C1–C9`, `D1–D4` (incl. dedicated `D4` status LED on `SD3/GPIO10`) & `R1–R11` soldered directly on-board**.")
     lines.append(f"> **Verified Wiring Totals:** **{stats['total_wires']} physical wires** = **{stats['hub_wires']} Hub PCB plug-in wires** (`J1`..`J15`, 100% of all {stats['hub_pins']} connector pins) + **{stats['offboard_wires']} off-board inter-module wires** (`PAM8403 → Mini Speaker ×2`, `LM393 → YL-69 Soil Probe ×2`).")
     lines.append(f"> **Computed 3D Routed Wire Lengths (+18% Slack):** Min **`{min_cm} cm`**, Max **`{max_cm} cm`**, Total **`{tot_cm} cm`** — **40/40 wires `<= 30.0 cm`** (see [`WIRE_LIST_LENGTHS.md`](WIRE_LIST_LENGTHS.md), [`DIMENSIONS_AUDIT.md`](DIMENSIONS_AUDIT.md), and [`diy_pcb/`](diy_pcb/)).")
     lines.append("> **Removed Legacy Parts Policy (Strict Confirmation):** **NO breadboard, NO fan, NO AC, NO IR** (`VS1838B`, `IR LED 940nm`, cooling fan, or AC mains relay do NOT exist anywhere in firmware, KiCad schematic/PCB, 3D models, or wiring harnesses).")
@@ -215,25 +217,26 @@ def generate_wiring_table_md(out_path: Path, stats: dict[str, object]) -> None:
         )
     lines.append("")
 
-    # Section 2: 10 Locked ESP8266 Pins vs Firmware
-    lines.append("## 2. Locked 10-Pin ESP8266 NodeMCU v2 Amica Contract vs Firmware")
+    # Section 2: 11 Locked ESP8266 Pins vs Firmware
+    lines.append("## 2. Locked 11-Pin ESP8266 NodeMCU v2 Amica Contract vs Firmware")
     lines.append("")
-    lines.append(f"Cross-verified against `{fw_rel}` (`#define PIN_*` lines 55–64 and `setup()` lines 389–416):")
+    lines.append(f"Cross-verified against `{fw_rel}` (`#define PIN_*`, DIO flash mode `board_build.flash_mode = dio` for `SD3/GPIO10`):")
     lines.append("")
     lines.append("| Firmware Macro | NodeMCU Pin | ESP8266 GPIO | Hub Connector / Signal | Socket Pad | Firmware Line | Boot / Logic Polarity |")
     lines.append("|---|---|---|---|---|---|---|")
 
     pin_extra: dict[str, tuple[str, str]] = {
-        "PIN_LIVING_LIGHT": ("U2.1", "Active-HIGH via R1 (220Ω); also `enroll_blink`"),
+        "PIN_LIVING_LIGHT": ("U2.1", "Active-HIGH via R1 (220Ω); living room light ONLY (no status/enroll blink)"),
         "PIN_MAIN_DOOR_SERVO": ("U2.2", "50 Hz PWM (`0°` closed / `90°` open); failsafe close on offline"),
         "PIN_DHT11": ("U2.3", "1-Wire data bus with on-board R3 (10kΩ) pull-up to +3V3"),
-        "PIN_AUDIO_PWM": ("U2.4", "**Boot-strap HIGH:** `C4 10µF` DC-block + `R5/R6 2.2kΩ` + `C5 10nF` + `R4 10kΩ` pull-up; `IDLE = INPUT`"),
-        "PIN_BEDROOM_LIGHT": ("U2.5", "**Boot-strap HIGH:** Active-LOW (`BEDROOM_LED_ACTIVE_LOW = true`, line 68) + `R2 220Ω` + `R7 10kΩ` pull-up"),
-        "PIN_KY037_DO": ("U2.8", "3.3V digital input (`RISING` interrupt, `debounce >= 400ms`, lines 73–74, 412)"),
-        "PIN_GARDEN_PUMP": ("U2.9", "Active-HIGH (`PUMP_RELAY_ACTIVE_LOW = false`, line 70); soil hysteresis `<40% ON / >=70% OFF`"),
-        "PIN_SPEAKER_AMP": ("U2.10", "Active-HIGH (`SPEAKER_RELAY_ACTIVE_LOW = false`, line 71; Relay 2 Jumper=`H`); auto-off `1.5s`"),
-        "PIN_ALARM_SIREN": ("U2.11", "**Boot-strap LOW:** Active-HIGH via `R10 1kΩ → Q1 S8050` (NPN low-side) + `R9 10kΩ` pull-down (silent at boot) + `D2 1N4007` flyback"),
+        "PIN_AUDIO_PWM": ("U2.4", "**Boot-strap HIGH:** `C4 10µF` DC-block + `R5/R6 2.2kΩ` + `C5 10nF` + `R4 10kΩ` pull-up; firmware keeps `INPUT` permanently (no local chime; voice is Web/App only)"),
+        "PIN_BEDROOM_LIGHT": ("U2.5", "**Boot-strap HIGH:** Active-LOW (`BEDROOM_LED_ACTIVE_LOW = true`) + `R2 220Ω` + `R7 10kΩ` pull-up"),
+        "PIN_KY037_DO": ("U2.8", "3.3V digital input (`RISING` interrupt, `debounce >= 400ms`, clap/loud-sound sensor ONLY — no voice recording)"),
+        "PIN_GARDEN_PUMP": ("U2.9", "Active-HIGH (`PUMP_RELAY_ACTIVE_LOW = false`); soil hysteresis `<40% ON / >=70% OFF`, `120s` failsafe"),
+        "PIN_SPEAKER_AMP": ("U2.10", "Active-HIGH (`SPEAKER_RELAY_ACTIVE_LOW = false`; Relay 2 Jumper=`H`); manual switch ONLY (never auto-on for voice/TTS)"),
+        "PIN_ALARM_SIREN": ("U2.11", "**Boot-strap LOW:** Active-HIGH via `R10 1kΩ → Q1 S8050` (NPN low-side) + `R9 10kΩ` pull-down (silent at boot; alarm siren ONLY, no disconnect beep) + `D2 1N4007` flyback"),
         "PIN_SOIL_MOISTURE": ("U1.1", "10-bit ADC0 (`0–3.3V` via NodeMCU divider) + `C7 100nF` filter; LM393 strictly powered by `+3V3`"),
+        "PIN_STATUS_LED": ("U1.4", "**Dedicated Status LED (`D4` Red 5mm + `R11 220Ω`):** Active-HIGH (`If ≈ 5.9 mA @ 3.3V`, requires `flash_mode = dio`); ON steadily when `!(wifi_connected && server_reachable)`, OFF when Wi-Fi & Server OK"),
     }
     for macro, (dx, gpio, hub_sig) in FIRMWARE_PIN_CONTRACT.items():
         gpio_str = "ADC0" if gpio == -1 else f"GPIO{gpio}"
@@ -245,13 +248,13 @@ def generate_wiring_table_md(out_path: Path, stats: dict[str, object]) -> None:
     lines.append("")
 
     # Section 3: On-Board Hub Active/Passive/Indicator Components
-    lines.append("## 3. On-Board Type-1 Hub DIY v3 PCB Active, Passive & Indicator Components (`R1`–`R10`, `Q1`, `C1`–`C9`, `D1`–`D3`)")
+    lines.append("## 3. On-Board Type-1 Hub DIY v3.1 PCB Active, Passive & Indicator Components (`R1`–`R11`, `Q1`, `C1`–`C9`, `D1`–`D4`)")
     lines.append("")
     lines.append(
-        f"All {len(ONBOARD_PASSIVES)} on-board active/passive/indicator components (`R1`–`R10`, `Q1`, `C1`–`C9`, `D1`–`D3`) "
-        "are permanently soldered onto the `100.0 × 80.0 × 1.6 mm` single-layer FR4 Hub DIY v3 PCB "
-        "(`hardware/kicad/smarthome_hub/smarthome_hub.kicad_pcb`, **51 total BOM footprints** = **47 soldered parts + 4 M3 mounting holes**: "
-        "23 active/passive/indicator components including on-board `C8` & `C9`, `U1`–`U2` NodeMCU v2 Amica sockets, `J1`–`J15` connectors, `JP1`–`JP7` top-side wire jumpers, and `H1`–`H4` mounting holes; **zero white breadboard**):"
+        f"All {len(ONBOARD_PASSIVES)} on-board active/passive/indicator components (`R1`–`R11`, `Q1`, `C1`–`C9`, `D1`–`D4`) "
+        "are permanently soldered onto the `100.0 × 80.0 × 1.6 mm` single-layer FR4 Hub DIY v3.1 PCB "
+        "(`hardware/kicad/smarthome_hub/smarthome_hub.kicad_pcb`, **53 total BOM footprints** = **49 soldered parts + 4 M3 mounting holes**: "
+        "25 active/passive/indicator components including dedicated `D4` Red 5mm status LED + `R11 220Ω` on `SD3/GPIO10`, `C8` & `C9`, `U1`–`U2` NodeMCU v2 Amica sockets, `J1`–`J15` connectors, `JP1`–`JP7` top-side wire jumpers, and `H1`–`H4` mounting holes; **zero white breadboard**):"
     )
     lines.append("")
     lines.append("| Ref | Value | Package / Pitch | Verified KiCad Nets | Electrical & Protection Role |")
@@ -266,8 +269,8 @@ def generate_wiring_table_md(out_path: Path, stats: dict[str, object]) -> None:
     lines.append(
         "Audited against component datasheets (`Nichicon UVR/UHE`, `Murata RDE`, `Vishay 1N4007`, "
         "`Espressif ESP8266 Hardware Design Guidelines Sec. 2.1`, `AMS1117-3.3`, and `Diodes Inc. PAM8403`). "
-        "**ALL 9 capacitors (`C1`–`C9`) and BOTH flyback diodes (`D1`–`D2`) are soldered directly on the 1-layer Hub DIY v3 PCB** "
-        "(`0 ERC / 0 DRC`, `51 footprints`, `>= 0.60 mm` copper clearance — **ZERO breadboard required**): "
+        "**ALL 9 capacitors (`C1`–`C9`) and BOTH flyback diodes (`D1`–`D2`) are soldered directly on the 1-layer Hub DIY v3.1 PCB** "
+        "(`0 ERC / 0 DRC`, `53 footprints` = `49` soldered parts + `4` M3 mounting holes, `>= 0.60 mm` copper clearance — **ZERO breadboard required**): "
         "`C8` (`+3V3` 100 nF HF bypass near `J14`) and `C9` (`AMP_5V` 100 µF 16V bulk electrolytic near `J11`) are fully integrated on-board."
     )
     lines.append("")
@@ -295,7 +298,8 @@ def generate_wiring_table_md(out_path: Path, stats: dict[str, object]) -> None:
     lines.append("## 5. Boot-Safety, Electrical Protection & Intentionally Unconnected (`[NC]`) Checklist")
     lines.append("")
     lines.append("### Boot-Strap & Electrical Safety Verification")
-    lines.append("- [x] **`D3` (`GPIO0`) Audio PWM (`J12` → `PAM8403 L`):** Protected by on-board `R4` (`10 kΩ` pull-up to `+3V3`), `C4` (`10 µF 16V` DC-blocking cap), `R5/R6` (`2.2 kΩ / 2.2 kΩ` attenuator), and `C5` (`10 nF` RC filter). Firmware keeps `PIN_AUDIO_PWM` in `INPUT` (high-Z) during idle and returns to `INPUT` immediately after `noTone()` (`esp8266_smarthome.ino:166-184, 394`), preventing accidental UART flash mode entry.")
+    lines.append("- [x] **`D3` (`GPIO0`) Audio Spare Line (`J12` → `PAM8403 L`):** Protected by on-board `R4` (`10 kΩ` pull-up to `+3V3`), `C4` (`10 µF 16V` DC-blocking cap), `R5/R6` (`2.2 kΩ / 2.2 kΩ` attenuator), and `C5` (`10 nF` RC filter). Firmware keeps `PIN_AUDIO_PWM` strictly in `INPUT` (high-Z) at all times (local hardware chimes disabled; online voice runs on Web/App only), preventing accidental UART flash mode entry.")
+    lines.append("- [x] **`SD3` (`GPIO10`, `U1.4`) Dedicated Offline Status LED (`D4` Red 5mm + `R11 220Ω`):** Active-HIGH (`If ≈ 5.9 mA @ 3.3V`), compiled with `board_build.flash_mode = dio` so GPIO10 is freed from QIO flash. Steady ON during boot, Wi-Fi loss, SoftAP, or server disconnect; OFF only when both Wi-Fi and Server are reachable.")
     lines.append("- [x] **`D4` (`GPIO2`) Bedroom LED (`J5`):** Wired **Active-LOW** (`+3V3 → R2 220Ω → J5.1 → LED(+) → LED(-) → J5.2 → D4`) with on-board `R7` (`10 kΩ` pull-up). Firmware sets `BEDROOM_LED_ACTIVE_LOW = true` and pre-writes `HIGH` before `pinMode(OUTPUT)` (`esp8266_smarthome.ino:68, 396-397`), ensuring `GPIO2` stays `HIGH` during reset.")
     lines.append("- [x] **`D8` (`GPIO15`) Alarm Buzzer (`J6`):** Driven low-side via on-board `R10` (`1 kΩ` base resistor) → `Q1` (`S8050` NPN, `E=GND`, `Buzzer(+)=+5V`, `Buzzer(-)=Q1 Collector`), with `R9` (`10 kΩ` pull-down from `D8` to `GND`) and `D2` (`1N4007` flyback diode across `J6.1–J6.2`). Firmware pre-writes `LOW` before `pinMode(OUTPUT)` (`esp8266_smarthome.ino:63, 399-400`), ensuring boot success and zero startup chirp.")
     lines.append("- [x] **Strictly 3.3V-Only Sensor Modules (`LM393` on `J14`, `KY-037/038` on `J15`):** Both sensor boards are fed exclusively from the NodeMCU `+3V3` rail (NEVER `+5V`), guaranteeing `LM393 AO` stays safely within the ESP8266 `ADC0` input window and `KY-037 DO` outputs 3.3V-safe logic levels into `D5 (GPIO14)`.")
@@ -910,11 +914,11 @@ def build_clean_wiring_diagram() -> VectorScene:
         s.text(hx, hy + (10.5 if hy < PCB_Y + 50 else -10.5), hlabel, size=4.8, color="#065F46", bold=True, mono=True, align="center")
 
     # PCB Title Ribbon inside Hub
-    s.rect(PCB_X + 86, PCB_Y + 49, 308, 16, fill="#065F46", rx=3.0)
+    s.rect(PCB_X + 76, PCB_Y + 49, 328, 16, fill="#065F46", rx=3.0)
     s.text(
         PCB_X + 240, PCB_Y + 57.0,
-        "CENTRAL HUB DIY PCB v3 — 100×80×1.6mm 1L FR4 (51 Footprints · PCB-Direct)",
-        size=5.85, color="#ECFDF5", bold=True, align="center",
+        "CENTRAL HUB DIY PCB v3.1 — 100×80×1.6mm 1L FR4 (53 Footprints · +D4/R11 LED)",
+        size=5.7, color="#ECFDF5", bold=True, align="center",
     )
 
     # ------------------------------------------------------------------
@@ -935,9 +939,9 @@ def build_clean_wiring_diagram() -> VectorScene:
     s.text(MCU_X + 96, MCU_Y + 112, "Amica CP2102", size=5.1, color="#94A3B8", align="center")
     s.text(MCU_X + 96, MCU_Y + 122, "48.3×25.4mm", size=4.9, color="#64748B", mono=True, align="center")
     # Active pin count note
-    s.text(MCU_X + 96, MCU_Y + 152, "10 Active Pins", size=5.3, color="#38BDF8", bold=True, align="center")
-    s.text(MCU_X + 96, MCU_Y + 162, "D0..D8 + A0", size=5.2, color="#CBD5E1", mono=True, align="center")
-    s.text(MCU_X + 96, MCU_Y + 173, "(* = Boot-Strap)", size=4.7, color="#FBBF24", align="center")
+    s.text(MCU_X + 96, MCU_Y + 152, "11 Active Pins", size=5.3, color="#38BDF8", bold=True, align="center")
+    s.text(MCU_X + 96, MCU_Y + 162, "D0..D8 + A0 + SD3", size=5.0, color="#CBD5E1", mono=True, align="center")
+    s.text(MCU_X + 96, MCU_Y + 173, "(* = Boot-Strap · DIO)", size=4.6, color="#FBBF24", align="center")
     # Micro-USB receptacle
     s.rect(MCU_X + 80, MCU_Y + MCU_H - 12, 32, 12, fill="#94A3B8", stroke="#475569", stroke_width=0.9, rx=1.5)
     s.text(MCU_X + 96, MCU_Y + MCU_H - 6.0, "USB", size=5.1, color="#0F172A", bold=True, mono=True, align="center")
@@ -947,12 +951,12 @@ def build_clean_wiring_diagram() -> VectorScene:
 
     u1_rows = [
         ("1", "A0 (ADC0)", "#4ADE80", True),
-        ("2-9", "RSV/SD (NC)", "#94A3B8", False),
-        ("10", "GND", "#CBD5E1", True),
-        ("11", "+3V3", "#F87171", True),
+        ("2-3", "RSV (NC)", "#94A3B8", False),
+        ("4", "SD3·G10 LED", "#EF4444", True),
+        ("5-9", "SD/CLK (NC)", "#94A3B8", False),
+        ("10-11", "GND / +3V3", "#F87171", True),
         ("12-13", "EN/RST (NC)", "#94A3B8", False),
-        ("14", "GND", "#CBD5E1", True),
-        ("15", "VIN (+5V)", "#EF4444", True),
+        ("14-15", "GND / VIN+5V", "#EF4444", True),
     ]
     for idx, (pnum, plab, col, active) in enumerate(u1_rows):
         py = MCU_Y + 30 + idx * 24.5
@@ -1037,8 +1041,8 @@ def build_clean_wiring_diagram() -> VectorScene:
         415, 400, 60, 32, "#FEE2E2", "#DC2626",
         "D1 1N4007", "K:PUMP5 A:GND", l3="J2 Flyback",
     )
-    draw_passive_badge(415, 436, 60, 28, "#DCFCE7", "#16A34A", "D3 + R8 1k", "+5V PWR LED")
-    draw_passive_badge(415, 468, 60, 30, "#E0F2FE", "#0284C7", "C7 100nF 50V", "A0_SOIL↔GND")
+    draw_passive_badge(415, 436, 60, 28, "#FEE2E2", "#DC2626", "D4+R11 220Ω", "SD3 Status LED")
+    draw_passive_badge(415, 468, 60, 30, "#DCFCE7", "#16A34A", "D3+R8 · C7", "+5V LED · A0")
 
     # Right-Inside Passives (x = 678..744)
     draw_passive_badge(678, 306, 66, 28, "#F3E8FF", "#9333EA", "R1/R2 220Ω", "LR & BR LED")
@@ -1256,7 +1260,7 @@ def build_clean_wiring_diagram() -> VectorScene:
         subtitle="Active-HIGH · R1 220Ω",
         dims="Ø5.8×8.6 mm",
         accent="#CA8A04", header_bg="#FEF9C3",
-        extra_note="D0 (GPIO16) + enroll_blink",
+        extra_note="D0 (GPIO16) · Living Light",
     )
     for px, pname, wid, col in [(652.0, "Anode(+)", "W06", "Yellow"), (714.0, "Cathode(-)", "W07", "Black")]:
         py = 164.0
@@ -1289,8 +1293,8 @@ def build_clean_wiring_diagram() -> VectorScene:
     s.line(956, 82, 1176, 82, stroke="#D97706", stroke_width=0.9)
     s.text(1066, 72.0, "BOOT-SAFETY & PROTECTION NOTES", size=6.6, color="#92400E", bold=True, align="center")
     safety_notes = [
-        "• D3 (GPIO0): C4 10µF + R5/R6 2.2k + C5 10nF;",
-        "  R4 10k pull-up; firmware IDLE = INPUT (high-Z)",
+        "• SD3 (GPIO10): D4 Red LED + R11 220Ω (DIO)",
+        "• D3 (GPIO0): R4 10k PU; firmware strictly INPUT",
         "• D4 (GPIO2): Active-LOW + R7 10k pull-up",
         "• D8 (GPIO15): R10 1k→Q1 S8050 + R9 10k PD",
         "• LM393 (J14) & KY-037 (J15): 3.3V ONLY!",
@@ -1476,7 +1480,7 @@ def build_clean_wiring_diagram() -> VectorScene:
     draw_bottom_card(
         326, 682, 308, 116,
         title="Relay 2 — Red Opto 5V (Speaker Amp)",
-        subtitle="SRD-05VDC + PC817 Opto · Auto-Off 1.5s",
+        subtitle="SRD-05VDC + PC817 Opto · Manual Switch Only",
         dims="50×26×18.5 mm",
         accent="#DC2626", header_bg="#FEE2E2",
         badge="JUMPER = H", badge_bg="#FEE2E2", badge_fg="#991B1B",

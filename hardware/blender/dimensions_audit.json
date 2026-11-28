@@ -12,7 +12,7 @@
       70.0
     ],
     "hole_dia_mm": 3.2,
-    "footprint_count": 51,
+    "footprint_count": 53,
     "u1_u2_row_spacing_mm": 22.86,
     "has_onboard_c8": true,
     "has_onboard_c9": true,
@@ -221,6 +221,34 @@
           112.5
         ],
         "rot_deg": 0.0,
+        "pad_count": 2,
+        "drills_mm": [
+          0.9
+        ],
+        "min_pitch_mm": 5.08
+      },
+      "R11": {
+        "ref": "R11",
+        "footprint": "DIY_Hub:R_Axial_P10.16mm_DIY",
+        "at_xy": [
+          79.5,
+          69.8
+        ],
+        "rot_deg": -90.0,
+        "pad_count": 2,
+        "drills_mm": [
+          0.9
+        ],
+        "min_pitch_mm": 10.16
+      },
+      "D4": {
+        "ref": "D4",
+        "footprint": "DIY_Hub:LED_D5.0mm_P5.08mm_DIY",
+        "at_xy": [
+          80.0,
+          88.86
+        ],
+        "rot_deg": 90.0,
         "pad_count": 2,
         "drills_mm": [
           0.9
@@ -788,7 +816,7 @@
     "zero_breadboard_web_glb": true,
     "onboard_c8_present": true,
     "onboard_c9_present": true,
-    "kicad_footprint_count": 51,
+    "kicad_footprint_count": 53,
     "blender_routed_wires_count": 40,
     "mica_clearance_passed": true,
     "mica_min_gap_mm": 18.0
@@ -807,7 +835,7 @@
       "component": "Central Hub DIY PCB v3 (100x80mm, 1-Layer B.Cu)",
       "category": "pcb",
       "datasheet_size": "100.00×80.00×1.60 mm (H=17.30); P=2.54; holes 90.0×70.0",
-      "kicad_footprint": "`Edge.Cuts` 100.0×80.0×1.6mm; H1–H4 Ø3.2 @ 90×70 (51 FPs)",
+      "kicad_footprint": "`Edge.Cuts` 100.0×80.0×1.6mm; H1–H4 Ø3.2 @ 90×70 (53 FPs)",
       "web_3d": "GLB node `kicad_pcb_hub` (1:1 via `smarthome_villa.glb`)",
       "blender": "100.0×17.3×80.0 mm (`kicad_pcb_hub`)",
       "print_mount": "`SUP06_HUB_PCB_SNAP_CARRIER` (104.0×84.0×14.8mm; 4× Ø3.0mm snap pegs @ 90×70mm on `P16_PCB_PLATE`) @ `(122,104,20)`",

@@ -15,14 +15,14 @@
 
 ### 1.2 Zero Breadboard & On-Board Protection Policy (PCB-Direct)
 - **Zero white breadboard (`400-hole` / `830-hole`):** Completely eliminated from KiCad (`smarthome_hub.kicad_pcb`), Blender (`smarthome_villa.glb`, `breadboard_used = false`), 3D-Print v2 (`hardware/in 3 d/`), wired assembly (`system_wired_assembly.glb`), and the default `/wokwi` PCB-direct view.
-- **All protection & decoupling parts on-board (`51` footprints, 0 ERC / 0 DRC):** `C1–C9` (explicitly including **`C8` 100 nF 50V on `+3V3_SOIL`** and **`C9` 100 µF 16V on `AMP_5V`**), `D1–D2` (`1N4007` flyback), `D3` (3 mm power LED), `Q1` (`S8050` NPN buzzer driver), `R1–R10`, `J1–J15`, `U1–U2`, `JP1–JP7`, and `H1–H4` (`M3 Ø3.2 mm` @ `90×70 mm`).
+- **All protection & decoupling parts on-board (`53` footprints, 0 ERC / 0 DRC):** `C1–C9` (explicitly including **`C8` 100 nF 50V on `+3V3_SOIL`** and **`C9` 100 µF 16V on `AMP_5V`**), `D1–D2` (`1N4007` flyback), `D3` (3 mm power LED), `D4` (5 mm red status LED on `SD3/GPIO10`), `Q1` (`S8050` NPN buzzer driver), `R1–R11`, `J1–J15`, `U1–U2`, `JP1–JP7`, and `H1–H4` (`M3 Ø3.2 mm` @ `90×70 mm`).
 - **Removed forbidden parts:** Zero `fan`, zero `AC` mains relay, zero `IR` (`VS1838B` / `940 nm` LED), zero `breadboard`.
 
 ## 2. R2 Cross-Domain Component Dimensions Audit Table (All 26 SSOT Components + Policy Checks)
 
 | component | datasheet size | KiCad footprint | web 3D | Blender | print mount | OK/fixed |
 |---|---|---|---|---|---|---|
-| **Central Hub DIY PCB v3 (100x80mm, 1-Layer B.Cu)** (`hub_pcb`) | 100.00×80.00×1.60 mm (H=17.30); P=2.54; holes 90.0×70.0 | `Edge.Cuts` 100.0×80.0×1.6mm; H1–H4 Ø3.2 @ 90×70 (51 FPs) | GLB node `kicad_pcb_hub` (1:1 via `smarthome_villa.glb`) | 100.0×17.3×80.0 mm (`kicad_pcb_hub`) | `SUP06_HUB_PCB_SNAP_CARRIER` (104.0×84.0×14.8mm; 4× Ø3.0mm snap pegs @ 90×70mm on `P16_PCB_PLATE`) @ `(122,104,20)` | **FIXED** |
+| **Central Hub DIY PCB v3 (100x80mm, 1-Layer B.Cu)** (`hub_pcb`) | 100.00×80.00×1.60 mm (H=17.30); P=2.54; holes 90.0×70.0 | `Edge.Cuts` 100.0×80.0×1.6mm; H1–H4 Ø3.2 @ 90×70 (53 FPs) | GLB node `kicad_pcb_hub` (1:1 via `smarthome_villa.glb`) | 100.0×17.3×80.0 mm (`kicad_pcb_hub`) | `SUP06_HUB_PCB_SNAP_CARRIER` (104.0×84.0×14.8mm; 4× Ø3.0mm snap pegs @ 90×70mm on `P16_PCB_PLATE`) @ `(122,104,20)` | **FIXED** |
 | **ESP8266 NodeMCU v2 Amica (CP2102)** (`nodemcu`) | 48.26×25.40×1.60 mm (H=7.14); P=2.54; holes 43.2×20.3 | `U1,U2` PinSocket_1x15 P=2.54mm, row=22.86mm (v2 Amica) | GLB node `nodemcu_esp8266` (1:1 via `smarthome_villa.glb`) | 25.4×7.1×49.4 mm (`nodemcu_esp8266`) | `SUP06` + `P15_TECH_FASCIA` 128mm open USB cutaway (v2 Amica 22.86mm pitch only) @ `(122,104,31)` | **FIXED** |
 | **5V 2A Power Supply + DC-022 Barrel Jack** (`psu_5v`) | 34.00×22.00×16.00 mm; P=5.08 | `J1` TerminalBlock_MKDS_1x02_P5.08mm_DIY (P=5.08 Ø1.3) | kicad_pcb_hub (J1) + psu_5v_dc_jack (1:1 via `smarthome_villa.glb`) | DC-022 Ø14×21mm (`psu_5v_dc_jack` on `P15`) | `SUP16_DC022_STRAIN_RELIEF` (32.0×16.4×16.5mm; `P15_TECH_FASCIA` M12 hole `Ø12.5mm` + rear snap strain-relief collar (0 screws)) @ `(30,20,22)` | **OK** |
 | **SG90 9g Micro Servo (Main Door D1)** (`sg90_servo`) | 22.80×12.20×22.50 mm (H=31.00); P=2.54 | `J3` PinHeader_1x03_P2.54mm_DIY (P=2.54 Ø1.1) | door_pivot / SG90_DoorServo (1:1 via `smarthome_villa.glb`) | 22.8×22.5×12.2 mm (`sg90_servo_body`) | `SUP11_SG90_SNAP_SADDLE` (45.0×16.6×8.6mm; Coaxial top-jamb `P07_SERVO_SHELF` `23.3×12.7mm` + `SUP10`/`SUP10B` coupler (0 screws)) @ `(72,202,119)` | **FIXED** |
@@ -49,11 +49,11 @@
 | **1/4W Axial Resistors DIN 0207 (R1-R10)** (`resistor_quarter_watt`) | 6.30×2.50×2.50 mm (H=2.80); P=10.16 | `R1-R10` R_Axial_P10.16mm_DIY (P=10.16 Ø0.9) | via kicad_pcb_hub GLB (1:1 via `smarthome_villa.glb`) | Imported via `kicad_pcb_hub` (`smarthome_hub.glb`, 1:1 KiCad STEP) | On-board `smarthome_hub.kicad_pcb` (inside `SUP06` keepout zone) | **OK** |
 | **NPN Transistor S8050 TO-92 Wide (Q1)** (`bjt_s8050`) | 4.58×3.45×4.58 mm (H=8.50); P=2.54; holes 5.1×2.5 | `Q1` TO-92_Wide_DIY (P=3.59 Ø0.9) | via kicad_pcb_hub GLB (1:1 via `smarthome_villa.glb`) | Imported via `kicad_pcb_hub` (`smarthome_hub.glb`, 1:1 KiCad STEP) | On-board `smarthome_hub.kicad_pcb` (inside `SUP06` keepout zone) | **OK** |
 | **NodeMCU v3 LoLin (CH340G — REJECTED)** | `58.00×31.00×1.60 mm`; row `27.94 mm` (`1.1 in`) | INCOMPATIBLE with `U1`/`U2` (`22.86 mm` row) | Not used (v2 Amica only) | Not used (v2 Amica only) | Does not fit `SUP06` / `U1–U2` | **OK (REJECTED)** |
-| **400-Hole White Breadboard (LEGACY — REMOVED)** | `84.00×54.30×8.50 mm` | Removed (replaced by `100×80 mm` PCB, 51 FPs incl. `C8`/`C9`) | Hidden when GLB loads; non-default legacy only on `/wokwi` | Removed (`breadboard_used: false`, 0 nodes) | Zero breadboard space needed (`P01A` PCB-direct) | **FIXED (REMOVED)** |
+| **400-Hole White Breadboard (LEGACY — REMOVED)** | `84.00×54.30×8.50 mm` | Removed (replaced by `100×80 mm` PCB, 53 FPs incl. `C8`/`C9`/`D4`/`R11`) | Hidden when GLB loads; non-default legacy only on `/wokwi` | Removed (`breadboard_used: false`, 0 nodes) | Zero breadboard space needed (`P01A` PCB-direct) | **FIXED (REMOVED)** |
 
 ## 3. Automated Audit Summary
 - **Total SSOT components audited:** `26` (`OK`: **14**, `FIXED`: **12**, `FAIL`: **0**)
-- **KiCad Hub PCB (`smarthome_hub.kicad_pcb`):** `100.0 × 80.0 × 1.6 mm`, `51` footprints, `U1`↔`U2` = `22.86 mm`, `C8` on-board = `True`, `C9` on-board = `True`.
+- **KiCad Hub PCB (`smarthome_hub.kicad_pcb`):** `100.0 × 80.0 × 1.6 mm`, `53` footprints, `U1`↔`U2` = `22.86 mm`, `C8` on-board = `True`, `C9` on-board = `True`.
 - **Blender House Scene (`SCENE_SPEC.json` v3.2):** `breadboard_used = False`, `furniture_removed = True`, `wall_thinning_mm = 2.2`, `honeycomb_cutouts_enabled = True`, `routed_wires_count = 40` (40/40 from `hardware/wire_lengths.json`).
 - **House Module Clearances (`mica_design.check_hardware_clearances`):** `passed = True`, minimum non-mated gap = `18.0 mm` (`['HW_RELAY1', 'HW_RELAY2']`).
-- **Machine-readable receipt:** `C:\Users\LENOVO\datn-wt\hw14\hardware\blender\dimensions_audit.json`
+- **Machine-readable receipt:** `C:\Users\LENOVO\datn-wt\hw17\hardware\blender\dimensions_audit.json`
