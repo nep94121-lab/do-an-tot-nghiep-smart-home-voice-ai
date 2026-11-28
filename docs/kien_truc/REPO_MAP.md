@@ -1,6 +1,6 @@
 # Bản Đồ Khung Xương Dự Án & Hợp Đồng Liên Tầng (`REPO_MAP.md`)
 
-Tài liệu này cung cấp bản đồ cấu trúc mã nguồn hiện hành (`v3.8.0` / `v1.0`, `agyclean15`) giúp kỹ sư và công cụ phát triển định vị nhanh các mô-đun trọng tâm và các hợp đồng giao tiếp liên tầng mà không cần quét toàn bộ kho mã.
+Tài liệu này cung cấp bản đồ cấu trúc mã nguồn hiện hành (`v3.9.0` / APK `v1.1`) giúp kỹ sư và công cụ phát triển định vị nhanh các mô-đun trọng tâm và các hợp đồng giao tiếp liên tầng mà không cần quét toàn bộ kho mã.
 
 ---
 
@@ -11,7 +11,7 @@ Tài liệu này cung cấp bản đồ cấu trúc mã nguồn hiện hành (`v
    - Cảm biến: `dht11` (`D2/GPIO4`), `soil_moisture` (`A0/ADC0`, nguồn `3.3V`), `ky037` (`D5/GPIO14`, nguồn `3.3V`).
    - Nguồn sự thật (SSOT): [`hardware/wiring_contract.py`](../../hardware/wiring_contract.py), [`backend/engine/constants_and_time.py`](../../backend/engine/constants_and_time.py), [`backend/auth/tier_permissions.py`](../../backend/auth/tier_permissions.py), [`firmware/esp8266_smarthome/esp8266_smarthome.ino`](../../firmware/esp8266_smarthome/esp8266_smarthome.ino).
 2. **8 Chủ đề MQTT chuẩn (`backend/mqtt_bridge.py` $\leftrightarrow$ `esp8266_smarthome.ino`):**
-   - `smarthome/cmd/actuate`, `smarthome/cmd/enroll_blink`, `smarthome/sync/pools`
+   - `smarthome/cmd/actuate`, `smarthome/sync/pools` *(đã gỡ `enroll_blink` và `chime`)*
    - `smarthome/telemetry/dht11`, `smarthome/telemetry/soil_moisture`, `smarthome/telemetry/sound`
    - `smarthome/state/report`, `smarthome/status/esp8266`
 3. **Kênh thời gian thực:**
@@ -24,7 +24,8 @@ Tài liệu này cung cấp bản đồ cấu trúc mã nguồn hiện hành (`v
 ### 2.1. Backend FastAPI & CSDL SQLite WAL (`backend/`)
 | Mô-đun / Thư mục | Đường dẫn | Trách nhiệm chính |
 | :--- | :--- | :--- |
-| Máy chủ chính & định tuyến tĩnh | [`backend/server.py`](../../backend/server.py) | Khởi tạo FastAPI `v3.8.0`, phục vụ trang HTML, `/api/health`, `/api/version`, `/ws` |
+| Máy chủ chính & định tuyến tĩnh | [`backend/server.py`](../../backend/server.py) | Khởi tạo FastAPI `v3.9.0`, phục vụ trang HTML, `/api/health`, `/api/version`, `/ws` |
+| Cổng từ khóa đánh thức `"Jeb"` | [`backend/voice/wake_word_gate.py`](../../backend/voice/wake_word_gate.py) | Chặn xác định lời nói nền/TV phía máy chủ cho Web `/ws` & App `from_voice=true`, cửa sổ nối tiếp `12s` |
 | Nhóm Router REST API | `backend/api/routes_auth.py`, `routes_devices.py`, `routes_automation.py`, `routes_guest.py`, `routes_qr.py`, `routes_logs.py` | Tách biệt rõ ràng API xác thực, thiết bị, tự động hóa 2 bể, mã mời QR và nhật ký |
 | Lõi điều khiển & 2 Bể tự động | [`backend/rule_engine.py`](../../backend/rule_engine.py), [`backend/automation_engine.py`](../../backend/automation_engine.py), [`backend/compound_nlu.py`](../../backend/compound_nlu.py) | Điều phối `execute_device_action`, đánh giá luật tổ hợp `AND`/`OR`, lịch tuần, hẹn giờ |
 | Xác thực 3 tầng & Phiên | [`backend/auth/tier_permissions.py`](../../backend/auth/tier_permissions.py), [`backend/auth/session_store.py`](../../backend/auth/session_store.py), [`backend/auth/guest_invites.py`](../../backend/auth/guest_invites.py), [`backend/auth/owner_pin.py`](../../backend/auth/owner_pin.py) | Kiểm tra quyền Cấp 1/2/3 phía server, cookie `HttpOnly`, PIN PBKDF2-SHA256, mã QR dùng 1 lần |

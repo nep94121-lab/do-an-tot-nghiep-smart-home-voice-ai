@@ -1,6 +1,6 @@
 # Công Nghệ, Phần Mềm & Phiên Bản Sử Dụng (`CONG_NGHE_VA_PHIEN_BAN.md`)
 
-Tài liệu này tổng hợp đầy đủ mọi ngôn ngữ lập trình, framework, thư viện, công cụ biên dịch, thiết kế cơ khí/PCB/3D, kiểm thử và triển khai đang được sử dụng thực tế trong dự án **Smart Home Voice AI** (API `v3.8.0`, bản phát hành `v1.0` / `agyclean15`). Toàn bộ số hiệu phiên bản dưới đây được đo trực tiếp từ máy chủ phát triển LENOVO và các tệp cấu hình nguồn (`requirements.txt`, `firmware/esp8266_smarthome/platformio.ini`, `app/project.lightbuild.yaml`, `app/app/lightbuild.yaml`, `app/app-core/lightbuild.yaml`, `web/vendor/three.min.js`).
+Tài liệu này tổng hợp đầy đủ mọi ngôn ngữ lập trình, framework, thư viện, công cụ biên dịch, thiết kế cơ khí/PCB/3D, kiểm thử và triển khai đang được sử dụng thực tế trong dự án **Smart Home Voice AI** (API `v3.9.0`, ứng dụng Android `v1.1` / `versionCode=2`). Toàn bộ số hiệu phiên bản dưới đây được đo trực tiếp từ máy chủ phát triển LENOVO và các tệp cấu hình nguồn (`requirements.txt`, `firmware/esp8266_smarthome/platformio.ini`, `app/project.lightbuild.yaml`, `app/app/lightbuild.yaml`, `app/app-core/lightbuild.yaml`, `web/vendor/three.min.js`).
 
 ---
 

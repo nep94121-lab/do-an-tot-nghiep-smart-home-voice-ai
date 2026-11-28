@@ -396,10 +396,10 @@ def build_chapter_6(rb: ReportBuilder) -> None:
     rb.add_para(
         "Về phần mềm, hệ thống máy chủ viết bằng FastAPI kết hợp cơ sở dữ liệu SQLite chế độ WAL chạy trên laptop "
         "cá nhân, hỗ trợ truy cập trong mạng nội bộ và qua Internet. Máy chủ tích hợp trợ lý giọng nói tiếng Việt "
-        "qua dịch vụ Gemini Live với cơ chế chống dội âm, trả lời ngắn gọn và quy tắc xác nhận một lần khi tạo lệnh "
-        "tùy chỉnh; đồng thời cung cấp đầy đủ chức năng hẹn giờ, lịch trình, luật tự động hóa theo cảm biến và phân "
-        "quyền 3 tầng (Chủ nhà, Gia đình, Khách) kèm mã QR động TOTP chu kỳ 10 giây. Cả giao diện Web tích hợp mô "
-        "hình 3D lẫn ứng dụng Android thuần Kotlin/Jetpack Compose đều đã được kiểm thử đầu cuối và hoạt động ổn định."
+        "chạy trên micro/loa của Web và Android qua dịch vụ Gemini Live, có cổng đánh thức từ khóa \"Jeb\" phía máy chủ "
+        "(cửa sổ nối tiếp 12 giây, bỏ qua im lặng tiếng nền/TV), chống dội âm, trả lời ngắn gọn và quy tắc xác nhận "
+        "một lần khi tạo lệnh tùy chỉnh; đồng thời cung cấp đầy đủ hẹn giờ, lịch trình, luật tự động hóa và phân "
+        "quyền 3 tầng (Chủ nhà, Gia đình, Khách) kèm mã QR động TOTP chu kỳ 10 giây."
     )
     rb.add_para(
         "Bên cạnh đó, firmware nạp cho ESP8266 được tổ chức theo hướng an toàn và dễ triển khai thực tế: thông tin "

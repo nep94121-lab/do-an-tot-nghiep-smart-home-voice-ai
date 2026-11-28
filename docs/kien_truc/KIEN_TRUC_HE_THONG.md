@@ -110,13 +110,13 @@ Toàn bộ quyền điều khiển được kiểm tra **bắt buộc phía máy
 ### 2.6. Ứng Dụng Android Gốc (`app/`)
 - Viết bằng **Kotlin 2.3.20 + Jetpack Compose 1.10.4 + Material 3 1.4.0** (`minSdk 26`, `targetSdk 34`, `compileSdk 36`), biên dịch nhanh bằng `lightbuild`.
 - Gồm đầy đủ luồng người dùng thực tế: Cổng đăng nhập bắt buộc (`MainScreen`), Quên mật khẩu OTP (`ForgotPasswordScreen`), Quét mã QR mời trực tiếp bằng camera (`QrScannerScreen` $\rightarrow$ `POST /api/guest/redeem`), 4 tab chính (`HomeScreenTab`, `DevicesScreenTab`, `VoiceScreenTab` + `VoiceBottomSheet`, `AccountScreenTab`).
-- Hỗ trợ chế độ trực tuyến (HTTPS Tailscale hoặc `127.0.0.1:8088` qua `adb reverse`) và dự phòng giọng nói ngoại tuyến tiếng Việt gửi thẳng tới ESP8266 qua mạng LAN (`POST /offline/cmd`).
+- Hỗ trợ chế độ trực tuyến (HTTPS công khai hoặc `127.0.0.1:8088` qua `adb reverse`, gọi trợ lý bằng từ khóa **`"Jeb"`**) và điều khiển cục bộ ngoại tuyến dạng lệnh chữ/nút bấm gửi thẳng tới ESP8266 qua mạng LAN (`POST /offline/cmd`, không có nhận dạng giọng nói trên phần cứng ESP8266).
 
 ### 2.7. Firmware ESP8266 & Cầu Nối MQTT (`firmware/`, `backend/mqtt_bridge.py`)
-- **8 chủ đề MQTT chuẩn:**
-  - Điều khiển & đồng bộ xuống mạch: `smarthome/cmd/actuate`, `smarthome/cmd/enroll_blink`, `smarthome/sync/pools`.
-  - Telemetry & trạng thái lên máy chủ: `smarthome/telemetry/dht11`, `smarthome/telemetry/soil_moisture`, `smarthome/telemetry/sound`, `smarthome/state/report`, `smarthome/status/esp8266` (birth/LWT).
-- **Dự phòng ngoại tuyến (Addendum A1–A4):** Tách thành 3 header C++ thuần (`offline_safety_config.h`, `offline_command_grammar.h`, `offline_fsm.h`) để kiểm thử độc lập trên máy tính: tự đóng & khóa cấm mở `main_door`, tự ngắt bơm sau `120s`, tự tắt còi sau `30s`, kết nối lại hàm mũ `1s..30s`, mở HTTP cục bộ cổng `80` và tự động gọi `POST /api/hardware/resync` khi mạng trở lại.
+- **7 chủ đề MQTT chuẩn:**
+  - Điều khiển & đồng bộ xuống mạch: `smarthome/cmd/actuate`, `smarthome/sync/pools` (đã gỡ bỏ `smarthome/cmd/enroll_blink` và `smarthome/cmd/chime`).
+  - Telemetry & trạng thái lên máy chủ: `smarthome/telemetry/dht11`, `smarthome/telemetry/soil_moisture`, `smarthome/telemetry/sound` (`KY-037` chỉ vỗ tay/tiếng động lớn), `smarthome/state/report`, `smarthome/status/esp8266` (birth/LWT).
+- **Dự phòng ngoại tuyến (Addendum A1–A4):** Tách thành 3 header C++ thuần (`offline_safety_config.h`, `offline_command_grammar.h`, `offline_fsm.h`) để kiểm thử độc lập trên máy tính: bật sáng liên tục LED đỏ trạng thái `D4 (SD3/GPIO10)`, tự đóng & khóa cấm mở `main_door`, tự ngắt bơm sau `120s`, tự tắt còi sau `30s` (không phát 2 tiếng bíp ngắt kết nối, không nháy đèn `D0`), kết nối lại hàm mũ `1s..30s`, mở HTTP cục bộ cổng `80` + SoftAP `SmartHome-Offline-AP` và tự động gọi `POST /api/hardware/resync` khi mạng trở lại.
 
 ---
 
@@ -202,7 +202,7 @@ sequenceDiagram
     participant SRV as Backend FastAPI (:8088)
 
     Note over ESP,SRV: Mất Wi-Fi / mất kết nối Backend
-    ESP->>HW: Tự đóng Cửa chính (0°), khóa cấm mở (A3), nháy kép LED D0, 2 bíp ngắn D8
+    ESP->>HW: Bật sáng LED đỏ D4 (SD3/GPIO10), tự đóng Cửa chính (0°), khóa cấm mở (A3), không bíp D8, không nháy D0
     ESP->>ESP: Bật máy chủ HTTP LAN :80 & SoftAP sau 15s nếu mất Wi-Fi
     APK->>ESP: POST /offline/cmd {"text": "mở cửa chính"}
     ESP-->>APK: HTTP 403 DOOR_OPEN_FORBIDDEN_OFFLINE

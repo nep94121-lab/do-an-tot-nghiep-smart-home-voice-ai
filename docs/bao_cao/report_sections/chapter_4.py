@@ -77,12 +77,13 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
         "trợ lý tự nghe nhầm giọng của chính mình."
     )
     rb.add_para(
-        "Tiếp theo, luồng âm thanh sạch được chuyển tiếp tới dịch vụ Gemini Live. Mô hình nhận dạng tiếng nói tiếng "
-        "Việt theo thời gian thực, hiểu ý định ngữ cảnh và lựa chọn hàm công cụ phù hợp (chẳng hạn control_device, "
-        "schedule_action hoặc gọi lệnh tùy chỉnh) kèm tham số thiết bị đã chuẩn hóa. Nếu câu lệnh thuộc nhánh lệnh "
-        "tùy chỉnh, hệ thống tách làm hai trường hợp rõ ràng: khi người dùng tạo hoặc chỉnh sửa một lệnh mới, máy "
-        "chủ lưu tạm vào hàng đợi chờ và hỏi xác nhận đúng một lần duy nhất; còn khi gọi lại lệnh đã lưu từ các lần "
-        "sau, bộ đối khớp cụm từ kích hoạt sẽ bỏ qua bước hỏi lại và chuyển thẳng danh sách thao tác đi thực thi ngay."
+        "Tiếp theo, luồng âm thanh sạch thu từ micro của trình duyệt Web hoặc điện thoại Android (tuyệt đối không dùng "
+        "micro KY-037 hay loa PAM8403 phần cứng cho giọng nói/TTS khi đang trực tuyến) được chuyển tiếp tới dịch vụ Gemini Live "
+        "và đi qua cổng từ khóa đánh thức \"Jeb\" (Wake Word Gate) thực thi xác định trên máy chủ (backend/voice/wake_word_gate.py). "
+        "Chỉ những câu nói có gọi \"Jeb\" (ở đầu hoặc cuối câu, kèm các biến thể STT tiếng Việt đã hiệu chuẩn thực tế), "
+        "lượt nằm trong cửa sổ hội thoại nối tiếp 12 giây, hoặc câu trả lời xác nhận lệnh tùy chỉnh (\"ừ\", \"có\", \"đồng ý\", \"không\") "
+        "mới được xử lý; toàn bộ tiếng nói nền và TV không gọi \"Jeb\" bị bỏ qua hoàn toàn trong im lặng (không gọi công cụ, không phát âm thanh). "
+        "Ngược lại, ô gõ lệnh văn bản có chủ đích trên giao diện không bắt buộc gõ \"Jeb\" và tự động tước từ \"Jeb\" nếu người dùng có nhập."
     )
     rb.add_para(
         "Trước khi bất kỳ tín hiệu điều khiển nào được phép rời khỏi máy chủ, bước kiểm tra phân quyền RBAC ba tầng "
@@ -109,13 +110,12 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     # --- 4.2.1 ---
     rb.add_h3("4.2.1. Điều khiển giọng nói tiếng Việt tự nhiên")
     rb.add_para(
-        "Phân hệ trợ lý giọng nói được triển khai trong cụm mô-đun backend/live/ (gồm gemini_bridge.py, "
-        "tool_dispatcher_mixin.py, prompt_builder.py và echo_and_speech_guard.py). Máy chủ thiết lập cầu nối "
-        "WebSocket song công toàn phần giữa trình duyệt hoặc điện thoại với Gemini Live API thông qua thư viện "
-        "google-genai. Luồng âm thanh đầu vào chuẩn PCM 16 kHz (320 mẫu tương đương 640 byte mỗi khung 20 ms) được "
-        "đẩy liên tục theo thời gian thực, trong khi luồng âm thanh phản hồi từ giọng đọc tiếng Việt Aoede có tần số "
-        "lấy mẫu 24 kHz PCM 16-bit được trả về để phát ngay qua AudioWorklet trên Web hoặc AudioTrack trên Android."
+        "Phân hệ trợ lý giọng nói kết hợp cụm backend/live/ (gemini_bridge.py, tool_dispatcher_mixin.py, prompt_builder.py, "
+        "echo_and_speech_guard.py) với cổng đánh thức backend/voice/wake_word_gate.py (Đoạn mã 4.1). Khi trực tuyến, "
+        "toàn bộ thu âm (PCM 16 kHz) và phát phản hồi tiếng Việt Aoede (PCM 24 kHz) chỉ thực hiện trên micro/loa của Web hoặc "
+        "điện thoại Android; giao diện hiển thị rõ gợi ý \"Gọi 'Jeb' + lệnh\" và huy hiệu \"Jeb đang lắng nghe (12s)\" trong cửa sổ nối tiếp."
     )
+    _embed_listing(rb, "be_wake_word_gate")
     rb.add_para(
         "Trong thử nghiệm hội thoại thực tế trên loa điện thoại và laptop, hiện tượng loa phát câu trả lời rồi lọt "
         "ngược vào micro rất dễ làm mô hình hiểu nhầm thành lệnh mới hoặc lặp vô hạn. Em giải quyết bài toán này "
@@ -356,53 +356,49 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
         "Khi ESP8266 phát hiện mất kết nối Wi-Fi hoặc mất nhịp tim (heartbeat chu kỳ 3 giây) với máy chủ laptop, "
         "máy trạng thái ngoại tuyến (OfflineFsm) chuyển sang cơ chế thử kết nối lại không chặn theo hàm mũ "
         "(ExponentialBackoff) với chu kỳ tăng dần 1 s → 2 s → 4 s → 8 s → 16 s → tối đa 30 s nhằm tránh làm treo "
-        "bộ đếm Watchdog. Nếu mất Wi-Fi quá 15 giây, bo mạch có thể kích hoạt điểm phát dự phòng cục bộ "
-        "(SoftAP SmartHome-Offline-AP). Trong giai đoạn ngoại tuyến, đèn LED trên chân D0 thực hiện kiểu nháy kép "
-        "chu kỳ 4 giây (không chặn) kết hợp tiếng bíp báo mất kết nối một lần để người dùng nhận biết trạng thái "
-        "bằng mắt thường. Đồng thời, máy chủ web cục bộ ESP8266WebServer cổng 80 (/offline/cmd, /offline/status) "
-        "vẫn cho phép gửi các lệnh bật/tắt cơ bản cho đèn phòng khách, đèn phòng ngủ, máy bơm tưới cây, nguồn mạch "
-        "loa, còi báo động, lệnh đóng cửa chính và lệnh hỏi trạng thái thiết bị."
+        "bộ đếm Watchdog. Nếu mất Wi-Fi quá 15 giây, bo mạch kích hoạt điểm phát dự phòng cục bộ "
+        "(SoftAP SmartHome-Offline-AP). Trong suốt thời gian khởi động, mất Wi-Fi hoặc mất máy chủ, đèn LED đỏ "
+        "trạng thái chuyên dụng D4 (SD3/GPIO10 + R11 220 Ω) sáng liên tục và chỉ tắt khi cả Wi-Fi lẫn máy chủ kết nối ổn định "
+        "(không phát tiếng bíp trên còi D8 và không nháy đèn phòng khách D0). Đồng thời, máy chủ web cục bộ ESP8266WebServer "
+        "cổng 80 (/offline/cmd, /offline/status) nhận lệnh chữ/nút bấm từ thiết bị trong mạng LAN cho các thiết bị cơ bản."
     )
     rb.add_para(
         "Ở tầng bảo vệ phần cứng chạy độc lập trên ESP8266, bộ hẹn giờ an toàn tickSafetyTimers liên tục giám sát "
         "hai phụ tải rủi ro cao: máy bơm tưới cây vẫn duy trì logic tự bảo vệ theo cảm biến độ ẩm đất (tự bật dưới "
         "40%, tự ngắt từ 70% trở lên) và bị cưỡng chế ngắt sau tối đa 120 giây chạy liên tục (khóa an toàn cho tới "
-        "khi đất đủ ẩm hoặc có thao tác đặt lại); còi báo động ở chế độ ngoại tuyến tự ngắt sau tối đa 30 giây; "
-        "rơ-le nguồn mạch loa tự ngắt trễ sau 1,5 giây không phát. Đặc biệt, ngay trong tầng firmware áp đặt quy "
-        "tắc khóa cứng an ninh (Addendum A3): khi chuyển từ trực tuyến sang ngoại tuyến, cửa chính tự động đóng về "
-        "góc an toàn 0°, và mọi yêu cầu mở cửa chính khi đang mất kết nối máy chủ đều bị hàm canSetMainDoor từ chối "
-        "tuyệt đối (OFFLINE_MAIN_DOOR_OPEN_ALLOWED = false, trả HTTP 403). Mọi thay đổi vật lý xảy ra trong lúc "
-        "ngoại tuyến được ghi vào bộ đệm vòng OfflineEventRing (16 phần tử); ngay khi kết nối máy chủ phục hồi, "
-        "ESP8266 tự động gửi POST /api/hardware/resync để đồng bộ ngược trạng thái thực tế lên cơ sở dữ liệu trước "
-        "khi tiếp nhận lệnh mới."
+        "khi đất đủ ẩm hoặc có thao tác đặt lại); còi báo động ở chế độ ngoại tuyến tự ngắt sau tối đa 30 giây. "
+        "Đặc biệt, ngay trong tầng firmware áp đặt quy tắc khóa cứng an ninh (Addendum A3): khi chuyển từ trực tuyến "
+        "sang ngoại tuyến, cửa chính tự động đóng về góc an toàn 0°, và mọi yêu cầu mở cửa chính khi đang mất kết nối "
+        "máy chủ đều bị hàm canSetMainDoor từ chối tuyệt đối (OFFLINE_MAIN_DOOR_OPEN_ALLOWED = false, trả HTTP 403). "
+        "Mọi thay đổi vật lý xảy ra trong lúc ngoại tuyến được ghi vào bộ đệm vòng OfflineEventRing (16 phần tử); ngay "
+        "khi kết nối máy chủ phục hồi, ESP8266 tự động gửi POST /api/hardware/resync để đồng bộ ngược trạng thái thực tế."
     )
     rb.add_para(
-        "Ngược lại, hệ thống quy định rõ những chức năng không khả dụng khi ngoại tuyến để bảo đảm tính minh bạch "
-        "và an toàn: dịch vụ nhận dạng và hội thoại giọng nói tự nhiên Gemini Live đòi hỏi kết nối Internet nên "
-        "không hoạt động khi đứt mạng ngoài; tầng ngoại tuyến trên ESP8266 không thực thi kiểm tra phân quyền 3 tầng "
-        "(OFFLINE_ROLE_CHECK_ENABLED = false), không cho phép tạo hay chạy lệnh tùy chỉnh "
-        "(OFFLINE_CUSTOM_COMMANDS_ALLOWED = false) và không cho phép tạo hoặc chỉnh sửa lịch hẹn, luật tự động hóa "
-        "(OFFLINE_AUTOMATION_MUTATION_ALLOWED = false). Bảng 4.3 tóm tắt đầy đủ ranh giới chức năng ngoại tuyến "
-        "và Hình 4.4 minh họa máy trạng thái Offline FSM cùng quy trình nạp cấu hình Wi-Fi động qua LittleFS."
+        "Ngược lại, hệ thống quy định rõ giới hạn minh bạch khi ngoại tuyến: vi điều khiển ESP8266 và cảm biến âm thanh "
+        "KY-037 không có khả năng nhận dạng giọng nói phần cứng (ngoại tuyến không có nhận dạng giọng nói); dịch vụ giọng "
+        "nói Gemini Live đòi hỏi kết nối máy chủ/Internet; tầng ngoại tuyến trên ESP8266 không thực thi phân quyền 3 tầng "
+        "(OFFLINE_ROLE_CHECK_ENABLED = false), không hỗ trợ lệnh tùy chỉnh (OFFLINE_CUSTOM_COMMANDS_ALLOWED = false) "
+        "và không cho phép tạo hoặc chỉnh sửa lịch hẹn, luật tự động hóa (OFFLINE_AUTOMATION_MUTATION_ALLOWED = false). "
+        "Bảng 4.3 tóm tắt đầy đủ ranh giới chức năng ngoại tuyến và Hình 4.4 minh họa máy trạng thái Offline FSM."
     )
     rb.add_table(
         "Tổng hợp phạm vi hoạt động và giới hạn an toàn ở chế độ ngoại tuyến (Offline Mode)",
         ["Nhóm chức năng / Cơ chế", "Trạng thái khi ngoại tuyến", "Chi tiết thực thi đã kiểm thử trong mã nguồn"],
         [
             (
-                "Bật/tắt 5 thiết bị cơ bản & đóng cửa chính",
-                "Hoạt động (qua LAN :80)",
-                "ESP8266WebServer cổng 80 (/offline/cmd, /offline/status) nhận lệnh bật/tắt 2 đèn, bơm, loa, còi, đóng cửa và hỏi trạng thái.",
+                "Điều khiển cục bộ 5 thiết bị & đóng cửa chính",
+                "Hoạt động (HTTP LAN :80)",
+                "SoftAP SmartHome-Offline-AP + ESP8266WebServer (/offline/cmd, /offline/status) nhận lệnh chữ/nút bấm cục bộ.",
             ),
             (
-                "Tự bảo vệ bơm tưới, còi & mạch loa",
+                "Tự bảo vệ bơm tưới & còi báo động",
                 "Hoạt động độc lập trên MCU",
-                "Ngưỡng độ ẩm đất cục bộ (<40% bật, >=70% tắt); tự ngắt cứng bơm <= 120 s, còi <= 30 s, rơ-le loa trễ 1,5 s.",
+                "Ngưỡng độ ẩm đất cục bộ (<40% bật, >=70% tắt); tự ngắt cứng bơm <= 120 s, còi <= 30 s (không bíp ngắt mạng).",
             ),
             (
-                "Tự kết nối lại, chỉ báo & đồng bộ ngược",
+                "LED trạng thái, kết nối lại & đồng bộ ngược",
                 "Hoạt động tự động",
-                "ExponentialBackoff 1 s..30 s không chặn, nháy kép LED D0 chu kỳ 4 s, đệm 16 sự kiện và tự gọi POST /api/hardware/resync.",
+                "LED đỏ D4 (SD3/GPIO10) sáng liên tục khi mất Wi-Fi/Server; ExponentialBackoff 1..30 s; tự gọi POST /api/hardware/resync.",
             ),
             (
                 "Mở cửa chính (main_door → OPEN)",
@@ -410,9 +406,9 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
                 "Cấm tuyệt đối tại firmware canSetMainDoor() (Addendum A3); tự đóng cửa về 0° khi chuyển sang ngoại tuyến.",
             ),
             (
-                "Giọng nói tiếng Việt tự nhiên (Gemini Live)",
+                "Nhận dạng giọng nói (Web/App & phần cứng)",
                 "Không hoạt động",
-                "Cần kết nối Internet để truyền luồng âm thanh tới dịch vụ Gemini Live; máy chủ/ứng dụng thông báo trạng thái mất mạng.",
+                "ESP8266 + KY-037 không nhận dạng được tiếng nói; trợ lý giọng nói 'Jeb' chỉ chạy trên Web/App khi trực tuyến.",
             ),
             (
                 "Lệnh tùy chỉnh, hẹn giờ/luật mới & RBAC 3 tầng",
@@ -566,12 +562,12 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
             ),
             (
                 "Hệ thống đồ án (nguyên mẫu)",
-                "Hội thoại tiếng Việt tự nhiên trực tiếp qua Gemini Live, phản hồi giọng đọc tiếng Việt ngắn gọn, đúng trạng thái.",
+                "Hội thoại tiếng Việt tự nhiên trực tiếp qua Gemini Live trên Web/App, có từ khóa đánh thức 'Jeb' (cửa sổ nối tiếp 12 s), bỏ qua im lặng tiếng nền.",
                 "Nguyên mẫu học thuật tự lắp linh kiện ESP8266/cảm biến chi phí thấp; phí API giọng nói tính theo mức sử dụng thực tế.",
-                "Có dự phòng LAN HTTP :80 cho bật/tắt cơ bản, bảo vệ bơm <=120 s, khóa cứng mở cửa chính; giọng nói cần Internet.",
+                "Có SoftAP + LAN HTTP :80 cho bật/tắt cơ bản, bảo vệ bơm <=120 s, còi <=30 s, khóa cửa 0°, LED báo D4; không nhận dạng giọng nói ngoại tuyến.",
                 "Dạy lệnh tùy chỉnh bằng lời nói tiếng Việt (xác nhận 1 lần khi tạo, chạy ngay không hỏi lại ở các lần sau).",
                 "RBAC 3 tầng khóa cứng phía server (Chủ nhà / Thành viên / Khách) + mời khách bằng QR động TOTP 10 s, thu hồi tức thì.",
-                "Nguyên mẫu học thuật quy mô mô hình 5V DC; chưa có chứng nhận an toàn điện công nghiệp 220V AC.",
+                "Nguyên mẫu học thuật quy mô mô hình 5V DC; giọng nói trực tuyến qua micro/loa Web & App; chưa có chứng nhận 220V AC.",
             ),
         ],
         col_widths_cm=[2.0, 2.5, 2.1, 2.3, 2.2, 2.3, 2.1],

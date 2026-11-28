@@ -56,22 +56,23 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     )
 
     rb.add_table(
-        "Bảng khóa cứng 10 chân NodeMCU ESP8266 v2 Amica và cơ chế an toàn khởi động (boot-strap)",
+        "Bảng khóa cứng chân NodeMCU ESP8266 v2 Amica (10 chân thiết bị/cảm biến + 1 chân LED trạng thái)",
         ["Chân", "GPIO", "Macro firmware", "Cổng PCB", "Thiết bị / Cảm biến", "Cực tính & Cơ chế an toàn khởi động"],
         [
-            ("D0", "GPIO16", "PIN_LIVING_LIGHT", "J4", "Đèn LED phòng khách", "Active-HIGH qua R1 220 Ω; kiêm nháy báo mất kết nối"),
+            ("D0", "GPIO16", "PIN_LIVING_LIGHT", "J4", "Đèn LED phòng khách", "Active-HIGH qua R1 220 Ω; thuần đèn phòng khách"),
             ("D1", "GPIO5", "PIN_MAIN_DOOR_SERVO", "J3", "Servo SG90 cửa chính", "PWM 50 Hz (0° đóng / 90° mở); nguồn +5V lọc C1 470 µF"),
             ("D2", "GPIO4", "PIN_DHT11", "J13", "Cảm biến DHT11", "Giao tiếp 1-Wire 3,3V; trở kéo lên R3 10 kΩ trên bo"),
-            ("D3", "GPIO0", "PIN_AUDIO_PWM", "J12", "Tín hiệu loa PAM8403", "Boot HIGH: R4 10 kΩ kéo lên + C4 10 µF chặn DC; nghỉ = INPUT"),
-            ("D4", "GPIO2", "PIN_BEDROOM_LIGHT", "J5", "Đèn LED phòng ngủ", "Boot HIGH: đấu Active-LOW qua R2 220 Ω + R7 10 kΩ kéo lên"),
-            ("D5", "GPIO14", "PIN_KY037_DO", "J15", "Âm thanh KY-037 (DO)", "Nguồn chuẩn 3,3V; ngắt cạnh lên RISING, chống dội ≥ 400 ms"),
+            ("D3", "GPIO0", "PIN_AUDIO_PWM", "J12", "Tín hiệu PAM8403", "Boot HIGH: R4 10 kΩ + C4 10 µF; giữ INPUT, không phát TTS"),
+            ("D4", "GPIO2", "PIN_BEDROOM_LIGHT", "J5", "Đèn LED phòng ngủ", "Boot HIGH: Active-LOW qua R2 220 Ω + R7 10 kΩ kéo lên"),
+            ("D5", "GPIO14", "PIN_KY037_DO", "J15", "Âm thanh KY-037 (DO)", "3,3V; ngắt RISING ≥ 400 ms (chỉ vỗ tay/tiếng động, không voice)"),
             ("D6", "GPIO12", "PIN_GARDEN_PUMP", "J7/J8/J2", "Relay 1 → Máy bơm 5V", "Active-HIGH; bơm có D1 1N4007 + C2 470 µF; tối đa 120 s"),
-            ("D7", "GPIO13", "PIN_SPEAKER_AMP", "J9/J10/J11", "Relay 2 → PAM8403", "Active-HIGH (jumper H); tự ngắt nguồn loa 1,5 s sau chuông"),
-            ("D8", "GPIO15", "PIN_ALARM_SIREN", "J6", "Còi báo động 5V", "Boot LOW: R9 10 kΩ kéo xuống + R10 1 kΩ → Q1 S8050 + D2 1N4007"),
+            ("D7", "GPIO13", "PIN_SPEAKER_AMP", "J9/J10/J11", "Relay 2 → PAM8403", "Công tắc thủ công (jumper H); không tự bật cho voice/TTS"),
+            ("D8", "GPIO15", "PIN_ALARM_SIREN", "J6", "Còi báo động 5V", "Boot LOW: R9 10 kΩ + R10 1 kΩ → Q1 S8050 + D2; không bíp mất mạng"),
             ("A0", "ADC0", "PIN_SOIL_MOISTURE", "J14", "Độ ẩm đất LM393 (AO)", "ADC 10-bit 0–3,3V lọc C7 100 nF; LM393 bắt buộc cấp 3,3V"),
+            ("SD3", "GPIO10", "PIN_STATUS_LED", "U1.4/D4", "LED đỏ 5 mm báo mạng", "Active-HIGH qua R11 220 Ω (If ≈ 5,9 mA), flash DIO; sáng khi mất mạng"),
         ],
         col_widths_cm=[1.1, 1.4, 3.8, 1.5, 2.7, 5.0],
-        font_pt=8.8,
+        font_pt=8.5,
         center_cols=(0, 1, 3),
     )
 
@@ -149,8 +150,9 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
         "và bố trí 7 cầu nối dây mặt trên (JP1–JP7) để vượt chéo tín hiệu mà không cần bo 2 lớp."
     )
     rb.add_para(
-        "Bo mạch PCB Hub DIY v3 gồm đúng 51 footprints (47 linh kiện hàn và 4 lỗ bắt ốc M3 H1–H4 ở bốn góc), "
-        "tích hợp trọn vẹn 15 cổng kết nối J1–J15 bố trí dọc theo các cạnh bo theo đúng hướng đi dây tới từng phòng trong mô hình. "
+        "Bo mạch PCB Hub DIY v3.1 gồm đúng 53 footprints (49 linh kiện hàn trực tiếp lên PCB và 4 lỗ bắt ốc M3 H1–H4 ở bốn góc). "
+        "So với bản trước (47 linh kiện hàn / 51 footprints), PCB có đổi ở mức tối thiểu (+1 đèn LED đỏ 5 mm D4 và +1 điện trở R11 220 Ω "
+        "nối từ chân U1.4 SD3/GPIO10, chế độ flash DIO, không đổi kích thước bo 100 × 80 mm, không đổi lỗ M3 hay đường nguồn). "
         "Kết quả kiểm tra quy tắc điện (ERC) và quy tắc thiết kế mạch in (DRC) trên KiCad đều đạt 0 lỗi (0 ERC / 0 DRC) "
         "với khoảng cách đồng tối thiểu ≥ 0,60 mm, loại bỏ hoàn toàn breadboard trắng. Các hình 3.3, 3.4, 3.5 và 3.6 "
         "lần lượt trình bày sơ đồ nguyên lý, bản vẽ đồng 2D tỷ lệ 1:1, mô hình 3D bo mạch và sơ đồ đấu nối tổng thể 40 dây."
@@ -158,63 +160,64 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
 
     rb.add_figure(
         sw_dir / "sw_kicad_schematic.png",
-        "Sơ đồ nguyên lý bo mạch PCB Hub DIY v3 thiết kế trên KiCad 10.0",
+        "Sơ đồ nguyên lý bo mạch PCB Hub DIY v3.1 thiết kế trên KiCad 10.0 (kèm LED trạng thái D4 + R11)",
         max_width_cm=13.6,
-        max_height_cm=6.5,
+        max_height_cm=6.4,
         kind="schematic",
     )
     rb.add_figure(
         demo_dir / "kicad_2d_copper_layout.png",
-        "Bố trí mạch in 2D lớp đồng đáy (B.Cu) tỷ lệ 1:1 kích thước 100×80 mm của PCB Hub DIY v3",
+        "Bố trí mạch in 2D lớp đồng đáy (B.Cu) tỷ lệ 1:1 kích thước 100×80 mm của PCB Hub DIY v3.1",
         max_width_cm=10.8,
-        max_height_cm=6.4,
+        max_height_cm=6.2,
         kind="pcb_2d",
     )
     rb.add_figure(
         demo_dir / "kicad_3d_iso.png",
-        "Mô hình 3D bo mạch PCB Hub DIY v3 với 51 footprints linh kiện cắm lỗ và 15 cổng J1–J15",
+        "Mô hình 3D bo mạch PCB Hub DIY v3.1 với 53 footprints (49 linh kiện hàn) và 15 cổng J1–J15",
         max_width_cm=11.6,
-        max_height_cm=6.3,
+        max_height_cm=6.2,
         kind="pcb_3d",
     )
     rb.add_figure(
         demo_dir / "wiring_diagram_2d.png",
-        "Sơ đồ đấu nối 2D chuẩn hóa 40 dây vật lý giữa PCB Hub DIY v3 và các module ngoại vi",
+        "Sơ đồ đấu nối 2D chuẩn hóa 40 dây vật lý giữa PCB Hub DIY v3.1 và các module ngoại vi",
         max_width_cm=13.6,
-        max_height_cm=6.5,
+        max_height_cm=6.4,
         kind="diagram",
     )
 
     rb.add_para(
-        "Bảng 3.3 liệt kê danh mục vật tư đầy đủ (BOM) trích trực tiếp từ tệp bom.csv của KiCad (tổng 51 footprints trên bo PCB Hub) "
-        "cùng các bo mạch và module ngoại vi đi kèm."
+        "Bảng 3.3 liệt kê danh mục vật tư cuối cùng (BOM) trích trực tiếp từ tệp bom.csv của KiCad gồm 49 linh kiện hàn trực tiếp "
+        "lên bo PCB Hub DIY v3.1 (đánh dấu [MỚI] cho LED báo mất kết nối D4 và điện trở R11 220 Ω) cùng mục tách riêng các module cắm ngoài."
     )
 
     rb.add_table(
-        "Danh mục vật tư linh kiện (BOM) bo mạch PCB Hub DIY v3 (51 footprints) và module ngoại vi",
+        "Danh mục linh kiện hàn trực tiếp trên PCB Hub DIY v3.1 (49 linh kiện hàn + 4 lỗ M3 = 53 footprints)",
         ["Nhóm", "Ký hiệu (Refs)", "Giá trị / Tên linh kiện", "Kiểu chân / Quy cách", "SL", "Vai trò mạch điện tử"],
         [
             ("Tụ điện", "C1, C2", "470 µF 16V", "Tụ hóa Ø8×P3,5 mm", "2", "Lọc xung dòng đỉnh nguồn +5V cho Servo và máy bơm"),
             ("Tụ điện", "C9", "100 µF 16V", "Tụ hóa Ø6,3×P3,5 mm", "1", "Dự trữ năng lượng cạnh J11 cho mạch loa PAM8403"),
             ("Tụ điện", "C4", "10 µF 16V", "Tụ hóa Ø5×P3,5 mm", "1", "Chặn thành phần DC cô lập chân boot D3 (GPIO0)"),
             ("Tụ điện", "C3, C6, C7, C8", "100 nF 50V (104)", "Tụ gốm P5,0 mm", "4", "Lọc nhiễu cao tần nhánh +5V, AMP_5V, ADC0 và +3,3V"),
-            ("Tụ điện", "C5", "10 nF 50V (103)", "Tụ gốm P5,0 mm", "1", "Lọc thông thấp RC làm mịn xung PWM âm thanh D3"),
-            ("Điện trở", "R1, R2", "220 Ω (1/4W)", "Axial P10,16 mm", "2", "Hạn dòng bảo vệ 2 đèn LED 5 mm phòng khách, phòng ngủ"),
+            ("Tụ điện", "C5", "10 nF 50V (103)", "Tụ gốm P5,0 mm", "1", "Lọc thông thấp RC cho nhánh tín hiệu D3"),
+            ("Điện trở", "R1, R2, R11 [MỚI]", "220 Ω (1/4W)", "Axial P10,16 mm", "3", "Hạn dòng 2 LED phòng (R1, R2) và LED báo mạng D4 (R11, ~5,9 mA)"),
             ("Điện trở", "R8, R10", "1 kΩ (1/4W)", "Axial P10,16 mm", "2", "Hạn dòng LED nguồn D3 (R8) và cực B Q1 S8050 (R10)"),
-            ("Điện trở", "R5, R6", "2,2 kΩ (1/4W)", "Axial P10,16 mm", "2", "Cầu phân áp giảm ~50% biên độ âm thanh vào PAM8403"),
+            ("Điện trở", "R5, R6", "2,2 kΩ (1/4W)", "Axial P10,16 mm", "2", "Cầu phân áp tín hiệu nhánh D3–J12"),
             ("Điện trở", "R3, R4, R7, R9", "10 kΩ (1/4W)", "Axial P10,16 mm", "4", "Kéo lên DHT11/D3/D4 và kéo xuống boot-strap D8 (R9)"),
             ("Bán dẫn", "Q1", "S8050 (NPN 0,7A)", "TO-92 Wide", "1", "Transistor lái low-side đóng cắt còi báo động 5V"),
             ("Diode / LED", "D1, D2", "1N4007 (1000V/1A)", "DO-41 P10,16 mm", "2", "Diode dập xung cảm ứng cho máy bơm (J2) và còi (J6)"),
             ("Diode / LED", "D3", "LED xanh 3 mm", "LED Ø3 mm P5,08 mm", "1", "Chỉ thị nguồn chính +5V đang hoạt động trên PCB"),
+            ("Diode / LED", "D4 [MỚI]", "LED đỏ 5 mm", "LED Ø5 mm P5,08 mm", "1", "Đèn báo mất Wi-Fi/Server gắn SD3/GPIO10 (Active-HIGH)"),
             ("Đế & Cổng", "U1, U2", "Đế cái 1×15 chân", "PinSocket P2,54 mm", "2", "Cắm rời NodeMCU ESP8266 v2 Amica (bước 0,9\")"),
             ("Đế & Cổng", "J1, J2", "Domino vặn vít 2P", "MKDS 1×2 P5,08 mm", "2", "Cấp nguồn chính +5V (J1) và ngõ ra máy bơm (J2)"),
             ("Đế & Cổng", "J4–J6, J8, J10–J12", "Header đực 1×2 chân", "PinHeader P2,54 mm", "7", "Kết nối 2 LED, còi, tiếp điểm Relay và nguồn/tín hiệu loa"),
             ("Đế & Cổng", "J3, J7, J9, J13–J15", "Header đực 1×3 chân", "PinHeader P2,54 mm", "6", "Kết nối Servo SG90, 2 cuộn Relay và 3 cảm biến 3,3V"),
             ("Cầu & Lỗ", "JP1–JP7 / H1–H4", "Cầu nối dây / Lỗ M3", "7,62–35,56 mm / Ø3,2 mm", "7 + 4", "7 cầu nhảy mặt trên 1 lớp và 4 lỗ định vị cơ khí M3"),
-            ("Module ngoài", "Bo lõi & 14 module", "NodeMCU + 3 CB + 6 CH + Nguồn", "Cắm Dupont / Domino", "15", "NodeMCU v2, 5V-2A, SG90, 2 LED, 2 Relay, Bơm, Còi, PAM8403, Loa, DHT11, LM393, YL-69, KY-037"),
+            ("Cắm ngoài*", "15 khối (không hàn)", "NodeMCU + 14 module", "Cắm Dupont / Domino", "15", "Không phải linh kiện hàn PCB: NodeMCU v2, 5V-2A, SG90, 2 LED, 2 Relay, Bơm, Còi, PAM8403, Loa, DHT11, LM393, YL-69, KY-037"),
         ],
-        col_widths_cm=[1.7, 2.4, 2.8, 2.7, 0.9, 5.0],
-        font_pt=8.8,
+        col_widths_cm=[1.7, 2.5, 2.7, 2.7, 0.9, 5.0],
+        font_pt=8.4,
         center_cols=(4,),
     )
 
@@ -295,21 +298,20 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     )
 
     rb.add_para(
-        "Đoạn mã 3.1 trích trực tiếp phần khởi tạo chân trong hàm setup() của firmware: chân D3 (GPIO0) được giữ ở chế độ "
-        "INPUT (trở kháng cao), chân D4 (GPIO2) được ghi mức HIGH trước khi chuyển OUTPUT để đèn phòng ngủ Active-LOW luôn tắt lúc boot, "
-        "chân D8 (GPIO15) ghi mức LOW để còi im lặng, đồng thời Servo cửa chính D1 đưa ngay về góc đóng 0°."
+        "Đoạn mã 3.1 trích trực tiếp phần khởi tạo chân trong hàm setup() của firmware: LED trạng thái chuyên dụng D4 (SD3/GPIO10, "
+        "flash chế độ DIO) được bật sáng ngay từ đầu lúc khởi động; chân D3 (GPIO0) giữ ở chế độ INPUT (không phát chuông tự động), "
+        "chân D4 (GPIO2) ghi HIGH trước khi đặt OUTPUT để đèn phòng ngủ Active-LOW luôn tắt lúc boot, và chân D8 (GPIO15) ghi LOW để còi im lặng."
     )
     cap_pin, ref_pin, start_pin, lines_pin = load_code_excerpt("fw_bootstrap_pins")
     rb.add_code_listing(cap_pin, lines_pin, source_ref=ref_pin, start_line=start_pin)
 
     rb.add_para(
-        "Khi mất Wi-Fi hoặc máy chủ không phản hồi, máy trạng thái ngoại tuyến OfflineFsm chuyển mạch sang chế độ an toàn A1–A3: "
-        "nháy đèn D0 báo mất mạng, mở điểm phát dự phòng SoftAP và trang điều khiển cục bộ cổng 80 cho phép bật/tắt cơ bản "
-        "các thiết bị không nhạy cảm (đèn, bơm, còi) nhưng khóa cứng tuyệt đối cửa chính. Như thể hiện ở Đoạn mã 3.2, "
-        "hàm canSetMainDoor() luôn trả về false khi ngoại tuyến và tự động kéo cửa về 0°; mọi thay đổi cục bộ được đánh dấu "
-        "vào mặt nạ dirty_mask để đồng bộ ngược lên máy chủ qua API /api/hardware/resync (trạng thái A4) ngay khi có mạng trở lại."
+        "Khi mất Wi-Fi hoặc máy chủ không phản hồi, hàm thuần computeStatusLedOn() trong offline_fsm.h (Đoạn mã 3.2) bật sáng liên tục "
+        "LED đỏ D4 trên SD3/GPIO10 (và chỉ tắt khi Wi-Fi lẫn máy chủ đều kết nối ổn định), thay thế hoàn toàn kiểu nháy đèn D0 và "
+        "2 tiếng bíp còi D8 trước đây. Đồng thời, OfflineFsm mở SoftAP SmartHome-Offline-AP cùng trang điều khiển cục bộ cổng 80, "
+        "khóa cứng tuyệt đối mở cửa chính (canSetMainDoor() trả false) và tự đồng bộ ngược qua /api/hardware/resync khi có mạng trở lại."
     )
-    cap_off, ref_off, start_off, lines_off = load_code_excerpt("fw_offline_door_lock")
+    cap_off, ref_off, start_off, lines_off = load_code_excerpt("fw_status_led_and_door")
     rb.add_code_listing(cap_off, lines_off, source_ref=ref_off, start_line=start_off)
 
     rb.add_para(
@@ -397,7 +399,7 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
         "Chương 3 đã trình bày hoàn chỉnh thiết kế mạch điện tử làm nền tảng phần cứng cho toàn hệ thống: "
         "từ vi điều khiển NodeMCU ESP8266 v2 Amica với hợp đồng khóa cứng 10 chân an toàn boot-strap, "
         "3 cảm biến 3,3V, 6 thiết bị chấp hành và hệ thống bảo vệ nguồn – dập xung hàn trực tiếp trên bo mạch 1 lớp "
-        "PCB Hub DIY v3 (100×80 mm, 51 footprints, 0 ERC / 0 DRC, 40 dây đấu nối ≤ 30 cm), đến lưu đồ hoạt động firmware "
+        "PCB Hub DIY v3.1 (100×80 mm, 49 linh kiện hàn / 53 footprints, 0 ERC / 0 DRC, 40 dây đấu nối ≤ 30 cm), đến lưu đồ hoạt động firmware "
         "có bảo vệ ngoại tuyến và bộ công nghệ phần mềm cốt lõi. Trong Chương 4, em sẽ trình bày chi tiết quy trình "
         "thiết kế và triển khai phần mềm ở tầng máy chủ, xử lý giọng nói AI, phân quyền 3 tầng, giao diện Web 3D và ứng dụng Android."
     )

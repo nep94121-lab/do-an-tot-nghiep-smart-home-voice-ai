@@ -1,32 +1,36 @@
-# Smart Home Voice AI (`v3.8.0` / `v1.0`) — Trợ Lý Nhà Thông Minh Giọng Nói Tiếng Việt
+# Smart Home Voice AI (`v3.9.0` / APK `v1.1`) — Trợ Lý Nhà Thông Minh Giọng Nói Tiếng Việt
 
 > **TRẠNG THÁI HOÀN THIỆN HỆ THỐNG — SẴN SÀNG CẮM PHẦN CỨNG LÀ CHẠY:**
-> Toàn bộ **máy chủ Backend FastAPI (`backend/`)**, **giao diện Web 3D Digital Twin & Mobile PWA (`web/`)**, **ứng dụng Android gốc (`app/`)** và **firmware ESP8266 (`firmware/`)** đã **hoàn thiện 100%** và được kiểm thử đầy đủ.
-> **Chỉ còn duy nhất bước cuối cùng ở hiện trường:** cắm bo mạch **NodeMCU ESP8266 v2 Amica** thật qua cáp Micro-USB, chạy **1 lệnh PowerShell** nạp firmware & nhập Wi-Fi lúc chạy (runtime, lưu vào LittleFS, không bao giờ lưu mật khẩu trong mã nguồn), gắn lên mạch **PCB Hub DIY v3** và cấp nguồn `5V 2A` là hệ thống hoạt động hoàn chỉnh.
+> Toàn bộ **máy chủ Backend FastAPI (`backend/` `v3.9.0`)**, **giao diện Web 3D Digital Twin & Mobile PWA (`web/`)**, **ứng dụng Android gốc (`app/` `v1.1`)** và **firmware ESP8266 (`firmware/`)** đã **hoàn thiện 100%** và được kiểm thử đầy đủ.
+> - **Từ khóa đánh thức `"Jeb"` (Web & App):** Khi kết nối máy chủ, giọng nói chỉ thu và phát qua micro/loa của Web/App (không dùng micro/loa phần cứng) và yêu cầu gọi **`"Jeb"`** (cửa sổ nối tiếp `12 giây`, tự miễn khi chờ xác nhận lệnh tùy chỉnh; gõ chữ trong ô nhập không bắt buộc `"Jeb"`).
+> - **Đèn LED trạng thái kết nối chuyên biệt (`D4`, LED đỏ 5 mm + `R11 220 Ω` trên `SD3 / GPIO10`, Active-HIGH, flash `DIO`):** Sáng liên tục khi mất Wi-Fi hoặc mất kết nối máy chủ, tắt khi kết nối đầy đủ; đã gỡ bỏ hoàn toàn 2 tiếng bíp `D8` và nháy kép `D0`.
+> - **Thay đổi PCB:** **PCB có đổi: CÓ, tối thiểu: +1 LED +1 điện trở, không đổi kích thước, lỗ, đường nguồn** (`100 × 80 × 1.6 mm`, `49` linh kiện hàn + `4` lỗ M3 = `53` footprints, `0 ERC / 0 DRC`; có hướng dẫn nối 2 dây cho người đã làm PCB bản cũ tại [`DIY_GUIDE.md`](docs/phan_cung/diy_pcb/DIY_GUIDE.md)).
+> - **Ngoại tuyến:** ESP8266 + KY-037 **không nhận dạng giọng nói phần cứng**; ngoại tuyến gồm SoftAP `SmartHome-Offline-AP` + trang/API điều khiển cục bộ `/offline/cmd`, tự tưới cây (`<40%` bật / `>=70%` tắt, tối đa `120 s`), khóa cửa chính `0°`, còi tự tắt `30 s` và LED trạng thái sáng liên tục.
 >
 > **Hướng dẫn nạp USB & cài Wi-Fi runtime thống nhất (Đọc ngay tại đây):**
-> [`docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md`](docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md)
+> [`docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md`](docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md) · [**Danh sách linh kiện hàn PCB (`BOM_DIY_SHOPPING.md`)**](docs/phan_cung/diy_pcb/BOM_DIY_SHOPPING.md)
 
-Trợ lý AI điều khiển nhà thông minh phản hồi tức thì bằng **100% tiếng Việt** (giọng `Aoede` duy nhất trên `gemini-3.8-live`), tích hợp **FastAPI Backend (`v3.8.0`) + SQLite WAL (25 bảng)**, **Web 3D Digital Twin (Three.js `r128`)**, **ứng dụng Android gốc (Kotlin + Jetpack Compose)**, **phần cứng PCB-Direct Hub DIY v3 (`100 × 80 × 1.6 mm`, không dùng breadboard trắng)** cùng **NodeMCU ESP8266 v2 Amica (`48.26 × 25.40 mm`, CP2102)** và **bộ vỏ nhà in 3D lắp mộng `agyhw14` (`16` bàn in, `660.64 g` PLA)**.
+Trợ lý AI điều khiển nhà thông minh phản hồi tức thì bằng **100% tiếng Việt** (giọng `Aoede` duy nhất trên `gemini-3.8-live`, gọi bằng từ khóa **`"Jeb"`**), tích hợp **FastAPI Backend (`v3.9.0`) + SQLite WAL (25 bảng)**, **Web 3D Digital Twin (Three.js `r128`)**, **ứng dụng Android gốc (Kotlin + Jetpack Compose, `v1.1`)**, **phần cứng PCB-Direct Hub DIY v3.1 (`100 × 80 × 1.6 mm`, `49` linh kiện hàn / `53` footprints, không dùng breadboard trắng)** cùng **NodeMCU ESP8266 v2 Amica (`48.26 × 25.40 mm`, CP2102, flash `DIO`)** và **bộ vỏ nhà in 3D lắp mộng `agyhw14` (`16` bàn in, `660.64 g` PLA)**.
 
 ---
 
-## 1. Hợp Đồng Phần Cứng Khóa Cứng (14 Module Vật Lý $\rightarrow$ 6 Thiết Bị + 3 Cảm Biến)
+## 1. Hợp Đồng Phần Cứng Khóa Cứng (14 Module Vật Lý $\rightarrow$ 6 Thiết Bị + 3 Cảm Biến + 1 LED Trạng Thái)
 
-Hệ thống gồm **14 khối/module vật lý ngoài bo** (cộng `NodeMCU v2 Amica` và `PCB Hub DIY v3` thành `16` thành phần trong mô hình 3D) ánh xạ sang đúng **6 thiết bị chấp hành + 3 cảm biến** trên 10 chân **NodeMCU ESP8266 v2 Amica (`48.26 × 25.40 mm`, hàng chân `0.9"` — không dùng v3 LoLin)** cắm trực tiếp lên mạch **PCB Hub DIY v3 (`100 × 80 × 1.6 mm`, `51 footprints`, `0 ERC / 0 DRC`)** với **toàn bộ `C1–C9` (gồm `C8 100 nF` & `C9 100 µF 16V`) và `D1–D2 (1N4007)` hàn trực tiếp trên PCB**, cùng **40/40 dây nối `<= 30 cm` (`3.84 – 27.48 cm`)**.
-**Chính sách phạm vi chốt:** **Không dùng breadboard trắng; không hỗ trợ quạt (`fan`), điều hòa (`ac`) hay hồng ngoại (`IR` / `VS1838B`).** Xem bảng ánh xạ chi tiết 14 module tại [`docs/phan_cung/TONG_QUAN_PHAN_CUNG_VA_IN_3D.md`](docs/phan_cung/TONG_QUAN_PHAN_CUNG_VA_IN_3D.md).
+Hệ thống gồm **14 khối/module vật lý ngoài bo** (cộng `NodeMCU v2 Amica` và `PCB Hub DIY v3.1` thành `16` thành phần trong mô hình 3D) ánh xạ sang đúng **6 thiết bị chấp hành + 3 cảm biến + 1 đèn LED trạng thái kết nối trên bo (`D4`, `SD3/GPIO10`)** trên **NodeMCU ESP8266 v2 Amica (`48.26 × 25.40 mm`, hàng chân `0.9"` — không dùng v3 LoLin)** cắm trực tiếp lên mạch **PCB Hub DIY v3.1 (`100 × 80 × 1.6 mm`, `53 footprints`, `0 ERC / 0 DRC`)** với **toàn bộ `C1–C9`, `D1–D2 (1N4007)`, `D3`, `D4` và `R1–R11` hàn trực tiếp trên PCB**, cùng **40/40 dây nối `<= 30 cm` (`3.84 – 27.48 cm`)**.
+**Chính sách phạm vi chốt:** **Không dùng breadboard trắng; không hỗ trợ quạt (`fan`), điều hòa (`ac`) hay hồng ngoại (`IR` / `VS1838B`).** Xem bảng ánh xạ chi tiết tại [`docs/phan_cung/TONG_QUAN_PHAN_CUNG_VA_IN_3D.md`](docs/phan_cung/TONG_QUAN_PHAN_CUNG_VA_IN_3D.md).
 
 | Loại | Mã định danh | Tên hiển thị & Khối vật lý đi kèm | Chân ESP8266 | Quyền tối thiểu |
 | :--- | :--- | :--- | :---: | :--- |
 | Thiết bị | `main_door` | Cửa chính (Servo SG90 đồng trục không vít/keo) | `D1` (`GPIO5`) | Cấp 1 (Chủ nhà) |
-| Thiết bị | `alarm_siren` | Còi báo động (Buzzer 5V `TMB12A05` + `Q1 S8050` + `D2`) | `D8` (`GPIO15`) | Cấp 1 (Chủ nhà) |
+| Thiết bị | `alarm_siren` | Còi báo động (Buzzer 5V `TMB12A05` + `Q1 S8050` + `D2`, không bíp ngắt kết nối) | `D8` (`GPIO15`) | Cấp 1 (Chủ nhà) |
 | Thiết bị | `garden_pump` | Bơm tưới cây (Relay 1 xanh 5V + Bơm chìm 3–6V + `D1`) | `D6` (`GPIO12`) | Cấp 2 (Thành viên) |
-| Thiết bị | `speaker_amp` | Loa phản hồi (Relay 2 opto đỏ + `PAM8403` + Loa `28mm` + PWM `D3`) | `D7` (`GPIO13`) | Cấp 2 (Thành viên) |
-| Thiết bị | `living_room_light` | Đèn phòng khách (LED 5mm + `R1 220Ω`) | `D0` (`GPIO16`) | Cấp 3 (Khách) |
+| Thiết bị | `speaker_amp` | Công tắc thủ công mạch loa (Relay 2 opto đỏ + `PAM8403` + Loa `28mm`, **không dùng cho voice/TTS**) | `D7` (`GPIO13`) | Cấp 2 (Thành viên) |
+| Thiết bị | `living_room_light` | Đèn phòng khách (LED 5mm + `R1 220Ω`, thuần đèn phòng khách) | `D0` (`GPIO16`) | Cấp 3 (Khách) |
 | Thiết bị | `bedroom_light` | Đèn phòng ngủ (LED 5mm Active-LOW + `R2 220Ω` + `R7 10kΩ`) | `D4` (`GPIO2`) | Cấp 3 (Khách) |
+| Chỉ báo | `status_led` *(MỚI)* | LED đỏ 5mm báo mất Wi-Fi/Server (`D4` + `R11 220Ω`, Active-HIGH, flash `DIO`) | `SD3` (`GPIO10`) | Tự động (Firmware) |
 | Cảm biến | `dht11` | Nhiệt độ (°C) & Độ ẩm không khí (%) (`DHT11` 3 chân) | `D2` (`GPIO4`) | Mọi cấp đã đăng nhập |
 | Cảm biến | `soil_moisture` | Độ ẩm đất (`LM393` cấp `3.3V` + đầu dò `YL-69`) | `A0` (`ADC0`) | Mọi cấp đã đăng nhập |
-| Cảm biến | `ky037` | Cảm biến âm thanh / tiếng vỗ tay (`KY-037/038 DO`, `3.3V`) | `D5` (`GPIO14`) | Mọi cấp đã đăng nhập |
+| Cảm biến | `ky037` | Cảm biến âm thanh / tiếng vỗ tay (`KY-037/038 DO`, `3.3V`, **không thu giọng nói**) | `D5` (`GPIO14`) | Mọi cấp đã đăng nhập |
 
 ---
 
@@ -36,7 +40,7 @@ Giữ nguyên toàn bộ các thư mục mã nguồn cốt lõi và tổ chức 
 
 ```text
 .
-├── backend/                     # FastAPI v3.8.0, SQLite WAL (25 bảng), MQTT, SSE/WS, RBAC 3 tầng, Gemini Live Voice AI
+├── backend/                     # FastAPI v3.9.0, SQLite WAL (25 bảng), MQTT, SSE/WS, RBAC 3 tầng, Wake Word "Jeb" & Gemini Live Voice AI
 ├── web/                         # Web Dashboard 3D Digital Twin (Three.js r128), Mobile PWA (/app), /wokwi, /automation, /auth, /logs
 ├── app/                         # Ứng dụng Android gốc (Kotlin 2.3.20 + Jetpack Compose 1.10.4, minSdk 26, Lightbuild)
 ├── firmware/                    # Firmware NodeMCU ESP8266 v2 Amica (LittleFS Wi-Fi runtime + Offline FSM A1–A4) & Wokwi
@@ -45,7 +49,7 @@ Giữ nguyên toàn bộ các thư mục mã nguồn cốt lõi và tổ chức 
 │   ├── wiring_contract.py       # SSOT 40 dây nối, 15 đầu nối PCB J1–J15 & linh kiện bảo vệ C1–C9, D1–D2
 │   ├── component_dimensions_ssot.py # SSOT kích thước datasheet 14 module + 2 bo lõi & thông số Servo SG90
 │   ├── wire_lengths.json        # Chiều dài 3D thực tế 40/40 dây <= 30 cm (3.84–27.48 cm)
-│   ├── kicad/                   # PCB Hub DIY v3 (100×80×1.6 mm, 51 footprints, 0 ERC / 0 DRC) & lắp ghép 3D
+│   ├── kicad/                   # PCB Hub DIY v3.1 (100×80×1.6 mm, 53 footprints, 49 linh kiện hàn, 0 ERC / 0 DRC) & lắp ghép 3D
 │   ├── mica/                    # Thiết kế vỏ nhà Mica 3mm cắt laser (FreeCAD 1.1.4)
 │   ├── in 3 d/                  # Bộ in 3D v2 nhẹ hóa agyhw14: 16 bàn .3mf nhúng sẵn cấu hình, 660.64 g PLA, 0 support
 │   └── blender/                 # Cảnh 3D tổng thể & 40 tuyến dây nối (Blender 5.2.2 LTS)
@@ -123,7 +127,7 @@ python -m pytest -q --timeout=120 \
 ```
 
 ### 4.4. Tóm tắt Phần cứng PCB-Direct & Bộ In 3D `agyhw14`
-- **PCB Hub DIY v3 (`100 × 80 × 1.6 mm`, 1 lớp `B.Cu`, không dùng breadboard trắng):** `51 footprints`, `0 ERC / 0 DRC`, toàn bộ `C1–C9` & `D1–D2` hàn trực tiếp trên bo.
+- **PCB Hub DIY v3.1 (`100 × 80 × 1.6 mm`, 1 lớp `B.Cu`, không dùng breadboard trắng):** **PCB có đổi: CÓ, tối thiểu: +1 LED +1 điện trở, không đổi kích thước, lỗ, đường nguồn** (`49` linh kiện hàn + `4` lỗ M3 = `53 footprints`, `0 ERC / 0 DRC`, toàn bộ `C1–C9`, `D1–D4`, `R1–R11` hàn trực tiếp trên bo).
 - **Hệ thống dây nối (`40/40 <= 30 cm`):** Ngắn nhất `3.84 cm`, dài nhất `27.48 cm`, tổng `654.99 cm` (`10` sợi 10 cm, `18` sợi 20 cm, `12` sợi 30 cm).
 - **Vỏ nhà In 3D v2 (`agyhw14`, `180×200×250 mm`):** **`16` bàn in `.3mf`** nhúng sẵn thông số (`9% Gyroid`, `2/3` thành, `0% support`), **`51` chi tiết / `83` bản thể**, **`660.64 g` PLA** (`-36.77%` so với `1044.86 g`), thời gian in `73g 23p 49s`, `0` va chạm 3D BRep, cơ cấu cửa Servo SG90 đồng trục dự trữ mô-men `14.56×`.
 

@@ -131,20 +131,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File hardware\flash_and_setup.ps1
 
 ### 4.1. Phản hồi chuẩn từ ESP8266 sau khi nạp
 - `WIFI_CONFIG_OK ssid=<ssid> server=<ip>:<port>` — Firmware đã xác thực JSON, lưu `/wifi_config.json` vào LittleFS và kích hoạt kết nối Wi-Fi/MQTT.
-- `SELF_TEST_PASS node=esp8266_node_01 fw_pins=10 offline_http=80 heap=<bytes> wifi=<0|1> online=<0|1>` — Khởi tạo thành công đủ 10 chân khóa cứng (`D0–D8`, `A0`) và máy chủ HTTP ngoại tuyến cổng `80`.
+- `SELF_TEST_PASS node=esp8266_node_01 fw_pins=11 offline_http=80 heap=<bytes> wifi=<0|1> online=<0|1>` — Khởi tạo thành công đủ 10 chân thiết bị/cảm biến (`D0–D8`, `A0`) + chân LED trạng thái `SD3 (GPIO10)` (chế độ flash **`DIO`** ghim sẵn trong `platformio.ini`) và máy chủ HTTP ngoại tuyến cổng `80`.
 - `WIFI_STATUS_OK connected=<0|1> ip=<ip> rssi=<dBm> ssid=<ssid> server=<ip>:<port> online=<0|1> heap=<bytes>` — Tình trạng kết nối Wi-Fi hiện thời.
 - Kết luận cuối: **`RESULT: PASS`** (mã thoát `0`) hoặc **`RESULT: FAIL`** (mã thoát `1`).
+- **Lưu ý chế độ Flash `DIO` cho LED trạng thái `SD3 (GPIO10)`:** `platformio.ini` đã ghim cứng `board_build.flash_mode = dio` để giải phóng an toàn chân `SD3 (GPIO10)` trên NodeMCU ESP8266 v2 Amica. Nếu dùng bo mạch hiếm bị khóa `QIO` ở phần cứng và gặp reset WDT lúc ghi `GPIO10`, chỉ cần không nối `D4` vào `SD3` hoặc chuyển sang bo chuẩn `DIO` (xem thêm `docs/phan_cung/diy_pcb/DIY_GUIDE.md`).
 
 ### 4.2. Máy trạng thái an toàn ngoại tuyến (Offline Fail-Safe FSM — Addendum A1–A4)
-Khi mất Wi-Fi hoặc mất kết nối tới máy chủ Backend, firmware tự động kích hoạt chế độ an toàn mà không treo Watchdog:
+Khi mất Wi-Fi hoặc mất kết nối tới máy chủ Backend, firmware tự động kích hoạt chế độ an toàn mà không treo Watchdog (**lưu ý: ngoại tuyến không có nhận dạng giọng nói trên phần cứng ESP8266**):
 1. **Kết nối lại thông minh (Exponential Backoff):** Thử nối lại không chặn theo chu kỳ `1s → 2s → 4s → 8s → 16s → tối đa 30s`.
 2. **Trạng thái mặc định an toàn:**
    - **Cửa chính (`main_door`, `D1`):** Tự động đóng về `0°` và **cấm mở tuyệt đối ở chế độ ngoại tuyến** (HTTP `403`, mã `DOOR_OPEN_FORBIDDEN_OFFLINE`).
    - **Máy bơm (`garden_pump`, `D6`):** Vẫn duy trì tự động độ ẩm đất (`< 40%` bật, `>= 70%` tắt) nhưng **tự ngắt bắt buộc sau tối đa `120 giây`** chạy liên tục.
-   - **Còi báo động (`alarm_siren`, `D8`):** Tự động tắt sau tối đa **`30 giây`** ngoại tuyến.
-   - **Loa phản hồi (`speaker_amp`, `D7`):** Tự ngắt nguồn khuếch đại sau `1,5 giây` nghỉ.
-3. **Chỉ báo cục bộ:** Đèn phòng khách (`D0`) nháy kép `2 × 120 ms` mỗi `4 giây` rồi trả về trạng thái đang bật/tắt; còi (`D8`) kêu `2` tiếng bíp ngắn `80 ms` đúng `1` lần khi vừa mất kết nối.
-4. **Điều khiển LAN khẩn cấp & Tự đồng bộ lại:** Mở HTTP cổng `80` (`POST /offline/cmd`, `GET /offline/status`) qua mDNS `smarthome-esp8266.local` hoặc SoftAP dự phòng `SmartHome-Offline-AP` (`192.168.4.1`). Ngay khi mạng khôi phục, mạch ưu tiên gửi `POST /api/hardware/resync` để đồng bộ ngược trạng thái vật lý thực tế về máy chủ.
+   - **Còi báo động (`alarm_siren`, `D8`):** Tự động tắt sau tối đa **`30 giây`** ngoại tuyến (đã bỏ hoàn toàn 2 tiếng bíp ngắt kết nối).
+   - **Công tắc mạch loa (`speaker_amp`, `D7`):** Chỉ là công tắc thủ công, không tự bật cho chuông hay TTS.
+3. **Chỉ báo cục bộ:** Đèn LED đỏ trạng thái **`D4` (`SD3 / GPIO10` + `R11 220 Ω`, Active-HIGH)** **sáng liên tục** trong suốt lúc khởi động, mất Wi-Fi, bật SoftAP hoặc mất kết nối máy chủ, và **tắt** ngay khi cả Wi-Fi lẫn máy chủ kết nối đầy đủ. Đèn phòng khách (`D0`) không còn nháy kép; còi (`D8`) không phát bíp ngắt kết nối.
+4. **Điều khiển LAN khẩn cấp & Tự đồng bộ lại:** Mở HTTP cổng `80` (`POST /offline/cmd`, `GET /offline/status`) nhận lệnh chữ/nút bấm cục bộ qua mDNS `smarthome-esp8266.local` hoặc SoftAP dự phòng `SmartHome-Offline-AP` (`192.168.4.1`). Ngay khi mạng khôi phục, mạch ưu tiên gửi `POST /api/hardware/resync` để đồng bộ ngược trạng thái vật lý thực tế về máy chủ.
 
 ---
 

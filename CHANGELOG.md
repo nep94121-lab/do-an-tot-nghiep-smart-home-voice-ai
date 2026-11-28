@@ -4,6 +4,23 @@ Tài liệu ghi nhận toàn bộ các mốc tích hợp, bản sửa lỗi và 
 
 ---
 
+## `v3.9.0` (`agyhw17`) — 2026-11-29
+
+Bổ sung đèn LED trạng thái kết nối chuyên biệt (`D4` đỏ 5 mm + `R11 220 Ω` trên `SD3/GPIO10`), gỡ bỏ bíp ngắt kết nối `D8` và nháy kép `D0`, chuẩn hóa danh sách linh kiện hàn PCB (`49` linh kiện hàn / `53` footprints), siết chặt kiến trúc giọng nói chỉ chạy trên Web/App khi trực tuyến kèm từ khóa đánh thức **`"Jeb"`** xác định phía máy chủ, làm rõ giới hạn ngoại tuyến không có nhận dạng giọng nói phần cứng và phát hành ứng dụng Android `v1.1`.
+
+### 1. Phần Cứng PCB Hub DIY v3.1, LED Trạng Thái & BOM Linh Kiện Hàn
+- **LED trạng thái kết nối (`D4` + `R11 220 Ω` trên `U1.4 SD3/GPIO10`, Active-HIGH, flash `DIO`):** Sáng liên tục khi khởi động, mất Wi-Fi, chạy SoftAP hoặc mất kết nối máy chủ; tắt chỉ khi Wi-Fi và máy chủ đều kết nối ổn định (`computeStatusLedOn()` trong `offline_fsm.h`).
+- **Thay đổi PCB tối thiểu:** **PCB có đổi: CÓ, tối thiểu: +1 LED +1 điện trở, không đổi kích thước (`100 × 80 × 1.6 mm`), lỗ M3 (`90 × 70 mm`), đường nguồn hay bộ in 3D** (`49` linh kiện hàn + `4` lỗ M3 = `53` footprints, `0 ERC / 0 DRC`, bổ sung mục hướng dẫn câu 2 dây cho mạch bản cũ trong `DIY_GUIDE.md`).
+- **BOM & Danh sách mua linh kiện hàn (`bom.csv`, `BOM_DIY_SHOPPING.md`):** Đánh dấu `[MỚI]` cho `D4` và `R11`, chỉ liệt kê linh kiện hàn lên PCB (kèm số lượng/PCB, số lượng khuyên mua + dự phòng và bảng tổng hợp), tách riêng phụ lục 14 module cắm ngoài.
+- **Gỡ tín hiệu làm phiền & âm thanh phần cứng tự động:** Gỡ bỏ hoàn toàn 2 tiếng bíp ngắt kết nối trên `D8`, nháy kép & `enroll_blink` trên `D0`, `smarthome/cmd/chime` và `playSpeakerFeedbackTone()`. `speaker_amp (D7)` chỉ là công tắc thủ công (không bao giờ tự bật cho voice/TTS); `KY-037 (D5)` chỉ là cảm biến vỗ tay/tiếng động lớn.
+
+### 2. Từ Khóa Đánh Thức `"Jeb"`, Giọng Nói Web/App & Trung Thực Ngoại Tuyến
+- **Cổng wake word `"Jeb"` phía máy chủ (`backend/voice/wake_word_gate.py`, `gemini_bridge.py`, `routes_devices.py`):** Chặn xác định 2 lớp trên cả Web `/ws/live` và Android `from_voice=true`, bỏ qua hoàn toàn trong im lặng lời nói nền/TV không gọi `"Jeb"` (`0` hành động giả), hỗ trợ cửa sổ nối tiếp `12 giây`, miễn `"Jeb"` khi chờ xác nhận lệnh tùy chỉnh (`pending_confirmation`), không bắt buộc `"Jeb"` khi gõ chữ có chủ đích (`from_voice=false`).
+- **Giao diện Web & Android `v1.1` (`versionCode=2`):** Hiển thị gợi ý `"Gọi 'Jeb' + lệnh"` và huy hiệu đếm ngược `"Jeb đang lắng nghe (12s)"` trên desktop, mobile và app Android; cập nhật sơ đồ `/wokwi` bổ sung chân `SD3/GPIO10`.
+- **Ngoại tuyến trung thực (R4):** Gỡ mọi tuyên bố nhận dạng giọng nói ngoại tuyến trên ESP8266; đổi nhãn `"offline_voice"` $\rightarrow$ `"offline_local"`, giữ nguyên 5 năng lực ngoại tuyến an toàn.
+
+---
+
 ## `v3.8.0` (`agyhw12`–`agyhw14` · `agyclean15`) — 2026-11-28
 
 Hoàn thiện đồng bộ phần cứng PCB-Direct (không breadboard), cơ cấu cửa Servo SG90 đồng trục, bộ vỏ in 3D nhẹ hóa 16 bàn (`660.64 g` PLA) và tái cấu trúc toàn diện bộ tài liệu tiếng Việt + hướng dẫn nạp USB & cài Wi-Fi runtime thống nhất.

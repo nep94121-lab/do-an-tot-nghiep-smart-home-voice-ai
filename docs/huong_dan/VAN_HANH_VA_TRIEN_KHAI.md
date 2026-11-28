@@ -37,7 +37,7 @@ Tạo tệp `.env` tại thư mục gốc dự án (đã được chặn trong `
   ```
 - **Kiểm tra sức khỏe sau khi khởi động:**
   - `GET http://127.0.0.1:8088/api/health` $\rightarrow$ HTTP `200`
-  - `GET http://127.0.0.1:8088/api/version` $\rightarrow$ trả về JSON `version: "3.8.0"`, `single_voice: "Aoede"`
+  - `GET http://127.0.0.1:8088/api/version` $\rightarrow$ trả về JSON `version: "3.9.0"`, `single_voice: "Aoede"`
 
 ### 2.2. Chạy bằng Docker Compose (Tùy chọn)
 ```powershell
