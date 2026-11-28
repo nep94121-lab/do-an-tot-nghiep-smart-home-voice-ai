@@ -216,9 +216,12 @@
         method: "POST",
         headers: authHeaders(),
         credentials: "include",
-        body: JSON.stringify({ transcript: text, source: "guest_web_voice" })
+        body: JSON.stringify({ transcript: text, source: "guest_web_voice", from_voice: true })
       });
       var data = await res.json().catch(function () { return {}; });
+      if (data && (data.ignored === true || data.silent === true)) {
+        return;
+      }
       if (data && data.snapshot) snapshot = data.snapshot;
       if (data && data.ask_repeat) {
         /* Máy chủ không được phép phát vòng nhắc nói lại. */

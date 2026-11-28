@@ -117,6 +117,60 @@
   const btnVoiceConfirmYes = byId("btnVoiceConfirmYes");
   const btnVoiceConfirmNo = byId("btnVoiceConfirmNo");
   const voiceLockoutNotice = byId("voiceLockoutNotice");
+  const wakeWordHint = byId("wakeWordHint");
+  const wakeWordBadge = byId("wakeWordBadge");
+  const wakeWordSub = byId("wakeWordSub");
+
+  const WAKE_IDLE_BADGE = "Gọi 'Jeb' + lệnh";
+  const WAKE_IDLE_SUB = 'VD: "Jeb, bật đèn phòng khách"';
+  const WAKE_ACTIVE_SUB = "Nói tiếp không cần lặp lại 'Jeb'";
+  let wakeFollowupTimer = null;
+  let wakeFollowupEndMs = 0;
+
+  function renderWakeWordIndicator(active, remainingSec = 0) {
+    const secs = Math.max(0, Math.ceil(Number(remainingSec || 0)));
+    const isOpen = Boolean(active) && secs > 0;
+    if (wakeWordHint) {
+      wakeWordHint.classList.toggle("is-active", isOpen);
+      wakeWordHint.setAttribute("data-wake-active", isOpen ? "true" : "false");
+    }
+    if (wakeWordBadge) {
+      wakeWordBadge.textContent = isOpen ? `Jeb đang lắng nghe (${secs}s)` : WAKE_IDLE_BADGE;
+    }
+    if (wakeWordSub) {
+      wakeWordSub.textContent = isOpen ? WAKE_ACTIVE_SUB : WAKE_IDLE_SUB;
+    }
+  }
+
+  function updateWakeWordIndicator(active, followupSec = 0) {
+    if (wakeFollowupTimer) {
+      clearInterval(wakeFollowupTimer);
+      wakeFollowupTimer = null;
+    }
+    const secs = Math.max(0, Math.ceil(Number(followupSec || 0)));
+    if (!active || secs <= 0) {
+      wakeFollowupEndMs = 0;
+      renderWakeWordIndicator(false, 0);
+      return;
+    }
+    wakeFollowupEndMs = Date.now() + secs * 1000;
+    renderWakeWordIndicator(true, secs);
+    wakeFollowupTimer = setInterval(() => {
+      const remMs = wakeFollowupEndMs - Date.now();
+      const remSec = Math.ceil(remMs / 1000);
+      if (remSec <= 0) {
+        clearInterval(wakeFollowupTimer);
+        wakeFollowupTimer = null;
+        wakeFollowupEndMs = 0;
+        renderWakeWordIndicator(false, 0);
+      } else {
+        renderWakeWordIndicator(true, remSec);
+      }
+    }, 1000);
+  }
+  if (typeof window !== "undefined") {
+    window.updateWakeWordIndicator = updateWakeWordIndicator;
+  }
 
   function showVoiceResults() {
     if (emptyVoice) emptyVoice.hidden = true;
@@ -1872,6 +1926,7 @@
       const reqBody = Object.assign(
         {
           role: (roleSelect && roleSelect.value) ? roleSelect.value : undefined,
+          from_voice: true,
         },
         payload || {}
       );
@@ -1903,6 +1958,14 @@
         if (typeof openLoginGateModal === "function") openLoginGateModal();
         if (gateStatusBox) gateStatusBox.textContent = data.error || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
         return data;
+      }
+      if (data.ignored === true || (data.silent === true && data.wake_word_required === true)) {
+        return data;
+      }
+      if (typeof data.wake_followup_sec === "number") {
+        updateWakeWordIndicator(data.wake_followup_sec > 0, data.wake_followup_sec);
+      } else if (data.wake_closed_window === true) {
+        updateWakeWordIndicator(false, 0);
       }
       if (data.recognized_text) {
         setUserTranscriptText(data.recognized_text);
@@ -2425,6 +2488,16 @@
           updateLatencyUI(msg.tool_ms, null, null);
           break;
 
+        case "wake_status": {
+          const isWakeActive = Boolean(msg.active);
+          const followupSec = Number(msg.followup_sec || 0);
+          updateWakeWordIndicator(isWakeActive && followupSec > 0, followupSec);
+          break;
+        }
+
+        case "wake_ignored":
+          break;
+
         case "input_transcription":
           setUserTranscriptText(msg.full_text);
           break;
@@ -2731,6 +2804,7 @@
         pcm16k_b64,
         transcript: transcriptHint || undefined,
         is_live_mic: true,
+        from_voice: true,
       });
     } finally {
       serverlessVoiceInFlight = false;
@@ -3505,16 +3579,23 @@
     });
   }
 
-  async function submitTextCommand(cmd) {
+  async function submitTextCommand(cmd, options = {}) {
     if (!cmd) return;
     if (typeof hasValidLoginSession === "function" && !hasValidLoginSession()) {
       if (typeof openLoginGateModal === "function") openLoginGateModal();
       if (gateStatusBox) gateStatusBox.textContent = "Vui lòng đăng nhập trước khi gửi lệnh điều khiển.";
       return;
     }
+    const fromVoice = Boolean(options === true || (options && options.fromVoice === true));
+    const prevUserTxt = liveUserTranscript ? liveUserTranscript.textContent : "";
+    const prevAiTxt = liveAiTranscript ? liveAiTranscript.textContent : "";
+    const prevEmptyHidden = emptyVoice ? emptyVoice.hidden : true;
+    const prevResultsVisible = Boolean(voiceResults && voiceResults.classList && voiceResults.classList.contains("visible"));
     setVoiceConfirmActionsVisible(false);
-    setUserTranscriptText(cmd);
-    setAiReplyText("Đang xử lý...");
+    if (!fromVoice) {
+      setUserTranscriptText(cmd);
+      setAiReplyText("Đang xử lý...");
+    }
     if (typeof window !== "undefined" && window._USE_WS_SEND_TEXT && isWsOpen()) {
       sendWs({ type: "send_text", text: cmd });
       return;
@@ -3525,6 +3606,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text: cmd,
+          from_voice: fromVoice,
           role: (roleSelect && roleSelect.value) ? roleSelect.value : undefined,
         }),
       });
@@ -3536,6 +3618,23 @@
         if (typeof openLoginGateModal === "function") openLoginGateModal();
         setAiReplyText(data.error || "Vui lòng đăng nhập để điều khiển thiết bị.");
         return;
+      }
+      if (data.ignored === true || (data.silent === true && data.wake_word_required === true)) {
+        if (!fromVoice) {
+          if (liveUserTranscript) liveUserTranscript.textContent = prevUserTxt;
+          if (liveAiTranscript) liveAiTranscript.textContent = prevAiTxt;
+          if (emptyVoice) emptyVoice.hidden = prevEmptyHidden;
+          if (voiceResults && voiceResults.classList) voiceResults.classList.toggle("visible", prevResultsVisible);
+        }
+        return data;
+      }
+      if (typeof data.wake_followup_sec === "number") {
+        updateWakeWordIndicator(data.wake_followup_sec > 0, data.wake_followup_sec);
+      } else if (data.wake_closed_window === true) {
+        updateWakeWordIndicator(false, 0);
+      }
+      if (fromVoice) {
+        setUserTranscriptText(cmd);
       }
       const isNonErrorPrompt = Boolean(
         data.requires_confirmation === true ||

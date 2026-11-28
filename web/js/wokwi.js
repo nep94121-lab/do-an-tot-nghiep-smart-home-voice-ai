@@ -177,7 +177,7 @@
         { key: 'A0',    label: 'A0',  active: '#facc15', desc: 'Chân số 1 Trái: A0 (ADC0) — Cảm biến Độ ẩm Đất (LM393 nguồn 3.3V)' },
         { key: 'RSV1',  label: 'RSV', active: null,      desc: 'Chân số 2 Trái: RSV (Không dùng)' },
         { key: 'RSV2',  label: 'RSV', active: null,      desc: 'Chân số 3 Trái: RSV (Không dùng)' },
-        { key: 'SD3',   label: 'SD3', active: null,      desc: 'Chân số 4 Trái: SD3' },
+        { key: 'SD3',   label: 'SD3', active: '#ef4444', desc: 'Chân số 4 Trái: SD3 (GPIO10) — LED Đỏ 5mm báo mất kết nối (D4 + R11 220Ω, Active-HIGH, flash DIO): sáng khi mất Wi-Fi/Server, tắt khi kết nối đủ' },
         { key: 'SD2',   label: 'SD2', active: null,      desc: 'Chân số 5 Trái: SD2' },
         { key: 'SD1',   label: 'SD1', active: null,      desc: 'Chân số 6 Trái: SD1' },
         { key: 'CMD',   label: 'CMD', active: null,      desc: 'Chân số 7 Trái: CMD' },
@@ -193,18 +193,18 @@
 
       // Thứ tự 15 chân bên PHẢI từ trên xuống dưới (D0 -> D8, RX, TX, GND, 3V3):
       const rightPins = [
-        { key: 'D0',    label: 'D0',  active: '#22c55e', desc: 'Chân số 1 Phải: D0 (GPIO16) — Đèn phòng khách LED Đỏ & nháy enroll_blink' },
+        { key: 'D0',    label: 'D0',  active: '#22c55e', desc: 'Chân số 1 Phải: D0 (GPIO16) — Đèn phòng khách LED 5mm (Active-HIGH qua R1 220Ω)' },
         { key: 'D1',    label: 'D1',  active: '#facc15', desc: 'Chân số 2 Phải: D1 (GPIO5) — Cửa chính Servo SG90 (0°/90°)' },
         { key: 'D2',    label: 'D2',  active: '#06b6d4', desc: 'Chân số 3 Phải: D2 (GPIO4) — Cảm biến Nhiệt độ & Độ ẩm DHT11 (kèm trở kéo lên R3 10kΩ)' },
-        { key: 'D3',    label: 'D3',  active: '#a855f7', desc: 'Chân số 4 Phải: D3 (GPIO0) — Ngõ ra PWM tới PAM8403 qua R4 10kΩ kéo lên 3.3V, tụ C4 10µF 16V, cầu R5/R6 2.2kΩ và C5 10nF (nghỉ = INPUT)' },
+        { key: 'D3',    label: 'D3',  active: '#a855f7', desc: 'Chân số 4 Phải: D3 (GPIO0) — Ngõ ra PWM tới PAM8403 qua R4 10kΩ kéo lên 3.3V, C4 10µF 16V, R5/R6 2.2kΩ và C5 10nF (nghỉ = INPUT; KHÔNG dùng phát giọng nói/TTS, giọng nói trực tuyến chỉ dùng micro/loa Web & App)' },
         { key: 'D4',    label: 'D4',  active: '#fde047', desc: 'Chân số 5 Phải: D4 (GPIO2) — Đèn phòng ngủ Active-LOW từ 3.3V qua R2 220Ω + R7 10kΩ (an toàn boot)' },
         { key: 'V33',   label: '3V3', active: '#fb923c', desc: 'Chân số 6 Phải: 3V3 — Cấp nguồn +3.3V sang Rãnh Trên Breadboard' },
         { key: 'GND_R', label: 'GND', active: '#94a3b8', desc: 'Chân số 7 Phải: GND — Cấp Mass chung sang Breadboard' },
-        { key: 'D5',    label: 'D5',  active: '#f87171', desc: 'Chân số 8 Phải: D5 (GPIO14) — Cảm biến Âm thanh KY-037 DO (vỗ tay/tiếng động)' },
+        { key: 'D5',    label: 'D5',  active: '#f87171', desc: 'Chân số 8 Phải: D5 (GPIO14) — Cảm biến Âm thanh KY-037 DO (chỉ là cảm biến vỗ tay/tiếng động lớn, KHÔNG thu âm giọng nói)' },
         { key: 'D6',    label: 'D6',  active: '#38bdf8', desc: 'Chân số 9 Phải: D6 (GPIO12) — Relay 1 Xanh Máy bơm tưới cây + D1 1N4007 + C2 470µF' },
-        { key: 'D7',    label: 'D7',  active: '#c084fc', desc: 'Chân số 10 Phải: D7 (GPIO13) — Relay 2 Đỏ Opto (Jumper H) Nguồn 5V PAM8403 (COM/NO → 5V)' },
-        { key: 'D8',    label: 'D8',  active: '#f43f5e', desc: 'Chân số 11 Phải: D8 (GPIO15) — Còi 5V qua R9 10kΩ kéo xuống GND, R10 1kΩ → Q1 S8050 (NPN), Còi(+)→5V, Còi(-)→Q1.C, D2 1N4007 dập xung' },
-        { key: 'RX',    label: 'RX',  active: null,      desc: 'Chân số 12 Phải: RX (GPIO3) — Serial Debug 115200 baud (Voice AI Gemini dùng mic/loa web)' },
+        { key: 'D7',    label: 'D7',  active: '#c084fc', desc: 'Chân số 10 Phải: D7 (GPIO13) — Relay 2 Đỏ Opto (Jumper H) Nguồn 5V PAM8403 (speaker_amp chỉ là công tắc thủ công, KHÔNG dùng phát giọng nói/TTS)' },
+        { key: 'D8',    label: 'D8',  active: '#f43f5e', desc: 'Chân số 11 Phải: D8 (GPIO15) — Còi báo động 5V qua R9 10kΩ kéo xuống GND, R10 1kΩ → Q1 S8050 (NPN), Còi(+)→5V, Còi(-)→Q1.C, D2 1N4007 dập xung (chỉ báo động & tự ngắt an toàn sau 30s khi ngoại tuyến)' },
+        { key: 'RX',    label: 'RX',  active: null,      desc: 'Chân số 12 Phải: RX (GPIO3) — Serial Debug 115200 baud (Giọng nói trực tuyến chỉ dùng micro/loa Web & App)' },
         { key: 'TX',    label: 'TX',  active: null,      desc: 'Chân số 13 Phải: TX' },
         { key: 'GND_R2',label: 'GND', active: null,      desc: 'Chân số 14 Phải: GND' },
         { key: 'V33_R2',label: '3V3', active: null,      desc: 'Chân số 15 Phải: 3V3' }
@@ -1266,7 +1266,7 @@
         if (r2Led) r2Led.setAttribute('fill', ampOn ? '#ef4444' : '#450a0a');
         if (spkLed) spkLed.setAttribute('fill', ampOn ? '#22c55e' : '#334155');
         if (pwrTxt) {
-          pwrTxt.textContent = ampOn ? 'NGUỒN PAM8403: ĐANG BẬT (D7 ON)' : 'NGUỒN PAM8403: ĐANG TẮT (Tự bật khi phát chuông)';
+          pwrTxt.textContent = ampOn ? 'NGUỒN PAM8403: ĐANG BẬT (D7 ON)' : 'NGUỒN PAM8403: ĐANG TẮT (Công tắc thủ công D7)';
           pwrTxt.setAttribute('fill', ampOn ? '#4ade80' : '#94a3b8');
         }
       }
@@ -1312,6 +1312,21 @@
       const btnReconnect = document.getElementById('btnReconnectWokwi');
       if (btnReconnect) {
         btnReconnect.style.display = window._wokwiServerConnected ? 'none' : 'inline-flex';
+      }
+
+      const statusLedOn = !window._wokwiServerConnected;
+      const statusLedDot = document.getElementById('wokwiStatusLedDot');
+      const statusLedState = document.getElementById('wokwiStatusLedState');
+      const statusLedPill = document.getElementById('wokwiStatusLedPill');
+      if (statusLedDot) statusLedDot.classList.toggle('is-on', statusLedOn);
+      if (statusLedPill) {
+        statusLedPill.textContent = statusLedOn ? 'SÁNG (MẤT KẾT NỐI)' : 'TẮT (ĐÃ KẾT NỐI)';
+        statusLedPill.classList.toggle('is-on', statusLedOn);
+      }
+      if (statusLedState) {
+        statusLedState.textContent = statusLedOn
+          ? 'LED đỏ D4 đang sáng liên tục (mất Wi-Fi/Server).'
+          : 'LED đỏ D4 đang tắt (Wi-Fi và máy chủ ổn định).';
       }
 
       const btnSrv = document.getElementById('btnWokwiServerMode');
@@ -1447,7 +1462,7 @@
       if (r2Led) r2Led.setAttribute('fill', ampOn ? '#ef4444' : '#450a0a');
       if (spkLed) spkLed.setAttribute('fill', ampOn ? '#22c55e' : '#334155');
       if (pwrTxt) {
-        pwrTxt.textContent = ampOn ? 'NGUỒN PAM8403: ĐANG BẬT (D7 ON)' : 'NGUỒN PAM8403: ĐANG TẮT (Tự bật khi phát chuông)';
+        pwrTxt.textContent = ampOn ? 'NGUỒN PAM8403: ĐANG BẬT (D7 ON)' : 'NGUỒN PAM8403: ĐANG TẮT (Công tắc thủ công D7)';
         pwrTxt.setAttribute('fill', ampOn ? '#4ade80' : '#94a3b8');
       }
 
@@ -1857,30 +1872,10 @@
     }
 
     function testSpeakerChimeDemo() {
-      const r2Led = document.getElementById('relay2_act_led');
-      const spkLed = document.getElementById('hw_spk_led');
-      const spkCone = document.getElementById('hw_spk_cone');
-      const pwrTxt = document.getElementById('pam8403_pwr_txt');
-      if (r2Led) r2Led.setAttribute('fill', '#ef4444');
-      if (spkLed) spkLed.setAttribute('fill', '#22c55e');
-      if (spkCone) spkCone.setAttribute('stroke', '#a855f7');
-      if (pwrTxt) {
-        pwrTxt.textContent = 'NGUỒN PAM8403: TỰ BẬT PHÁT CHUÔNG (D7 + D3)';
-        pwrTxt.setAttribute('fill', '#4ade80');
-      }
-      playHardwareSpeakerTone(1);
-      logSerial('[PAM8403 D7+D3] Relay 2 tự bật nguồn 5V -> phát chuông PWM trên D3 -> tự ngắt sau 1.5s.', 'cmd');
-      setTimeout(() => {
-        if (devState.speaker_amp !== 'ON') {
-          if (r2Led) r2Led.setAttribute('fill', '#450a0a');
-          if (spkLed) spkLed.setAttribute('fill', '#334155');
-          if (pwrTxt) {
-            pwrTxt.textContent = 'NGUỒN PAM8403: ĐANG TẮT (Tự bật khi phát chuông)';
-            pwrTxt.setAttribute('fill', '#94a3b8');
-          }
-        }
-        if (spkCone) spkCone.setAttribute('stroke', '#64748b');
-      }, 1500);
+      logSerial(
+        '[PAM8403 D7/D3] Đã gỡ chuông tự động: giọng nói trực tuyến chỉ dùng micro/loa Web & App; speaker_amp (D7) chỉ là công tắc thủ công, KHÔNG phát giọng nói/TTS.',
+        'warn'
+      );
     }
 
     let RAW_ESP8266_INO = '';

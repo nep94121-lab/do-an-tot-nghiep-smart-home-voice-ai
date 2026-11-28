@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "source": "hardware/wiring_contract.py",
-  "contract_sha256": "3d880a811c018df8ad241c0fb50123b4720292b6b1b76a9e354ae3cf15e04a23",
+  "contract_sha256": "1462118796c9dfbe6a4196b888b60d6785302fa120d047d2caaee6eec2954ed1",
   "counts": {
     "wires": 40,
     "hub_wires": 36,
@@ -10,7 +10,7 @@
     "modules": 14,
     "authoritative_14_modules": 14,
     "authoritative_core_boards": 2,
-    "firmware_pins": 10,
+    "firmware_pins": 11,
     "protection_components": 11,
     "onboard_passives": 23,
     "component_dimensions": 26
@@ -1527,8 +1527,8 @@
       "color_hex": "#CA8A04",
       "wire_type": "Dupont 1x2 F-F",
       "wire_type_vi": "Dây Dupont 1x2 Cái–Cái",
-      "fw_ref": "esp8266_smarthome.ino:55",
-      "notes": "Active-HIGH through on-board 220R series resistor R1; also enroll_blink",
+      "fw_ref": "esp8266_smarthome.ino:89",
+      "notes": "Active-HIGH through on-board 220R series resistor R1 (dedicated offline status LED is D4 on SD3/GPIO10)",
       "power_gnd_note_vi": "Đấu Active-HIGH qua điện trở hạn dòng R1 220Ω trên PCB Hub; gắn trên vách giữa P06 bằng vòng giữ SUP17.",
       "instruction_vi": "Cắm trực tiếp từ chân J4.1 (LED_LR_D0) trên PCB Hub tới chân Anode (+) của Đèn LED 5mm Phòng khách (D0 · J4) (nối về D0 (U2.1) via R1 220R, GPIO16) bằng dây màu Vàng (chiều dài thực tế ~21.16 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d0_living",
@@ -3182,8 +3182,8 @@
       "color_hex": "#0891B2",
       "wire_type": "Dupont 1x3 F-F",
       "wire_type_vi": "Dây Dupont 1x3 Cái–Cái",
-      "fw_ref": "esp8266_smarthome.ino:62,71",
-      "notes": "Active-HIGH trigger (SPEAKER_RELAY_ACTIVE_LOW=false); auto-off 1.5s after chime",
+      "fw_ref": "esp8266_smarthome.ino:96,105",
+      "notes": "Active-HIGH trigger (SPEAKER_RELAY_ACTIVE_LOW=false); manual switch only (never auto-turns on for voice/TTS/chime)",
       "power_gnd_note_vi": "Kích mức CAO (Active-HIGH, đặt jumper Rơ-le 2 về H); tự ngắt sau 1,5 giây khi phát chuông xong.",
       "instruction_vi": "Cắm trực tiếp từ chân J9.3 (RLY2_AMP_D7) trên PCB Hub tới chân IN của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về D7 (U2.10), GPIO13) bằng dây màu Xanh lơ (chiều dài thực tế ~6.26 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d3_d7_speaker",
@@ -3667,8 +3667,8 @@
       "color_hex": "#94A3B8",
       "wire_type": "Dupont 1x2 F-F",
       "wire_type_vi": "Dây Dupont 1x2 Cái–Cái",
-      "fw_ref": "esp8266_smarthome.ino:58,166-184",
-      "notes": "DC-blocked (C4 10uF) & RC-attenuated (R5/R6 2.2k, C5 10nF) audio; R4 10k pull-up + IDLE=INPUT for boot safety",
+      "fw_ref": "esp8266_smarthome.ino:92,996",
+      "notes": "Reserved DC-blocked (C4 10uF) & RC-attenuated (R5/R6 2.2k, C5 10nF) audio path; R4 10k pull-up + kept INPUT for boot safety (no auto chime)",
       "power_gnd_note_vi": "Qua tụ chặn DC C4 10µF 16V, cầu R5/R6 2.2kΩ, C5 10nF và R4 10kΩ kéo lên 3.3V (chân D3 ở chế độ INPUT khi nghỉ).",
       "instruction_vi": "Cắm trực tiếp từ chân J12.1 (AUDIO_D3) trên PCB Hub tới chân L (Audio In) của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về D3 (U2.4) via C4/R5/R6/C5, GPIO0) bằng dây màu Trắng (chiều dài thực tế ~13.08 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d3_d7_speaker",
@@ -5248,8 +5248,8 @@
       "color_hex": "#CA8A04",
       "wire_type": "Dupont 1x3 F-F",
       "wire_type_vi": "Dây Dupont 1x3 Cái–Cái",
-      "fw_ref": "esp8266_smarthome.ino:60,412",
-      "notes": "Digital clap/loud-sound interrupt (RISING edge, debounce >= 400ms)",
+      "fw_ref": "esp8266_smarthome.ino:94,1013",
+      "notes": "Digital clap/loud-sound interrupt ONLY (RISING edge, debounce >= 400ms; no voice recording/streaming)",
       "power_gnd_note_vi": "Ngõ vào số 3.3V bắt xung vỗ tay/tiếng động (ngắt sườn lên, chống dội ≥400ms).",
       "instruction_vi": "Cắm trực tiếp từ chân J15.3 (KY037_D5) trên PCB Hub tới chân DO của Cảm biến âm thanh KY-037/KY-038 (D5 · J15) (nối về D5 (U2.8), GPIO14) bằng dây màu Vàng (chiều dài thực tế ~11.80 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d5_ky037",
@@ -5760,6 +5760,13 @@
       "gpio": "ADC0",
       "gpio_num": -1,
       "hub_signal": "SOIL_A0 / J14"
+    },
+    {
+      "macro": "PIN_STATUS_LED",
+      "nodemcu_pin": "SD3",
+      "gpio": "GPIO10",
+      "gpio_num": 10,
+      "hub_signal": "SD3_STATUS_LED / D4+R11 (on-board)"
     }
   ],
   "protection_components": [

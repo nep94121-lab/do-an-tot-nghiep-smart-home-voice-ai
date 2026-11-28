@@ -1724,7 +1724,13 @@
             pcm16k_b64: pcm16k_b64 || undefined,
             transcript: spokenInSheet || undefined,
             is_live_mic: true,
+            from_voice: true,
           });
+          if (cmdData && (cmdData.ignored === true || (cmdData.silent === true && cmdData.wake_word_required === true))) {
+            setMobileVoiceButtonsVisualState(false);
+            closeVoiceBottomSheet();
+            return;
+          }
           if (cmdData && cmdData.speaker_name) {
             roleName = cmdData.speaker_name;
           }
@@ -2593,6 +2599,64 @@
       }
     }
 
+    const MOBILE_WAKE_IDLE_BADGE = "Gọi 'Jeb' + lệnh";
+    const MOBILE_WAKE_IDLE_SUB = 'VD: "Jeb, bật đèn phòng khách"';
+    const MOBILE_WAKE_ACTIVE_SUB = "Nói tiếp không cần lặp lại 'Jeb'";
+    let mobileWakeFollowupTimer = null;
+    let mobileWakeFollowupEndMs = 0;
+
+    function renderMobileWakeWordIndicator(active, remainingSec = 0) {
+      const secs = Math.max(0, Math.ceil(Number(remainingSec || 0)));
+      const isOpen = Boolean(active) && secs > 0;
+      const badgeTxt = isOpen ? `Jeb đang lắng nghe (${secs}s)` : MOBILE_WAKE_IDLE_BADGE;
+      const subTxt = isOpen ? MOBILE_WAKE_ACTIVE_SUB : MOBILE_WAKE_IDLE_SUB;
+      const pairs = [
+        ['mobileWakeWordHint', 'mobileWakeWordBadge', 'mobileWakeWordSub'],
+        ['mobileSheetWakeWordHint', 'mobileSheetWakeWordBadge', 'mobileSheetWakeWordSub'],
+      ];
+      for (const [hintId, badgeId, subId] of pairs) {
+        const hintEl = document.getElementById(hintId);
+        const badgeEl = document.getElementById(badgeId);
+        const subEl = document.getElementById(subId);
+        if (hintEl) {
+          hintEl.classList.toggle('is-active', isOpen);
+          hintEl.setAttribute('data-wake-active', isOpen ? 'true' : 'false');
+        }
+        if (badgeEl) badgeEl.textContent = badgeTxt;
+        if (subEl) subEl.textContent = subTxt;
+      }
+    }
+
+    function updateMobileWakeWordIndicator(active, followupSec = 0) {
+      if (mobileWakeFollowupTimer) {
+        clearInterval(mobileWakeFollowupTimer);
+        mobileWakeFollowupTimer = null;
+      }
+      const secs = Math.max(0, Math.ceil(Number(followupSec || 0)));
+      if (!active || secs <= 0) {
+        mobileWakeFollowupEndMs = 0;
+        renderMobileWakeWordIndicator(false, 0);
+        return;
+      }
+      mobileWakeFollowupEndMs = Date.now() + secs * 1000;
+      renderMobileWakeWordIndicator(true, secs);
+      mobileWakeFollowupTimer = setInterval(() => {
+        const remMs = mobileWakeFollowupEndMs - Date.now();
+        const remSec = Math.ceil(remMs / 1000);
+        if (remSec <= 0) {
+          clearInterval(mobileWakeFollowupTimer);
+          mobileWakeFollowupTimer = null;
+          mobileWakeFollowupEndMs = 0;
+          renderMobileWakeWordIndicator(false, 0);
+        } else {
+          renderMobileWakeWordIndicator(true, remSec);
+        }
+      }, 1000);
+    }
+    if (typeof window !== 'undefined') {
+      window.updateMobileWakeWordIndicator = updateMobileWakeWordIndicator;
+    }
+
     let mobileMicPcmChunks = [];
     let mobileSpeechRec = null;
     let mobileSpeechTranscript = '';
@@ -2616,7 +2680,6 @@
           const cleaned = combined.trim();
           if (cleaned) {
             mobileSpeechTranscript = cleaned;
-            showPwaVoiceResults(cleaned, 'Đang nghe...');
           }
         };
         mobileSpeechRec.onerror = () => {};
@@ -2919,7 +2982,7 @@
             res = await fetch('/api/voice_command', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload || {}),
+              body: JSON.stringify(Object.assign({ from_voice: true }, payload || {})),
             });
             if (res) break;
           } catch (fErr) {
@@ -2928,6 +2991,15 @@
         }
         if (!res) throw lastFetchErr || new Error('fetch_failed');
         const data = await res.json().catch(() => ({}));
+        if (data.ignored === true || (data.silent === true && data.wake_word_required === true)) {
+          if (badge) badge.textContent = 'Sẵn sàng';
+          return data;
+        }
+        if (typeof data.wake_followup_sec === 'number') {
+          updateMobileWakeWordIndicator(data.wake_followup_sec > 0, data.wake_followup_sec);
+        } else if (data.wake_closed_window === true) {
+          updateMobileWakeWordIndicator(false, 0);
+        }
         const saidText = data.recognized_text || (payload && payload.transcript) || 'Khẩu lệnh giọng nói';
         if (data.cancelled === true) {
           const cancelReply = data.exact_spoken_reply || data.reply || 'Đã hủy.';
@@ -3074,6 +3146,7 @@
             pcm16k_b64: pcm16k_b64 || undefined,
             transcript: transcriptHint || undefined,
             is_live_mic: true,
+            from_voice: true,
           });
         }
         return;
@@ -3221,8 +3294,9 @@
       }
     }
 
-    async function executeMobileCommand(text) {
+    async function executeMobileCommand(text, options = {}) {
       const badge = document.getElementById('voiceStateBadge');
+      const fromVoice = Boolean(options === true || (options && options.fromVoice === true));
       if (!mobileLoggedIn) {
         const msg = 'Vui lòng đăng nhập trước khi sử dụng điều khiển giọng nói.';
         if (badge) badge.textContent = 'Chưa đăng nhập';
@@ -3231,15 +3305,41 @@
         openMobileLoginGate(true);
         return { ok: false, error: msg };
       }
-      showPwaVoiceResults(text, 'Đang xử lý...');
-      if (badge) badge.textContent = 'Đang xử lý';
+      const prevBadgeText = badge ? badge.textContent : '';
+      const saidEl = document.getElementById('userSaidText');
+      const replyEl = document.getElementById('aiReply');
+      const emptyEl = document.getElementById('pwaVoiceEmpty');
+      const resBox = document.getElementById('pwaVoiceResults');
+      const prevSaid = saidEl ? saidEl.textContent : '';
+      const prevReply = replyEl ? replyEl.textContent : '';
+      const prevEmptyHidden = emptyEl ? emptyEl.hidden : true;
+      const prevResHidden = resBox ? resBox.hidden : true;
+      if (!fromVoice) {
+        showPwaVoiceResults(text, 'Đang xử lý...');
+        if (badge) badge.textContent = 'Đang xử lý';
+      }
       try {
         const res = await fetch('/api/text_command', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, from_voice: fromVoice }),
         });
         const data = await res.json().catch(() => ({}));
+        if (data.ignored === true || (data.silent === true && data.wake_word_required === true)) {
+          if (!fromVoice) {
+            if (saidEl) saidEl.textContent = prevSaid;
+            if (replyEl) replyEl.textContent = prevReply;
+            if (emptyEl) emptyEl.hidden = prevEmptyHidden;
+            if (resBox) resBox.hidden = prevResHidden;
+          }
+          if (badge) badge.textContent = prevBadgeText || 'Sẵn sàng';
+          return data;
+        }
+        if (typeof data.wake_followup_sec === 'number') {
+          updateMobileWakeWordIndicator(data.wake_followup_sec > 0, data.wake_followup_sec);
+        } else if (data.wake_closed_window === true) {
+          updateMobileWakeWordIndicator(false, 0);
+        }
         if (data.requires_confirmation === true && res.status !== 401 && data.authorized !== false && !data.rbac_blocked) {
           const confirmReply = data.exact_spoken_reply || data.prompt_question || data.reply || 'Bạn xác nhận thực hiện nhé?';
           showPwaVoiceResults(text, confirmReply);
@@ -4037,6 +4137,15 @@
             }
             addLog(`${msg.device_name || devId}: ${nextSt}`, 'device');
           }
+        }
+        if (msg.type === 'wake_status') {
+          const isWakeActive = Boolean(msg.active);
+          const followupSec = Number(msg.followup_sec || 0);
+          updateMobileWakeWordIndicator(isWakeActive && followupSec > 0, followupSec);
+          return;
+        }
+        if (msg.type === 'wake_ignored') {
+          return;
         }
         if (msg.type === 'input_transcription') {
           showPwaVoiceResults(msg.full_text, null);

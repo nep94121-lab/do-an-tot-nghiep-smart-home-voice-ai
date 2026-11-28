@@ -180,7 +180,7 @@
                 <small class="sensor-meter-sub" id="sensorSoundSub">DO D5 (GPIO 14) · 0 sự kiện</small>
               </div>
             </div>
-            <p class="sensor-note" id="sensorMicNote">Gemini Voice AI sử dụng micro &amp; loa thiết bị/web; cảm biến KY-037 (DO chân D5) phát hiện vỗ tay hoặc tiếng động lớn.</p>
+            <p class="sensor-note" id="sensorMicNote">Giọng nói trực tuyến dùng micro &amp; loa web/ứng dụng (gọi &quot;Jeb&quot;); cảm biến KY-037 (DO chân D5) chỉ phát hiện vỗ tay hoặc tiếng động lớn; nguồn mạch loa PAM8403 (D7) là công tắc thủ công.</p>
           </section>
         </div>
 
@@ -188,6 +188,10 @@
           <section class="panel voice" aria-labelledby="voice-title">
             <div class="panel-head">
               <h2 id="voice-title">Giọng nói</h2>
+            </div>
+            <div id="wakeWordHint" class="wake-word-hint" role="status" aria-live="polite">
+              <span class="wake-badge" id="wakeWordBadge">Gọi 'Jeb' + lệnh</span>
+              <span class="wake-sub" id="wakeWordSub">VD: "Jeb, bật đèn phòng khách"</span>
             </div>
             <div id="voiceLockoutNotice" class="lockout-note" hidden></div>
             <div class="voice-actions">

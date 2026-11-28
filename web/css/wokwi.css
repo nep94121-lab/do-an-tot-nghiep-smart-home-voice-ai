@@ -1186,4 +1186,88 @@
     [data-theme="dark"] .serial-line.ir {
       color: #7dd3fc;
     }
+
+    /* Dedicated Disconnect Status LED Card (D4 Red 5mm + R11 220R on SD3 / GPIO10) */
+    .status-led-card {
+      margin-top: 12px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .status-led-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-led-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-led-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #450a0a;
+      border: 1.5px solid #991b1b;
+      flex: none;
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .status-led-dot.is-on {
+      background: #ef4444;
+      border-color: #fca5a5;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+    }
+
+    .status-led-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--line);
+    }
+
+    .status-led-pill.is-on {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    .status-led-state {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .status-led-meta {
+      display: grid;
+      gap: 4px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.45;
+      padding-top: 6px;
+      border-top: 1px solid var(--line);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .status-led-pill.is-on {
+        background: rgba(239, 68, 68, 0.18);
+        color: #fca5a5;
+        border-color: rgba(248, 113, 113, 0.45);
+      }
+    }
+
+    [data-theme="dark"] .status-led-pill.is-on {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.45);
+    }
   

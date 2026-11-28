@@ -226,7 +226,7 @@
             <small class="muted" id="mobileDisplaySoundMeta">DO D5 · 0 sự kiện</small>
           </div>
         </div>
-        <p class="sensor-note muted" id="mobileSensorMicNote">Gemini Voice AI dùng micro &amp; loa web/thiết bị; cảm biến KY-037 (DO chân D5) phát hiện vỗ tay hoặc tiếng động lớn.</p>
+        <p class="sensor-note muted" id="mobileSensorMicNote">Giọng nói trực tuyến dùng micro &amp; loa web/ứng dụng (gọi &quot;Jeb&quot;); cảm biến KY-037 (DO chân D5) chỉ phát hiện vỗ tay hoặc tiếng động lớn; nguồn mạch loa PAM8403 (D7) là công tắc thủ công.</p>
       </section>
 
       <!-- Thẻ 3: Trạng thái an toàn (Cửa chính & Còi báo động) -->
@@ -395,7 +395,11 @@
           <h2 id="voice-title">Trạng thái</h2>
           <span class="muted" id="voiceStateBadge">Chưa đăng nhập</span>
         </div>
-        <p class="muted" style="margin-bottom:12px;">Nói qua micro thiết bị để điều khiển nhà (Gemini Voice AI dùng micro &amp; loa web/thiết bị).</p>
+        <div id="mobileWakeWordHint" class="wake-word-hint" role="status" aria-live="polite">
+          <span class="wake-badge" id="mobileWakeWordBadge">Gọi 'Jeb' + lệnh</span>
+          <span class="wake-sub" id="mobileWakeWordSub">VD: "Jeb, bật đèn phòng khách"</span>
+        </div>
+        <p class="muted" style="margin-bottom:12px;">Nói qua micro thiết bị để điều khiển nhà (giọng nói trực tuyến dùng micro &amp; loa web/ứng dụng).</p>
 
         <div id="pwaVoiceEmpty" class="muted" style="padding:10px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-bottom:12px;">Chưa có lệnh</div>
 
@@ -716,6 +720,10 @@
         <svg class="icon"><use href="#i-close"/></svg>
       </button>
     </div>
+    <div id="mobileSheetWakeWordHint" class="wake-word-hint wake-word-hint-sheet" role="status" aria-live="polite">
+      <span class="wake-badge" id="mobileSheetWakeWordBadge">Gọi 'Jeb' + lệnh</span>
+      <span class="wake-sub" id="mobileSheetWakeWordSub">VD: "Jeb, bật đèn phòng khách"</span>
+    </div>
     <div class="wavecircle">
       <svg class="icon" style="width:28px;height:28px;"><use href="#i-mic"/></svg>
     </div>
@@ -734,8 +742,8 @@
       <i style="height:16px"></i>
     </div>
     <p class="timer" id="mobileVoiceTimer"><span id="mobileVoiceTimerCur">00:00</span> <span id="mobileVoiceTimerTotal">/ 00:05</span></p>
-    <p class="muted" id="mobileVoiceSubPrompt" style="text-align:center;font-size:13px;">Nói lệnh điều khiển thiết bị trong nhà</p>
-    <div class="phrase" id="mobileVoicePhrase">"Mở cửa chính cho tôi."</div>
+    <p class="muted" id="mobileVoiceSubPrompt" style="text-align:center;font-size:13px;">Gọi &quot;Jeb&quot; kèm lệnh điều khiển thiết bị trong nhà</p>
+    <div class="phrase" id="mobileVoicePhrase">"Jeb, bật đèn phòng khách."</div>
     <div class="actions" id="mobileVoiceSheetActions" style="display:grid;gap:10px;margin-top:16px;">
       <button type="button" class="btn primary wide" id="mobileBtnVoiceSheetStop" onclick="stopVoiceRecording()">Dừng thu</button>
       <button type="button" class="btn secondary wide" id="mobileBtnVoiceSheetCancel" onclick="closeVoiceBottomSheet()">Hủy</button>
