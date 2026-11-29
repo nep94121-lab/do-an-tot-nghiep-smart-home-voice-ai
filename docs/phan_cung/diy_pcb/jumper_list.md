@@ -1,4 +1,4 @@
-# Danh Sách Dây Nhảy Mặt Trên (Top-Side Wire Jumpers — SmartHome Hub DIY v3.0)
+# Danh Sách Dây Nhảy Mặt Trên (Top-Side Wire Jumpers — SmartHome Hub DIY v3.1)
 
 - **Tổng số dây nhảy**: **7 dây (`JP1..JP7` / ký hiệu silkscreen `J-1..J-7`)**.
 - **Đặc điểm tối ưu hóa mạch 1 lớp**: **0 dây nhảy trên GND** (vòng GND khép kín hoàn toàn trên `B.Cu`) và **0 dây nhảy trên toàn bộ 17 đường tín hiệu GPIO/Audio/Sensor/LED trạng thái**. Cả 7 dây nhảy đều nằm trên 2 đường nguồn `+3.3V` (3 dây) và `+5V` (4 dây), giúp kiểm tra thông mạch nguồn cực nhanh và chống nhiễu tín hiệu.

@@ -1,4 +1,4 @@
-# Bảng Lỗ Khoan PCB Một Lớp DIY (SmartHome Hub v3.0 — 100 × 80 mm)
+# Bảng Lỗ Khoan PCB Một Lớp DIY (SmartHome Hub v3.1 — 100 × 80 mm)
 
 - **Gốc tọa độ `(0.00, 0.00)`**: Góc **dưới-trái (lower-left)** của bo mạch khi nhìn từ mặt trên (mặt cắm linh kiện `F.SilkS`), trục `+X` sang phải (`0..100 mm`), trục `+Y` hướng lên (`0..80 mm`).
 - **Tổng số lỗ khoan**: **135 lỗ**, gom gọn đúng **4 cỡ mũi khoan** (`0.9 mm`, `1.1 mm`, `1.3 mm`, `3.2 mm`).

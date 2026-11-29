@@ -5,13 +5,13 @@
       "Application": "Pcbnew",
       "Version": "10.0.6"
     },
-    "CreationDate": "2026-11-29T03:10:11+07:00"
+    "CreationDate": "2026-11-29T23:28:26+07:00"
   },
   "GeneralSpecs": {
     "ProjectId": {
       "Name": "smarthome_hub",
       "GUID": "736d6172-7468-46f6-9d65-5f6875622e6b",
-      "Revision": "3.0-DIY"
+      "Revision": "3.1-DIY"
     },
     "Size": {
       "X": 100.15,
