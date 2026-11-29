@@ -316,7 +316,7 @@ def _abort_external_fonts(page):
         page.route("https://fonts.googleapis.com/**", lambda route: route.abort())
         page.route("https://fonts.gstatic.com/**", lambda route: route.abort())
         page.route("**/static/models/**", lambda route: route.abort())
-        page.route("**/house3d.js", lambda route: route.fulfill(
+        page.route("**/house3d.js*", lambda route: route.fulfill(
             status=200,
             content_type="application/javascript",
             body="window.SmartHome3D = new Proxy({}, { get: () => () => {} });",

@@ -278,9 +278,9 @@ def build_front_matter(rb: ReportBuilder, assets_dir: pathlib.Path | None = None
         space_after=4,
     )
     rb.add_para(
-        "Về phần cứng, em thiết kế sơ đồ nguyên lý và bo mạch PCB Hub trung tâm DIY v3 (1 lớp, 100 × 80 mm) "
+        "Về phần cứng, em thiết kế sơ đồ nguyên lý và bo mạch PCB Hub trung tâm DIY v3.1 (1 lớp, 100 × 80 mm) "
         "dùng NodeMCU ESP8266 điều khiển 6 thiết bị chấp hành và đọc 3 cảm biến, tích hợp sẵn linh kiện lọc "
-        "nguồn và bảo vệ trên mạch để thay thế breadboard, kèm khung vỏ mô hình dạng mô-đun in 3D gọn gàng.",
+        "nguồn, bảo vệ và LED đỏ D4 báo mất kết nối trên mạch để thay thế breadboard, kèm khung vỏ mô hình dạng mô-đun in 3D gọn gàng.",
         space_after=4,
     )
     rb.add_para(
@@ -358,7 +358,7 @@ def build_front_matter(rb: ReportBuilder, assets_dir: pathlib.Path | None = None
         "Ở phần điện tử, NodeMCU ESP8266 v2 điều khiển 6 thiết bị chấp hành (2 đèn đấu Active-LOW tránh bật "
         "nhầm khi khởi động, cửa chính servo SG90, bơm 5V và mạch loa PAM8403 qua relay, còi 5V lái qua "
         "transistor S8050) cùng 3 cảm biến 3,3V (DHT11, độ ẩm đất YL-69/LM393, âm thanh KY-037). Toàn bộ linh "
-        "kiện lọc nguồn và bảo vệ được tích hợp trên mạch in PCB Hub DIY v3 một lớp 100 × 80 mm (0 lỗi ERC, "
+        "kiện lọc nguồn, bảo vệ và LED trạng thái D4 (SD3/GPIO10) được tích hợp trên mạch in PCB Hub DIY v3.1 một lớp 100 × 80 mm (53 footprints / 49 linh kiện hàn, 0 lỗi ERC, "
         "0 lỗi DRC trong KiCad), thay thế breadboard với dây nối dưới 30 cm. Khung vỏ mô hình cũng được thiết "
         "kế dạng mô-đun in 3D lắp ghép gọn gàng để cố định thiết bị khi trình diễn.",
         space_after=4,
@@ -374,7 +374,7 @@ def build_front_matter(rb: ReportBuilder, assets_dir: pathlib.Path | None = None
     rb.add_para(
         "Giao diện Web 3D (Three.js), trang mô phỏng mạch đấu nối và ứng dụng Android (Kotlin) đã hoàn thiện "
         "và vượt qua các kịch bản kiểm thử tự động. Bước tiếp theo để chạy thực nghiệm trên mô hình thật là "
-        "gia công, hàn lắp bo mạch PCB Hub DIY v3 và cấp nguồn 5V 2A cho hệ thống.",
+        "gia công, hàn lắp bo mạch PCB Hub DIY v3.1 và cấp nguồn 5V 2A cho hệ thống.",
         space_after=4,
     )
     _add_signature_block(rb, "SINH VIÊN THỰC HIỆN", "NGUYỄN TUẤN ANH", highlight_name=False)

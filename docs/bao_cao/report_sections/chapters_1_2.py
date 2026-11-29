@@ -64,9 +64,9 @@ def build_chapter_1(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
         "nhiệt độ – độ ẩm không khí DHT11, độ ẩm đất LM393/YL-69 và cảm biến âm thanh KY-037."
     )
     rb.add_para(
-        "Về mạch điện tử, mục tiêu của em là loại bỏ hoàn toàn bảng cắm thử bằng cách thiết kế bo mạch trung tâm PCB Hub DIY v3 một lớp "
-        "(kích thước 100 × 80 × 1,6 mm) đi dây trực tiếp tới các khối thiết bị và cảm biến theo hợp đồng 10 chân cố định. Bo mạch tích hợp đầy đủ "
-        "9 tụ lọc nguồn (C1–C9), 2 diode dập xung ngược 1N4007 (D1, D2) và mạch lái transistor S8050 cho tải bơm, bảo đảm không còn lỗi nguyên lý (ERC) "
+        "Về mạch điện tử, mục tiêu của em là loại bỏ hoàn toàn bảng cắm thử bằng cách thiết kế bo mạch trung tâm PCB Hub DIY v3.1 một lớp "
+        "(kích thước 100 × 80 × 1,6 mm, 53 footprints / 49 linh kiện hàn) đi dây trực tiếp tới các khối thiết bị và cảm biến theo hợp đồng chân cố định (10 chân thiết bị/cảm biến + 1 chân LED trạng thái SD3/GPIO10). Bo mạch tích hợp đầy đủ "
+        "9 tụ lọc nguồn (C1–C9), 2 diode dập xung ngược 1N4007 (D1, D2), LED báo mất kết nối D4 + R11 220 Ω và mạch lái transistor S8050 cho tải còi, bảo đảm không còn lỗi nguyên lý (ERC) "
         "hay lỗi mạch in (DRC) và tránh xung đột các chân khởi động của ESP8266. Bên cạnh phần mạch điện, em cũng thiết kế thêm một vỏ mô hình nhà in 3D "
         "làm khung bảo vệ và gá lắp cố định các cảm biến, đèn, cửa và máy bơm cho gọn gàng khi thử nghiệm."
     )
