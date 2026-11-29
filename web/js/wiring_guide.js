@@ -73,6 +73,112 @@
       .replace(/'/g, "&#39;");
   }
 
+  const STATUS_LED_CIRCUIT_SPEC = Object.freeze({
+    stepKey: "sd3_status_led",
+    titleVi: "Mạch LED đỏ báo mất kết nối D4 + R11 trên PCB Hub DIY v3.1",
+    pinLabel: "U1.4 · SD3 (GPIO10)",
+    resistorRef: "R11",
+    resistorValue: "220 Ω",
+    resistorPackage: "1/4W Axial (DIN0207)",
+    resistorNet: "SD3_STATUS_LED ↔ STATUS_LED_A",
+    ledRef: "D4",
+    ledSilk: "D4 STS",
+    ledValue: "LED Đỏ 5 mm THT",
+    ledNets: "A=STATUS_LED_A, K=GND",
+    mode: "Active-HIGH · Flash DIO",
+    behaviorVi: "Sáng liên tục khi boot, mất Wi-Fi/Server hoặc phát SoftAP; tắt khi Wi-Fi và máy chủ cùng ổn định.",
+    distinctionVi:
+      "Phân biệt quan trọng: D4 trên PCB là linh kiện LED đỏ 5 mm (silk D4 STS) nối chân SD3/GPIO10 (U1.4), KHÁC HOÀN TOÀN chân NodeMCU D4/GPIO2 (U2.5) điều khiển Đèn phòng ngủ (J5, Active-LOW).",
+  });
+
+  function renderStatusLedCircuitSvg(options) {
+    const opts = options || {};
+    const compact = Boolean(opts.compact);
+    const svgStyle = compact
+      ? "display:block;width:100%;height:auto;border-radius:8px;background:#0f172a;border:1px solid #334155;"
+      : "display:block;width:100%;max-width:680px;height:auto;border-radius:10px;background:#0f172a;border:1px solid #334155;";
+    return `
+      <svg class="wg-status-led-svg" viewBox="0 0 640 166" role="img" aria-label="Sơ đồ mạch LED trạng thái ngoại tuyến D4 + R11 trên PCB Hub DIY v3.1: U1.4 SD3/GPIO10 qua R11 220 Ω tới D4 Anode (+) LED Đỏ 5 mm silk D4 STS tới Cathode (−) và GND, Active-HIGH, flash DIO" style="${svgStyle}">
+        <rect x="0" y="0" width="640" height="166" rx="8" fill="#0f172a"/>
+        <text x="16" y="21" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#fca5a5">MẠCH LED BÁO MẤT KẾT NỐI — PCB HUB DIY v3.1 (HÀN SẴN)</text>
+        <rect x="492" y="8" width="134" height="19" rx="9.5" fill="#7f1d1d" stroke="#ef4444" stroke-width="1"/>
+        <text x="559" y="21" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700" fill="#fee2e2" text-anchor="middle">Active-HIGH · DIO</text>
+
+        <!-- U1.4 SD3/GPIO10 Pin Block -->
+        <rect x="16" y="42" width="134" height="54" rx="7" fill="#1e293b" stroke="#ef4444" stroke-width="1.6"/>
+        <text x="83" y="61" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="#fecaca" text-anchor="middle">U1.4 · SD3</text>
+        <text x="83" y="76" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="600" fill="#f87171" text-anchor="middle">GPIO10 (NodeMCU)</text>
+        <text x="83" y="89" font-family="ui-sans-serif,system-ui,sans-serif" font-size="8.5" fill="#94a3b8" text-anchor="middle">Flash mode: DIO</text>
+
+        <!-- Wire: SD3_STATUS_LED -->
+        <line x1="150" y1="69" x2="212" y2="69" stroke="#ef4444" stroke-width="2.6"/>
+        <circle cx="150" cy="69" r="3.5" fill="#ef4444" stroke="#ffffff" stroke-width="1"/>
+        <text x="181" y="59" font-family="ui-monospace,Consolas,monospace" font-size="8.5" font-weight="700" fill="#fca5a5" text-anchor="middle">SD3_STATUS_LED</text>
+
+        <!-- R11 220 Ohm Axial Resistor -->
+        <rect x="212" y="54" width="84" height="30" rx="5" fill="#1e293b" stroke="#f59e0b" stroke-width="1.6"/>
+        <rect x="224" y="54" width="5" height="30" fill="#ef4444"/>
+        <rect x="234" y="54" width="5" height="30" fill="#ef4444"/>
+        <rect x="244" y="54" width="5" height="30" fill="#92400e"/>
+        <rect x="280" y="54" width="5" height="30" fill="#facc15"/>
+        <text x="254" y="47" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="700" fill="#fde68a" text-anchor="middle">R11 (220 Ω)</text>
+        <text x="254" y="96" font-family="ui-sans-serif,system-ui,sans-serif" font-size="8.5" fill="#cbd5e1" text-anchor="middle">1/4W Axial DIN0207</text>
+
+        <!-- Wire: STATUS_LED_A -->
+        <line x1="296" y1="69" x2="364" y2="69" stroke="#fb923c" stroke-width="2.6"/>
+        <text x="330" y="59" font-family="ui-monospace,Consolas,monospace" font-size="8.5" font-weight="700" fill="#fed7aa" text-anchor="middle">STATUS_LED_A</text>
+
+        <!-- D4 Red 5mm LED (Anode + -> Cathode -) -->
+        <rect x="364" y="40" width="156" height="58" rx="8" fill="#1e293b" stroke="#ef4444" stroke-width="1.6"/>
+        <text x="380" y="56" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" fill="#fca5a5">A(+)</text>
+        <text x="504" y="56" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" fill="#94a3b8" text-anchor="end">K(−)</text>
+        <line x1="364" y1="69" x2="418" y2="69" stroke="#fb923c" stroke-width="2.2"/>
+        <polygon points="418,57 418,81 446,69" fill="#ef4444" stroke="#fecaca" stroke-width="1.4"/>
+        <line x1="448" y1="56" x2="448" y2="82" stroke="#f8fafc" stroke-width="2.4"/>
+        <line x1="448" y1="69" x2="520" y2="69" stroke="#94a3b8" stroke-width="2.2"/>
+        <!-- Light emission arrows -->
+        <path d="M 432 52 L 444 43 M 441 56 L 453 47" stroke="#f87171" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="484" cy="69" r="9" fill="#dc2626" stroke="#fca5a5" stroke-width="1.5"/>
+        <circle cx="481" cy="66" r="2.6" fill="#fecaca"/>
+        <text x="442" y="110" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="700" fill="#fecaca" text-anchor="middle">D4 · LED Đỏ 5 mm · Silk: D4 STS</text>
+
+        <!-- Wire to GND -->
+        <line x1="520" y1="69" x2="578" y2="69" stroke="#94a3b8" stroke-width="2.6"/>
+        <circle cx="520" cy="69" r="3.2" fill="#94a3b8" stroke="#ffffff" stroke-width="0.9"/>
+        <!-- Ground Symbol -->
+        <line x1="578" y1="69" x2="578" y2="82" stroke="#cbd5e1" stroke-width="2.4"/>
+        <line x1="562" y1="82" x2="594" y2="82" stroke="#cbd5e1" stroke-width="2.4"/>
+        <line x1="568" y1="88" x2="588" y2="88" stroke="#cbd5e1" stroke-width="2"/>
+        <line x1="574" y1="94" x2="582" y2="94" stroke="#cbd5e1" stroke-width="1.8"/>
+        <text x="578" y="60" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="700" fill="#e2e8f0" text-anchor="middle">GND</text>
+        <text x="578" y="109" font-family="ui-sans-serif,system-ui,sans-serif" font-size="8.5" fill="#94a3b8" text-anchor="middle">Mass chung</text>
+
+        <!-- Bottom Distinction Banner -->
+        <rect x="16" y="122" width="608" height="32" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="1.1"/>
+        <text x="26" y="135" font-family="ui-sans-serif,system-ui,sans-serif" font-size="9.2" font-weight="700" fill="#fde68a">LƯU Ý PHÂN BIỆT: D4 là linh kiện LED đỏ 5 mm (SD3/GPIO10 · U1.4, sáng khi mất Wi-Fi/Server).</text>
+        <text x="26" y="148" font-family="ui-sans-serif,system-ui,sans-serif" font-size="8.8" fill="#fef3c7">KHÁC HOÀN TOÀN chân NodeMCU D4 (GPIO2 · U2.5) nối tới cổng J5 điều khiển Đèn phòng ngủ (Active-LOW).</text>
+      </svg>
+    `;
+  }
+
+  function renderStatusLedCircuitCard(compact) {
+    const pad = compact ? "8px 10px" : "10px 12px";
+    const margin = compact ? "0 14px 10px" : "0 0 10px";
+    return `
+      <div class="wg-status-led-card" data-wg-circuit="sd3_status_led" style="margin:${margin};padding:${pad};border-radius:10px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;font-size:12px;line-height:1.45;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong style="color:#9a3412;">Mạch trên PCB v3.1: LED đỏ báo mất kết nối D4 + R11 (220 Ω) trên SD3/GPIO10</strong>
+          <span style="font-family:ui-monospace,Consolas,monospace;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">U1.4 SD3 → R11 → D4 → GND</span>
+        </div>
+        ${renderStatusLedCircuitSvg({ compact })}
+        <div style="margin-top:6px;font-size:11.5px;color:#7c2d12;">
+          <strong>Hoạt động:</strong> ${escHtml(STATUS_LED_CIRCUIT_SPEC.behaviorVi)}
+          <span style="display:block;margin-top:2px;"><strong>${escHtml(STATUS_LED_CIRCUIT_SPEC.distinctionVi)}</strong></span>
+        </div>
+      </div>
+    `;
+  }
+
   function isWarningNote(wire) {
     if (!wire) return false;
     const text = `${wire.notes || ""} ${wire.power_gnd_note_vi || ""}`.toLowerCase();
@@ -210,6 +316,12 @@
             <button type="button" class="wg-close-btn" data-wg-action="close-guide" aria-label="Đóng hướng dẫn nối dây">Đóng</button>
           </div>
           <div class="wg-panel-body" data-wg-role="panel-body"></div>
+          <details class="wg-status-led-panel-details" data-wg-role="status-led-circuit" open style="border-top:1px solid var(--line, #e5ebec);padding-top:8px;">
+            <summary style="cursor:pointer;padding:0 14px 6px;font-size:12px;font-weight:600;color:#9a3412;list-style:none;">
+              Sơ đồ mạch hàn sẵn trên PCB v3.1: LED trạng thái D4 + R11 220 Ω (SD3/GPIO10)
+            </summary>
+            ${renderStatusLedCircuitCard(true)}
+          </details>
           <div class="wg-panel-foot">
             <button type="button" class="wg-btn wg-btn-nav" data-wg-action="prev-step">← Trước</button>
             <select class="wg-step-jump" data-wg-action="jump-step" aria-label="Chọn nhanh bước nối dây"></select>
@@ -685,7 +797,7 @@
         const locCls = item.pcb_status === "onboard_pcb" ? "wg-prot-loc-pcb" : "wg-prot-loc-off";
         const isC8C9 = item.ref === "C8" || item.ref === "C9";
         const rowCls = isC8C9 ? ' class="wg-prot-row-highlight"' : "";
-        const newTag = isC8C9 ? '<span class="wg-prot-v3-pill">Hàn trên PCB v3</span>' : "";
+        const newTag = isC8C9 ? '<span class="wg-prot-v3-pill">Hàn trên PCB v3.1</span>' : "";
         return `<tr${rowCls}>
           <td><span class="wg-prot-ref ${badgeCls}">${escHtml(item.ref)}</span></td>
           <td><strong>${escHtml(item.value)}</strong><div class="wg-prot-sub">${escHtml(item.voltage_rating)}</div></td>
@@ -706,13 +818,60 @@
       })
       .join("");
 
+    const onboardList = Array.isArray(contract.onboard_passives) ? contract.onboard_passives : [];
+    const onboardHighlightFirst = [
+      ...onboardList.filter((item) => item.ref === "D4" || item.ref === "R11"),
+      ...onboardList.filter((item) => item.ref !== "D4" && item.ref !== "R11"),
+    ];
+    const onboardRows = onboardHighlightFirst
+      .map((item) => {
+        const isV31New = item.ref === "D4" || item.ref === "R11";
+        const rowCls = isV31New ? ' class="wg-prot-row-highlight"' : "";
+        const badgeStyle = isV31New
+          ? ' style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;"'
+          : "";
+        const v31Tag = isV31New ? '<span class="wg-prot-v3-pill">Mới trên PCB v3.1</span>' : "";
+        return `<tr${rowCls}>
+          <td><span class="wg-prot-ref"${badgeStyle}>${escHtml(item.ref)}</span></td>
+          <td><strong>${escHtml(item.value)}</strong><div class="wg-prot-sub">${escHtml(item.package || "")}</div></td>
+          <td><code>${escHtml(item.nets || "")}</code><div class="wg-prot-meta-line"><span class="wg-prot-loc wg-prot-loc-pcb">${escHtml(item.pcb_status_vi || "Hàn trực tiếp trên PCB Hub")}</span> ${v31Tag}</div></td>
+          <td>${escHtml(item.role_vi || "")}</td>
+        </tr>`;
+      })
+      .join("");
+
+    const onboardSectionHtml = onboardRows
+      ? `
+      <details class="wg-onboard-passives-box" open style="margin-top:10px;border:1px solid var(--line, #e5ebec);border-radius:10px;background:var(--card, #ffffff);overflow:hidden;">
+        <summary style="cursor:pointer;padding:8px 12px;font-size:12.5px;font-weight:600;background:var(--bg, #f8fafc);border-bottom:1px solid var(--line, #e5ebec);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>Danh mục đầy đủ ${onboardList.length} linh kiện hàn trực tiếp trên PCB Hub DIY v3.1 (gồm D4 + R11, C1–C9, D1–D3, Q1, R1–R10)</span>
+          <span class="wg-prot-v3-pill">${onboardList.length} linh kiện hàn trên bo</span>
+        </summary>
+        <div class="wg-table-scroll">
+          <table class="wg-protection-table wg-onboard-table" aria-label="Bảng ${onboardList.length} linh kiện hàn trực tiếp trên PCB Hub DIY v3.1 gồm D4 và R11">
+            <thead>
+              <tr>
+                <th>Ký hiệu</th>
+                <th>Giá trị &amp; Kiểu chân</th>
+                <th>Mạng nối trên PCB</th>
+                <th>Vai trò</th>
+              </tr>
+            </thead>
+            <tbody>${onboardRows}</tbody>
+          </table>
+        </div>
+      </details>
+    `
+      : "";
+
     host.innerHTML = `
       <div class="wg-prot-banner">
-        <strong>100% hàn trực tiếp trên PCB Hub DIY v3 (100×80 mm, 51 footprints, 0 ERC/DRC):</strong>
-        Toàn bộ <strong>9 tụ điện (C1–C9, nhấn mạnh C8 100 nF &amp; C9 100 µF 16V đã tích hợp trực tiếp trên bo)</strong> và <strong>2 diode dập xung 1N4007 (D1–D2)</strong> đều nằm gọn trên mạch PCB — <strong>không dùng breadboard trắng</strong>.
+        <strong>100% hàn trực tiếp trên PCB Hub DIY v3.1 (100×80 mm, 53 footprints / 49 linh kiện hàn, 0 ERC/DRC):</strong>
+        Toàn bộ <strong>9 tụ điện (C1–C9, nhấn mạnh C8 100 nF &amp; C9 100 µF 16V)</strong>, <strong>2 diode dập xung 1N4007 (D1–D2)</strong> và <strong>mạch LED đỏ báo mất kết nối D4 (5 mm · silk D4 STS) + R11 (220 Ω) trên SD3/GPIO10 (Active-HIGH, flash DIO)</strong> đều nằm gọn trên mạch PCB — <strong>không dùng breadboard trắng</strong>.
       </div>
+      ${renderStatusLedCircuitCard(false)}
       <div class="wg-table-scroll">
-        <table class="wg-protection-table" aria-label="Bảng tụ điện C1–C9 và diode bảo vệ D1–D2 trên PCB Hub DIY v3">
+        <table class="wg-protection-table" aria-label="Bảng tụ điện C1–C9 và diode bảo vệ D1–D2 trên PCB Hub DIY v3.1 (100×80 mm, 53 footprints / 49 linh kiện hàn, 0 ERC/DRC)">
           <thead>
             <tr>
               <th>Ký hiệu</th>
@@ -725,6 +884,7 @@
           <tbody>${rows}</tbody>
         </table>
       </div>
+      ${onboardSectionHtml}
     `;
   }
 
@@ -1116,9 +1276,12 @@
   window.SmartHomeWiringGuide = {
     STORAGE_KEY,
     CONTRACT_URL,
+    STATUS_LED_CIRCUIT_SPEC,
     loadContract,
     createController,
     createDiagramViewport,
     renderProtectionTable,
+    renderStatusLedCircuitSvg,
+    renderStatusLedCircuitCard,
   };
 })();

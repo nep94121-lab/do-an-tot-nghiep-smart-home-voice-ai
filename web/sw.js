@@ -5,7 +5,7 @@
  * Bypass: /api/*, /ws, and all non-GET requests
  */
 
-const CACHE_NAME = 'smarthome-cache-v2';
+const CACHE_NAME = 'smarthome-cache-v3';
 
 const SHELL_ASSETS = [
   '/offline.html',

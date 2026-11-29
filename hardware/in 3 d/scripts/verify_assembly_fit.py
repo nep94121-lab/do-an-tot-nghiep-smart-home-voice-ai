@@ -79,10 +79,12 @@ def build_fit_table(pcb: pcb_ssot.PcbSpec, metas: dict[str, dict[str, Any]], cfg
     sup17 = metas["SUP17_LED5MM_RETAINING_COLLAR"]["params"]
     sup18 = metas["SUP18_BUZZER_SNAP_COLLAR"]["params"]
 
-    # Verify real KiCad footprint clearance (all 51 footprints incl. on-board C8/C9) against SUP06 carrier bosses (R=3.7 mm @ 90x70)
+    # Verify real KiCad footprint clearance (all 53 footprints / 49 soldered incl. C8/C9, D4 & R11) against SUP06 carrier bosses (R=3.7 mm @ 90x70)
     min_kp_dist = float("inf")
     c8_min_dist = float("inf")
     c9_min_dist = float("inf")
+    d4_min_dist = float("inf")
+    r11_min_dist = float("inf")
     kp_refs: set[str] = set()
     for kp in pcb.keepouts:
         kp_refs.add(kp.ref)
@@ -93,8 +95,21 @@ def build_fit_table(pcb: pcb_ssot.PcbSpec, metas: dict[str, dict[str, Any]], cfg
                 c8_min_dist = min(c8_min_dist, d)
             elif kp.ref == "C9":
                 c9_min_dist = min(c9_min_dist, d)
+            elif kp.ref == "D4":
+                d4_min_dist = min(d4_min_dist, d)
+            elif kp.ref == "R11":
+                r11_min_dist = min(r11_min_dist, d)
     c8_c9_present = ("C8" in kp_refs and "C9" in kp_refs)
-    pcb_keepout_ok = c8_c9_present and (min_kp_dist >= 4.0) and (c8_min_dist >= 4.0) and (c9_min_dist >= 4.0)
+    d4_r11_present = ("D4" in kp_refs and "R11" in kp_refs)
+    pcb_keepout_ok = (
+        c8_c9_present
+        and d4_r11_present
+        and (min_kp_dist >= 4.0)
+        and (c8_min_dist >= 4.0)
+        and (c9_min_dist >= 4.0)
+        and (d4_min_dist >= 4.0)
+        and (r11_min_dist >= 4.0)
+    )
 
     sg90_ok = (
         0.05 <= sup11["ear_t"] - 2.5 <= 0.30
@@ -110,8 +125,8 @@ def build_fit_table(pcb: pcb_ssot.PcbSpec, metas: dict[str, dict[str, Any]], cfg
         {
             "module_id": "hub_pcb",
             "hw_part_id": "HW_PCB",
-            "part": "Hub PCB DIY v3 (100x80)",
-            "source_of_dimension": f"{pcb.source_file} (Edge.Cuts + 4x 3.2mm holes, {len(pcb.mounting_holes) + len(pcb.keepouts)} footprints incl. C8/C9)",
+            "part": "Hub PCB DIY v3.1 (100x80)",
+            "source_of_dimension": f"{pcb.source_file} (Edge.Cuts + 4x 3.2mm holes, {len(pcb.mounting_holes) + len(pcb.keepouts)} footprints / {len(pcb.keepouts)} soldered incl. C8/C9, D4 & R11)",
             "board_size_mm": f"{pcb.width_mm:.1f} x {pcb.height_mm:.1f} x {pcb.thickness_mm:.1f} (holes {pcb.hole_pitch_x_mm:.1f}x{pcb.hole_pitch_y_mm:.1f}, Dia {pcb.hole_dia_mm:.1f})",
             "mount_part": "SUP06_HUB_PCB_SNAP_CARRIER + P16_PCB_PLATE + SUP05",
             "mount_inner_size_mm": f"Frame 104.0x84.0, 4x split pegs OD {sup06['peg_od']:.2f} @ {sup06['pitch_x']:.1f}x{sup06['pitch_y']:.1f}",

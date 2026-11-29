@@ -493,6 +493,55 @@ def _build_unengraved_world_sets():
     }
 
 
+def _add_d4_r11_coin_nodes(
+    coin: Any,
+    root: Any,
+    pcb: Any,
+    shift_xyz: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> None:
+    """Add vivid 3D Coin3D representations of PCB Hub DIY v3.1 status LED D4 (Red 5mm) & R11 (220R axial)."""
+    import FreeCAD
+    import Part
+    import mica_design as md
+
+    hw_pcb = next(h for h in md.HARDWARE_PARTS if h.part_id == "HW_PCB")
+    cx, cy, _cz = hw_pcb.center_xyz
+    x0 = cx - pcb.width_mm / 2.0 + shift_xyz[0]
+    y0 = cy - pcb.height_mm / 2.0 + shift_xyz[1]
+    z_top = 19.0 + pcb.thickness_mm + shift_xyz[2]
+
+    for kp in pcb.keepouts:
+        rad = math.radians(kp.rot_deg)
+        if kp.ref == "D4":
+            # LED_D5.0mm_P5.08mm_DIY: body center offset +2.54 mm along local +X
+            bx = x0 + kp.x_mm + 2.54 * math.cos(rad)
+            by = y0 + kp.y_mm + 2.54 * math.sin(rad)
+            flange = Part.makeCylinder(2.9, 1.0, FreeCAD.Vector(bx, by, z_top))
+            body = Part.makeCylinder(2.5, 5.1, FreeCAD.Vector(bx, by, z_top + 1.0))
+            dome = Part.makeSphere(2.5, FreeCAD.Vector(bx, by, z_top + 6.1))
+            led_sh = flange.fuse(body).fuse(dome)
+            root.addChild(_shape_to_coin_node(
+                coin, led_sh, rgb=(0.92, 0.10, 0.10), edge_rgb=(0.35, 0.03, 0.03), edge_width=1.1, tess_tol=0.12
+            ))
+        elif kp.ref == "R11":
+            # R_Axial_P10.16mm_DIY: body center offset +5.08 mm along local +X, 6.3 mm long x Dia 2.5 mm
+            bx = x0 + kp.x_mm + 5.08 * math.cos(rad)
+            by = y0 + kp.y_mm + 5.08 * math.sin(rad)
+            axis_v = FreeCAD.Vector(math.cos(rad), math.sin(rad), 0.0)
+            r_start = FreeCAD.Vector(bx - 3.15 * math.cos(rad), by - 3.15 * math.sin(rad), z_top + 1.45)
+            r_body = Part.makeCylinder(1.25, 6.3, r_start, axis_v)
+            root.addChild(_shape_to_coin_node(
+                coin, r_body, rgb=(0.86, 0.72, 0.48), edge_rgb=(0.38, 0.26, 0.12), edge_width=1.0, tess_tol=0.14
+            ))
+            # Red-Red-Brown (220 Ohm) visual resistor bands
+            for off_mm, band_rgb in [(-1.6, (0.85, 0.10, 0.10)), (-0.4, (0.85, 0.10, 0.10)), (0.8, (0.45, 0.22, 0.08))]:
+                b_start = FreeCAD.Vector(bx + off_mm * math.cos(rad), by + off_mm * math.sin(rad), z_top + 1.45)
+                b_cyl = Part.makeCylinder(1.30, 0.55, b_start, axis_v)
+                root.addChild(_shape_to_coin_node(
+                    coin, b_cyl, rgb=band_rgb, edge_rgb=band_rgb, edge_width=0.6, tess_tol=0.16, draw_edges=False
+                ))
+
+
 def render_freecad_previews() -> list[pathlib.Path]:
     """Render all 4 Coin3D 3D views via headless FreeCAD 1.1."""
     import FreeCAD
@@ -539,6 +588,7 @@ def render_freecad_previews() -> list[pathlib.Path]:
         root_asm.addChild(_shape_to_coin_node(
             coin, ksh, rgb=kcol, edge_rgb=(0.06, 0.08, 0.10), edge_width=0.9, tess_tol=0.20
         ))
+    _add_d4_r11_coin_nodes(coin, root_asm, ws_data["pcb"])
 
     W1, H1 = 1600, 1100
     eye1 = (475.0, -265.0, 690.0)
@@ -558,7 +608,7 @@ def render_freecad_previews() -> list[pathlib.Path]:
         ((95.0, 380.0, 96.0), (540, 102), "TUONG P02/P03/P04/P06: Mang 2.2mm + O to ong 28mm (gan >=3.2mm)", (32, 112, 82)),
         ((310.0, 320.0, 0.0), (1080, 108), "SAN P01B: Mang 2.2mm + Gan chong vong 3mm + O to ong", (136, 86, 40)),
         ((200.0, 199.0, 126.0), (1095, 210), "Coi SUP18 + 2x LED 5mm SUP17 + DHT11 SUP12", (84, 62, 128)),
-        ((122.0, 104.0, 24.0), (28, 720), "TECH BAY (KIN): KiCad Hub PCB 100x80 (SUP06) + DC-022 SUP16", (16, 114, 48)),
+        ((122.0, 104.0, 24.0), (28, 720), "TECH BAY (KIN): KiCad Hub PCB v3.1 (53 FP, D4+R11) + DC-022", (16, 114, 48)),
         ((226.0, 114.0, 20.0), (28, 925), "2x Relay (SUP07) + PAM8403 (SUP08) + Loa (SUP09) — Day kin", (28, 78, 152)),
         ((292.75, 89.0, 35.0), (1125, 880), "VUON: Be nuoc SUP15 (4 lop day chong tham) + Bom 5V + YL-69", (22, 108, 168)),
     ]
@@ -672,6 +722,7 @@ def render_freecad_previews() -> list[pathlib.Path]:
         root_exp.addChild(_shape_to_coin_node(
             coin, sh, rgb=kcol, edge_rgb=(0.06, 0.08, 0.10), edge_width=0.85, tess_tol=0.22
         ))
+    _add_d4_r11_coin_nodes(coin, root_exp, ws_data["pcb"], shift_xyz=(-46.0, -18.0, 142.0))
 
     W2, H2 = 1600, 1100
     eye2 = (745.0, -575.0, 655.0)
@@ -759,6 +810,7 @@ def render_freecad_previews() -> list[pathlib.Path]:
         root_pcb.addChild(_shape_to_coin_node(
             coin, ksh, rgb=kcol, edge_rgb=(0.04, 0.06, 0.08), edge_width=1.1, tess_tol=0.12
         ))
+    _add_d4_r11_coin_nodes(coin, root_pcb, ws_data["pcb"])
 
     W4, H4 = 1400, 950
     eye4 = (158.0, -118.0, 188.0)
@@ -767,13 +819,14 @@ def render_freecad_previews() -> list[pathlib.Path]:
     img_pcb = _render_coin_to_pil(coin, root_pcb, eye4, tgt4, W4, H4, fov_deg=fov4)
     draw_header_banner(
         img_pcb,
-        "CAN CANH 3D LAP GHEP MACH HUB PCB & MODULE DIEN TU (TECH BAY — 0 OC VIT)",
-        "Hub PCB thuc KiCad 100x80 (51 footprints + C8/C9, 4 lo Dia 3.2 @ 90x70) | P16 + 4x SUP05 | 2x Relay (SUP07) | PAM8403 (SUP08)",
+        "CAN CANH 3D LAP GHEP MACH HUB PCB v3.1 & MODULE DIEN TU (TECH BAY — 0 OC VIT)",
+        "Hub PCB v3.1 KiCad 100x80 (53 footprints / 49 linh kien han: C8/C9, D4 STS & R11, 4 lo Dia 3.2 @ 90x70) | P16 + SUP05/06 | 2x Relay | PAM8403",
     )
     draw4 = ImageDraw.Draw(img_pcb)
     pcb_callouts = [
-        ((112.0, 112.0, 28.5), (34, 102), "Socket NodeMCU U1/U2, Terminals & C8/C9 (KiCad SSOT)", (28, 42, 62)),
-        ((167.0, 139.0, 21.8), (540, 102), "4x Chot dan hoi SUP06 (OD 3.0 -> Lo PCB 3.2)", (204, 96, 12)),
+        ((112.0, 112.0, 28.5), (34, 96), "Socket NodeMCU U1/U2, Terminals & C8/C9 (KiCad v3.1)", (28, 42, 62)),
+        ((102.0, 102.7, 29.2), (28, 675), "LED Do 5mm D4 STS (SD3/GPIO10) + Tro R11 220R (v3.1)", (198, 28, 28)),
+        ((167.0, 139.0, 21.8), (540, 96), "4x Chot dan hoi SUP06 (OD 3.0 -> Lo PCB 3.2)", (204, 96, 12)),
         ((77.0, 69.0, 21.8), (28, 760), "Khung SUP06_HUB_PCB_SNAP_CARRIER (chot SUP05B)", (204, 96, 12)),
         ((180.0, 56.0, 4.0), (28, 845), "Tam P16_PCB_PLATE + 4x Chan nang SUP05 (6 mm)", (20, 116, 102)),
         ((226.0, 136.0, 26.5), (960, 112), "Relay 1 & Relay 2 (50x26) trong khay SUP07 (4 chot)", (24, 78, 162)),
@@ -784,12 +837,12 @@ def render_freecad_previews() -> list[pathlib.Path]:
         draw_callout(draw4, (px, py), lxy, txt, accent_rgb=acc, font_size=14)
 
     draw_legend_strip(img_pcb, [
-        ((18, 117, 43), "Hub PCB KiCad (100x80x1.6)"),
-        ((235, 138, 41), "SUP06/SUP07 Khay chot dan hoi"),
-        ((163, 224, 209), "P16_PCB_PLATE + SUP05"),
+        ((18, 117, 43), "Hub PCB v3.1 (53 FP)"),
+        ((232, 26, 26), "LED D4 STS + R11 (v3.1)"),
+        ((235, 138, 41), "SUP06/SUP07 Khay chot"),
+        ((163, 224, 209), "P16 + SUP05"),
         ((36, 97, 194), "Relay 1/2 (44.5x20.5)"),
-        ((194, 46, 56), "PAM8403 + SUP08 Tray"),
-        ((41, 44, 51), "NodeMCU Sockets & Terminals"),
+        ((194, 46, 56), "PAM8403 + SUP08"),
     ])
     p_pcb = PREV_DIR / "_pcb_module_fit_3d.png"
     img_pcb.save(str(p_pcb), format="PNG")

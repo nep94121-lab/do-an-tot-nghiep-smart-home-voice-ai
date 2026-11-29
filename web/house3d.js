@@ -13,7 +13,7 @@
  *  7. DHT11             : Cảm biến Nhiệt độ & Độ ẩm màu xanh (Chân D2 / GPIO4)
  *  8. Soil Moisture     : Cảm biến độ ẩm đất 2 nhánh + mạch so sánh LM393 (Chân A0 / ADC0, <40% bật bơm, >=70% tắt)
  *  9. KY-037 Sound      : Cảm biến âm thanh PCB đỏ (Chân DO -> D5 / GPIO14) phát hiện vỗ tay / tiếng động lớn
- * 10. Trạm Mạch Trung Tâm: NodeMCU ESP8266 v2 Amica (0.9" 2x15) cắm trên Hub PCB 100x80mm 1-lớp DIY (Q1 S8050 + 7 jumper),
+ * 10. Trạm Mạch Trung Tâm: NodeMCU ESP8266 v2 Amica (0.9" 2x15) cắm trên Hub PCB DIY v3.1 100x80mm 1-lớp (53 FP / 49 LK, Q1 S8050 + D4 STS SD3/GPIO10 + R11 220Ω + 7 jumper),
  *                         Relay 1 xanh, Relay 2 opto đỏ, PAM8403 xanh, loa tròn bạc, KY-037 đỏ, diode 1N4007 & tụ 470uF.
  */
 window.SmartHome3D = (() => {
@@ -161,12 +161,14 @@ window.SmartHome3D = (() => {
     speakerMats: [],
     pamMats: [],
     ky037Mats: [],
+    statusLedD4Mats: [],
+    statusLedD4Halo: null,
     pinBindings: [],
     boundNodes: [],
     furnitureNodes: [],
   };
 
-  // Hệ thống Đường Dây Điện 3D nối từ PCB Hub DIY v3 (40 dây thực tế từ wiring_contract.json — KHÔNG Breadboard)
+  // Hệ thống Đường Dây Điện 3D nối từ PCB Hub DIY v3.1 (40 dây thực tế từ wiring_contract.json — KHÔNG Breadboard)
   let wireConduitGroup = null;
   let contractWiresGroup = null;
   let onWireClickCallback = null;
@@ -203,6 +205,7 @@ window.SmartHome3D = (() => {
     d8_buzzer: null,
     d7_pam8403_pwr: null,
     d5_ky037_do: null,
+    sd3_status_d4: null,
   };
 
   // Điểm neo 3D để gắn nhãn nổi HTML (Floating 3D Pins)
@@ -212,7 +215,7 @@ window.SmartHome3D = (() => {
   let labelsUserOverride = null; // null = tự động ẩn trên mobile & góc nhìn Mạch ESP
   let labelsVisible = true;
 
-  // 17 Nhãn 3D đồng bộ SSOT: 6 thiết bị chấp hành + đủ 14 mô-đun ngoại vi + NodeMCU v2 Amica + PCB Hub DIY v3
+  // 18 Nhãn 3D đồng bộ SSOT: 6 thiết bị chấp hành + đủ 14 mô-đun ngoại vi + NodeMCU v2 Amica + PCB Hub DIY v3.1 + LED trạng thái D4 STS
   const PIN_META = [
     { id: "main_door", moduleId: "main_door", kind: "device", icon: "", shortName: "Cửa chính (D1)", pos: [-2.95, 1.65, 3.95] },
     { id: "living_room_light", moduleId: "led_living", kind: "device", icon: "", shortName: "LED khách (D0·J4)", pos: [-0.11, 3.35, 0.08] },
@@ -224,7 +227,8 @@ window.SmartHome3D = (() => {
     { id: "sensor_dht11_d2", moduleId: "dht11_sensor", kind: "sensor", cam: "living", icon: "", shortName: "DHT11 (D2·J13)", pos: [-0.11, 2.55, -1.28] },
     { id: "sensor_ky037_d5", moduleId: "ky037_sound", kind: "sensor", cam: "board", icon: "", shortName: "KY-037 (D5·J15)", pos: [-0.88, 0.92, 1.0] },
     { id: "board_esp8266", moduleId: "nodemcu", kind: "sensor", cam: "board", icon: "", shortName: "NodeMCU v2", pos: [-2.06, 1.08, 3.24] },
-    { id: "mod_hub_pcb", moduleId: "hub_pcb", kind: "module", cam: "board", icon: "", shortName: "PCB Hub v3 (J1→ra)", defaultBadge: "15 cổng", pos: [-2.03, 0.72, 3.28] },
+    { id: "mod_hub_pcb", moduleId: "hub_pcb", kind: "module", cam: "board", icon: "", shortName: "PCB Hub v3.1 (53 FP)", defaultBadge: "15 cổng", pos: [-2.03, 0.72, 3.28] },
+    { id: "mod_status_led_d4", moduleId: "status_led_d4", kind: "module", cam: "board", icon: "", shortName: "D4 STS (LED trạng thái)", defaultBadge: "SD3·GPIO10", pos: [-2.525, 0.805, 3.303] },
     { id: "mod_sg90_servo", moduleId: "sg90_servo", kind: "module", cam: "door", icon: "", shortName: "Servo SG90 (D1·J3)", defaultBadge: "0° ĐÓNG", pos: [-3.29, 3.18, 0.84] },
     { id: "mod_psu_5v", moduleId: "psu_5v", kind: "module", cam: "board", icon: "", shortName: "Nguồn 5V DC-022→J1", defaultBadge: "5V 2A", pos: [-4.25, 0.75, 5.45] },
     { id: "mod_soil_lm393", moduleId: "soil_lm393", kind: "module", cam: "garden", icon: "", shortName: "LM393 Đất (A0·J14)", defaultBadge: "3.3V", pos: [2.85, 0.65, 1.55] },
@@ -251,6 +255,8 @@ window.SmartHome3D = (() => {
     glbHandles.speakerMats = [];
     glbHandles.pamMats = [];
     glbHandles.ky037Mats = [];
+    glbHandles.statusLedD4Mats = [];
+    glbHandles.statusLedD4Halo = null;
     glbHandles.pinBindings = [];
     glbHandles.boundNodes = [];
     glbHandles.furnitureNodes = [];
@@ -1329,6 +1335,26 @@ window.SmartHome3D = (() => {
       bindPinAnchor("board_esp8266", glbNodEmcu, 0.36);
     }
 
+    // PCB Hub DIY v3.1: LED trạng thái offline D4 (Đỏ 5mm, SD3/GPIO10) & điện trở hạn dòng R11 (220Ω)
+    // Hoàn toàn tách biệt với đèn phòng ngủ (chân D4 / GPIO2 trên J5)
+    const glbStatusD4 = get("status_led_d4") || get("D4");
+    if (glbStatusD4) {
+      boundCount++;
+      markBound("status_led_d4");
+      glbHandles.statusLedD4Halo = get("StatusLED_D4_GlowHalo") || null;
+      const kicadD4 = get("D4");
+      const d4Mats = [];
+      if (kicadD4) d4Mats.push(...cloneNodeMaterials(kicadD4));
+      if (glbStatusD4 !== kicadD4) d4Mats.push(...cloneNodeMaterials(glbStatusD4));
+      glbHandles.statusLedD4Mats = d4Mats;
+      bindPinAnchor("mod_status_led_d4", glbStatusD4, 0.22);
+    }
+    const glbResistorR11 = get("resistor_r11") || get("R11");
+    if (glbResistorR11) {
+      boundCount++;
+      markBound("resistor_r11");
+    }
+
     repositionLedGlowAnchors();
 
     if (typeof villaRoot.traverse === "function") {
@@ -1748,7 +1774,7 @@ window.SmartHome3D = (() => {
    * Dựng trọn bộ Linh kiện Phần cứng Thực tế khớp ảnh tham chiếu:
    * - Bồn cây sân vườn + Máy bơm chìm mini 5V trắng (D6 qua Relay 1 xanh) + Tia nước 3D + Cảm biến đất + LM393 (A0)
    * - Cảm biến Nhiệt độ & Độ ẩm DHT11 xanh dương (D2) trên tường Phòng khách
-   * - Trạm Mạch Trung Tâm: PCB Hub DIY v3 (100x80 mm, 0 breadboard) + NodeMCU v2 Amica 0.9" (2x15) + Diode 1N4007 + Tụ C1–C9
+   * - Trạm Mạch Trung Tâm: PCB Hub DIY v3.1 (100x80 mm, 53 FP / 49 LK, 0 breadboard) + NodeMCU v2 Amica 0.9" (2x15) + D4 STS (SD3/GPIO10) + R11 + Diode 1N4007 + Tụ C1–C9
    *   + Relay 1 xanh (D6 Bơm) + Relay 2 opto đỏ (D7) + Mạch khuếch đại PAM8403 xanh + Loa tròn bạc mini (D3 PWM)
    *   + Cảm biến âm thanh KY-037 PCB đỏ (D5 DO)
    */
@@ -1929,8 +1955,8 @@ window.SmartHome3D = (() => {
 
     // =========================================================================
     // C. TRẠM MẠCH TRUNG TÂM PCB-DIRECT (KHÔNG BREADBOARD):
-    //    - PCB Hub DIY v3 (100x80mm FR4 xanh) + NodeMCU v2 Amica 0.9" (2x15)
-    //    - Hàn trực tiếp C1-C9 (gồm C8, C9), D1-D2 (1N4007), Q1 (S8050), R1-R10
+    //    - PCB Hub DIY v3.1 (100x80mm FR4 xanh, 53 FP / 49 LK) + NodeMCU v2 Amica 0.9" (2x15)
+    //    - Hàn trực tiếp C1-C9 (gồm C8, C9), D1-D2 (1N4007), D3 (Nguồn), D4 STS (Đỏ 5mm SD3/GPIO10), Q1 (S8050), R1-R11
     //    - Relay 1 xanh (D6 Bơm) + Relay 2 opto đỏ (D7) + PAM8403 + Loa + KY-037
     // =========================================================================
     const centralHubGroup = new THREE.Group();
@@ -1944,7 +1970,7 @@ window.SmartHome3D = (() => {
     hubCabinet.castShadow = true;
     centralHubGroup.add(hubCabinet);
 
-    // Mạch PCB Hub DIY v3 (100x80mm FR4 xanh lá, KHÔNG dùng breadboard trắng)
+    // Mạch PCB Hub DIY v3.1 (100x80mm FR4 xanh lá, KHÔNG dùng breadboard trắng)
     const pcbHubGroup = new THREE.Group();
     fallbackHandles.hubBreadboard = pcbHubGroup;
     pcbHubGroup.position.set(-0.16, 0.145, 0.04);
@@ -1962,7 +1988,7 @@ window.SmartHome3D = (() => {
     pcbCopperRail.position.set(0, 0.018, 0.17);
     pcbHubGroup.add(pcbCopperRail);
 
-    // Linh kiện bảo vệ hàn trên PCB Hub DIY v3: D1-D2 (1N4007), C1-C9, LED báo nguồn D3
+    // Linh kiện bảo vệ hàn trên PCB Hub DIY v3.1: D1-D2 (1N4007), C1-C9, D3 nguồn, D4 STS (SD3/GPIO10) + R11 (220Ω)
     const diodeBodyMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 });
     const diodeBandMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.8 });
     for (let i = 0; i < 2; i++) {
@@ -1987,7 +2013,7 @@ window.SmartHome3D = (() => {
       pcbHubGroup.add(capTop);
     });
 
-    // Đèn LED chỉ báo D0, D4 & Buzzer D8 trên khối mạch dự phòng
+    // Đèn LED chỉ báo D0, D4 (phòng ngủ) & Buzzer D8 trên khối mạch dự phòng
     boardLedMats.d0_living = new THREE.MeshBasicMaterial({ color: 0x450a0a });
     const ledD0 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), boardLedMats.d0_living);
     ledD0.position.set(0.14, 0.036, 0.1);
@@ -1997,6 +2023,25 @@ window.SmartHome3D = (() => {
     const ledD4 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), boardLedMats.d4_bedroom);
     ledD4.position.set(0.2, 0.036, 0.1);
     pcbHubGroup.add(ledD4);
+
+    // LED trạng thái offline D4 STS (Đỏ 5mm, SD3/GPIO10) + Điện trở hạn dòng R11 (220Ω) trên PCB Hub DIY v3.1
+    // Đặt bên trái NodeMCU (giữa C1/C2 & cạnh J8), tách biệt hoàn toàn với LED phòng ngủ (chân D4/GPIO2)
+    boardLedMats.sd3_status_d4 = new THREE.MeshBasicMaterial({ color: 0x450a0a });
+    const statusLedD4Fallback = new THREE.Group();
+    setNodeName(statusLedD4Fallback, "fallback_status_led_d4");
+    const statusD4Cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.028, 12), boardLedMats.sd3_status_d4);
+    statusD4Cyl.position.set(-0.112, 0.030, 0.008);
+    statusLedD4Fallback.add(statusD4Cyl);
+    const statusD4Dome = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), boardLedMats.sd3_status_d4);
+    statusD4Dome.position.set(-0.112, 0.044, 0.008);
+    statusLedD4Fallback.add(statusD4Dome);
+    pcbHubGroup.add(statusLedD4Fallback);
+
+    const r11BodyMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.45 });
+    const r11Mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.036, 10), r11BodyMat);
+    r11Mesh.rotation.x = Math.PI / 2;
+    r11Mesh.position.set(-0.115, 0.024, -0.056);
+    pcbHubGroup.add(r11Mesh);
 
     boardLedMats.d8_buzzer = new THREE.MeshBasicMaterial({ color: 0x1f2937 });
     const buzOnPcb = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.036, 14), boardLedMats.d8_buzzer);
@@ -2885,6 +2930,19 @@ window.SmartHome3D = (() => {
     if (boardLedMats.esp_onboard) {
       boardLedMats.esp_onboard.color.setHex(isOnline ? 0x38bdf8 : 0xf59e0b);
     }
+    // LED trạng thái offline D4 STS (Đỏ 5mm, SD3/GPIO10 Active-HIGH): SÁNG khi mất kết nối, TẮT khi online
+    if (boardLedMats.sd3_status_d4) {
+      boardLedMats.sd3_status_d4.color.setHex(isOnline ? 0x450a0a : 0xef4444);
+    }
+    if (glbHandles.statusLedD4Halo) {
+      glbHandles.statusLedD4Halo.visible = !isOnline;
+    }
+    applyGlbEmissive(glbHandles.statusLedD4Mats, isOnline ? 0x000000 : 0xef4444, isOnline ? 0 : 2.2);
+    updateModulePinBadge(
+      "mod_status_led_d4",
+      isOnline ? "SD3·GPIO10 · TẮT" : "SD3·GPIO10 · SÁNG (OFFLINE)",
+      isOnline ? "" : "pin-tone-danger"
+    );
 
     if (soil.soil_moisture_pct !== undefined) {
       const rawSoil = Number(soil.soil_moisture_pct);

@@ -4,9 +4,9 @@
 
 Deterministic web data generator so every web circuit/3D view reads pinouts,
 wire colors, connectors, modules, routed 3D wire lengths/waypoints, on-board
-passives (C1-C9, D1-D3, Q1, R1-R10), datasheet dimensions, and step-by-step
-wiring instructions directly from the single hardware source of truth without
-hand-copied lists (PCB-direct build, zero breadboard).
+passives (C1-C9, D1-D4, Q1, R1-R11 on PCB Hub DIY v3.1 — 53 footprints / 49 soldered),
+datasheet dimensions, and step-by-step wiring instructions directly from the single
+hardware source of truth without hand-copied lists (PCB-direct build, zero breadboard).
 """
 
 from __future__ import annotations
@@ -130,7 +130,7 @@ WIRE_TYPE_VI: dict[str, str] = {
     "2-Wire Pair": "Cặp 2 dây xoắn",
 }
 
-# All 23 active/passive/indicator parts soldered directly on the 100x80mm Hub DIY v3 PCB
+# All 25 active/passive/indicator parts soldered directly on the 100x80mm Hub DIY v3.1 PCB (53 footprints / 49 soldered)
 ONBOARD_PASSIVES_SPEC: tuple[dict[str, str], ...] = (
     {"ref": "R1", "kind": "resistor", "value": "220 Ω", "package": "1/4W Axial (DIN0207)", "nets": "D0_LED_LR ↔ LED_LR_A", "role_vi": "Điện trở hạn dòng LED 5mm Phòng khách (J4, Active-HIGH)."},
     {"ref": "R2", "kind": "resistor", "value": "220 Ω", "package": "1/4W Axial (DIN0207)", "nets": "+3V3 ↔ LED_BR_A", "role_vi": "Điện trở hạn dòng LED 5mm Phòng ngủ (J5, Active-LOW an toàn boot)."},
@@ -142,6 +142,7 @@ ONBOARD_PASSIVES_SPEC: tuple[dict[str, str], ...] = (
     {"ref": "R8", "kind": "resistor", "value": "1 kΩ", "package": "1/4W Axial (DIN0207)", "nets": "+5V ↔ PWR_LED_A", "role_vi": "Điện trở hạn dòng đèn LED xanh báo nguồn +5V trên PCB (D3)."},
     {"ref": "R9", "kind": "resistor", "value": "10 kΩ", "package": "1/4W Axial (DIN0207)", "nets": "D8_BUZZER ↔ GND", "role_vi": "Điện trở kéo xuống chân boot-strap D8 (GPIO15) giúp khởi động an toàn và im còi lúc mở nguồn."},
     {"ref": "R10", "kind": "resistor", "value": "1 kΩ", "package": "1/4W Axial (DIN0207)", "nets": "D8_BUZZER ↔ BUZZ_BASE", "role_vi": "Điện trở hạn dòng cực Base cho transistor NPN Q1 S8050 lái còi 5V."},
+    {"ref": "R11", "kind": "resistor", "value": "220 Ω", "package": "1/4W Axial (DIN0207)", "nets": "SD3_STATUS_LED ↔ STATUS_LED_A", "role_vi": "Điện trở hạn dòng LED đỏ 5mm báo mất kết nối D4 trên chân SD3 (GPIO10 · U1.4, Active-HIGH, flash DIO)."},
     {"ref": "Q1", "kind": "transistor", "value": "S8050", "package": "TO-92 Wide (E-B-C)", "nets": "E=GND, B=BUZZ_BASE, C=BUZZ_K", "role_vi": "Transistor NPN lái cực âm cho còi báo động 5V TMB12A05 (J6), bảo vệ GPIO15."},
     {"ref": "C1", "kind": "capacitor", "value": "470 µF 16V", "package": "Radial Ø8.0×P3.5mm", "nets": "+5V ↔ GND", "role_vi": "Tụ hóa lọc nguồn chính +5V, cấp dòng xung đỉnh cho Servo SG90 (J3)."},
     {"ref": "C2", "kind": "capacitor", "value": "470 µF 16V", "package": "Radial Ø8.0×P3.5mm", "nets": "+5V ↔ GND", "role_vi": "Tụ hóa lọc nguồn +5V gần J1/J2, ổn áp khi khởi động máy bơm mini 3–6V."},
@@ -155,6 +156,7 @@ ONBOARD_PASSIVES_SPEC: tuple[dict[str, str], ...] = (
     {"ref": "D1", "kind": "flyback_diode", "value": "1N4007", "package": "DO-41 P10.16mm", "nets": "K=PUMP_5V, A=GND", "role_vi": "Diode dập xung ngược (Flyback) bảo vệ mạch khi Rơ-le 1 ngắt máy bơm 3–6V (J2)."},
     {"ref": "D2", "kind": "flyback_diode", "value": "1N4007", "package": "DO-41 P10.16mm", "nets": "K=+5V, A=BUZZ_K", "role_vi": "Diode dập xung ngược (Flyback) bảo vệ transistor Q1 S8050 trước cuộn dây còi 5V (J6)."},
     {"ref": "D3", "kind": "indicator_led", "value": "LED Xanh 3mm", "package": "3mm Green LED (T-1)", "nets": "A=PWR_LED_A, K=GND", "role_vi": "Đèn LED xanh báo có nguồn +5V trên mạch PCB Hub (nối tiếp R8 1kΩ)."},
+    {"ref": "D4", "kind": "indicator_led", "value": "LED Đỏ 5mm THT", "package": "5mm Red LED THT (silk D4 STS)", "nets": "A=STATUS_LED_A, K=GND", "role_vi": "Đèn LED đỏ 5mm báo mất kết nối Wi-Fi/Server trên PCB Hub (Active-HIGH qua R11 220Ω từ SD3/GPIO10, flash DIO, sáng khi mất Wi-Fi/Server; khác hoàn toàn chân D4/GPIO2 của đèn phòng ngủ J5)."},
 )
 
 
