@@ -8,7 +8,7 @@
 		(at 0 -3.5 0)
 		(layer "F.SilkS")
 		(hide yes)
-		(uuid "b576cc35-7c80-40e8-aa2c-3f76930b6af4")
+		(uuid "c56fba70-a8ff-4681-a728-59fff1dc69fd")
 		(effects
 			(font
 				(size 1.5 1.5)
@@ -20,7 +20,7 @@
 		(at 0 3.5 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "48517738-ef61-4ec8-8e95-e4fb8467ece9")
+		(uuid "52ae44ac-5e4b-47eb-9316-f0427d813718")
 		(effects
 			(font
 				(size 1 1)
@@ -32,7 +32,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "94230269-ce9e-46e2-bba1-cc888aaa80c1")
+		(uuid "f054aa93-5585-49dc-be7a-28218b60ea64")
 		(effects
 			(font
 				(size 1 1)
@@ -44,7 +44,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "a5ed2702-0a0b-4366-8481-9010aaf419dd")
+		(uuid "78a987be-43a1-44da-abf3-38375efab413")
 		(effects
 			(font
 				(size 1 1)

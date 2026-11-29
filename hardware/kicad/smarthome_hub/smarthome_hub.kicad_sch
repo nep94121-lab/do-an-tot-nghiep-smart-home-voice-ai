@@ -5,9 +5,9 @@
 	(uuid "20f08b23-d419-582e-a433-7afe7edbad64")
 	(paper "A3")
 	(title_block
-		(title "SmartHome Hub DIY Single-Layer PCB v3.0 (100x80mm, B.Cu Only)")
-		(date "2026-11-21")
-		(rev "3.0-DIY")
+		(title "SmartHome Hub DIY Single-Layer PCB v3.1 (100x80mm, B.Cu Only)")
+		(date "2026-11-29")
+		(rev "3.1-DIY")
 		(company "DATN Smart Home Voice AI - SEEE HUST")
 		(comment 1 "6 Devices: SG90(D1), LEDs(D0,D4), Pump(D6), Buzzer(D8), Amp(D7/D3)")
 		(comment 2 "3 Sensors: DHT11(D2), Soil(A0@3.3V), KY-037(D5)")

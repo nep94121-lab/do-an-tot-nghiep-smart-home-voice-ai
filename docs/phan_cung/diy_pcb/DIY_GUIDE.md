@@ -18,24 +18,30 @@
 
 ## 2. In mạch đúng tỉ lệ 1:1 & Kiểm tra thanh chuẩn 50 mm
 
-1. Mở file **`toner_B.Cu_MIRRORED_1to1.pdf`** bằng Adobe Acrobat Reader hoặc trình đọc PDF chuẩn.
+> **Nếu bạn dùng thư mục tổng hợp trên Desktop (`MACH_HUB_DIY_v3.1`):** Các file PDF/bản vẽ trong repo tương ứng với các file tên tiếng Việt sau:
+> - `toner_B.Cu_MIRRORED_1to1.pdf` → **`01_IN_UI_NHIET\IN_UI_NHIET_B.Cu_DA_LAT_GUONG_1to1_v3.1.pdf`** (file mang đi in ủi)
+> - `toner_B.Cu_check_NOT_mirrored_1to1.pdf` → **`01_IN_UI_NHIET\KIEM_TRA_B.Cu_KHONG_lat_guong_1to1_v3.1.pdf`** (chỉ để soi kiểm tra)
+> - `placement_top_silk_1to1.pdf` → **`01_IN_UI_NHIET\VI_TRI_LINH_KIEN_MAT_TREN_1to1_v3.1.pdf`** (sơ đồ cắm linh kiện mặt trên)
+> - `drill_map.pdf` → **`02_KICH_THUOC_VA_KHOAN\drill_map_v3.1.pdf`** (bản đồ khoan 1:1)
+
+1. Mở file **`toner_B.Cu_MIRRORED_1to1.pdf`** (tức **`IN_UI_NHIET_B.Cu_DA_LAT_GUONG_1to1_v3.1.pdf`**) bằng Adobe Acrobat Reader hoặc trình đọc PDF chuẩn.
 2. Trong hộp thoại Print:
    - Chọn **Actual Size / Scale 100%** (TẮT hoàn toàn *Fit to page* / *Shrink to printable area*).
    - Chọn giấy **A4**, chế độ mực **đậm nhất / Toner Density Max**, tắt *Toner Save / Eco Mode*.
 3. **Kiểm tra chiều lật gương (Mirror Check)**:
-   - Trên bản **`toner_B.Cu_MIRRORED_1to1.pdf`**, dòng chữ tiêu đề và dòng chữ dưới thanh đo phải **đọc ngược (như soi gương)** — khi úp mặt mực xuống tấm đồng để ủi, đường đồng trên phíp sẽ quay đúng chiều nhìn từ mặt dưới!
-   - Đối chiếu với **`toner_B.Cu_check_NOT_mirrored_1to1.pdf`** (bản này chữ đọc xuôi bình thường, chỉ dùng để kiểm tra, KHÔNG dùng để ủi).
+   - Trên bản **`toner_B.Cu_MIRRORED_1to1.pdf`** (**`IN_UI_NHIET_B.Cu_DA_LAT_GUONG_1to1_v3.1.pdf`**), dòng chữ tiêu đề và dòng chữ dưới thanh đo phải **đọc ngược (như soi gương)** — khi úp mặt mực xuống tấm đồng để ủi, đường đồng trên phíp sẽ quay đúng chiều nhìn từ mặt dưới!
+   - Đối chiếu với **`toner_B.Cu_check_NOT_mirrored_1to1.pdf`** (**`KIEM_TRA_B.Cu_KHONG_lat_guong_1to1_v3.1.pdf`** — bản này chữ đọc xuôi bình thường, chỉ dùng để kiểm tra, KHÔNG dùng để ủi).
 4. **Kiểm tra thanh chuẩn 50 mm (BẮT BUỘC trước khi ủi)**:
    - Dùng thước kẹp hoặc thước kẻ chính xác đo thanh kẻ ngay dưới bo mạch có dòng chữ **`IN DUNG TI LE 1:1 - THANH NAY PHAI DO DUOC 50 mm`**.
    - Thanh đo phải đạt **đúng `50.0 mm` (sai số ≤ ±0.2 mm)**. Nếu lệch, kiểm tra lại cài đặt 100% Scale của máy in rồi in lại — nếu không, 2 thanh chân NodeMCU (30 chân, dài 35.56 mm) sẽ không cắm vừa!
-5. In thêm 1 bản **`placement_top_silk_1to1.pdf`** (tỉ lệ 1:1, không lật) và **`drill_map.pdf`** lên giấy A4 thường để làm hướng dẫn khoan và cắm linh kiện.
+5. In thêm 1 bản **`placement_top_silk_1to1.pdf`** (**`VI_TRI_LINH_KIEN_MAT_TREN_1to1_v3.1.pdf`**, tỉ lệ 1:1, không lật) và **`drill_map.pdf`** (**`02_KICH_THUOC_VA_KHOAN\drill_map_v3.1.pdf`**) lên giấy A4 thường để làm hướng dẫn khoan và cắm linh kiện.
 
 ---
 
 ## 3. Làm sạch phíp đồng & Ủi mạch (Toner Transfer)
 
 1. Đánh sạch lớp oxit trên mặt đồng bằng giấy nhám mịn P800–P1200 (chà nhẹ đều tay theo vòng tròn tới khi đồng sáng hồng), rửa nước xà phòng, lau khô bằng cồn/acetone và **không chạm ngón tay** vào mặt đồng.
-2. Cắt bản in **`toner_B.Cu_MIRRORED_1to1.pdf`** chừa viền 10 mm, **úp mặt có mực laser xuống mặt đồng**, cố định 2 cạnh bằng băng keo giấy chịu nhiệt.
+2. Cắt bản in **`toner_B.Cu_MIRRORED_1to1.pdf`** (hoặc **`01_IN_UI_NHIET\IN_UI_NHIET_B.Cu_DA_LAT_GUONG_1to1_v3.1.pdf`**) chừa viền 10 mm, **úp mặt có mực laser xuống mặt đồng**, cố định 2 cạnh bằng băng keo giấy chịu nhiệt.
 3. Chỉnh bàn ủi ở mức nhiệt cao nhất (chế độ *Cotton/Linen*, khoảng `180–200 °C`, **TẮT chế độ phun hơi nước**).
 4. Ép mạnh và di chuyển đều tay khắp mặt giấy trong **3–5 phút**, nhấn kỹ bằng đầu mũi bàn ủi vào 4 góc và các cụm chân header 2.54 mm.
 5. Chờ tấm đồng nguội tự nhiên (2 phút), sau đó **ngâm vào nước ấm có pha vài giọt nước rửa chén trong 10–15 phút** cho giấy mềm hoàn toàn.
@@ -67,7 +73,7 @@
 
 ## 5. Khoan lỗ từng bước (Đúng 4 cỡ mũi khoan)
 
-Trong file toner đã có sẵn **dấu tâm lỗ khoan nhỏ** giữa mỗi pad đồng để tự định tâm mũi khoan. Ngoài ra, có thể dán tờ **`drill_map.pdf`** (tỉ lệ 1:1) lên mặt trên phíp (căn khít 4 góc `Edge.Cuts` và 4 tâm lỗ M3) để kiểm tra chéo cỡ mũi từng cụm lỗ theo bảng **`drill_table.md`**.
+Trong file toner đã có sẵn **dấu tâm lỗ khoan nhỏ** giữa mỗi pad đồng để tự định tâm mũi khoan. Ngoài ra, có thể dán tờ **`drill_map.pdf`** (**`02_KICH_THUOC_VA_KHOAN\drill_map_v3.1.pdf`**, tỉ lệ 1:1) lên mặt trên phíp (căn khít 4 góc `Edge.Cuts` và 4 tâm lỗ M3) để kiểm tra chéo cỡ mũi từng cụm lỗ theo bảng **`drill_table.md`** (**`02_KICH_THUOC_VA_KHOAN\drill_table.md`**).
 
 **Thứ tự khoan từ nhỏ đến lớn (tổng 135 lỗ — đối chiếu trực tiếp [`drill_table.md`](drill_table.md))**:
 
@@ -84,18 +90,18 @@ Trong file toner đã có sẵn **dấu tâm lỗ khoan nhỏ** giữa mỗi pad
 
 ## 6. Thứ tự hàn linh kiện & Dây nhảy mặt trên
 
-Đặt tờ **`placement_top_silk_1to1.pdf`** ngay bên cạnh (hoặc dán nhẹ mặt giấy mỏng lên mặt trên rồi chọc chân xuyên qua) để cắm đúng vị trí và đúng cực tính. **Hàn từ linh kiện thấp nhất đến cao nhất**:
+Đặt tờ **`placement_top_silk_1to1.pdf`** (**`01_IN_UI_NHIET\VI_TRI_LINH_KIEN_MAT_TREN_1to1_v3.1.pdf`**) ngay bên cạnh (hoặc dán nhẹ mặt giấy mỏng lên mặt trên rồi chọc chân xuyên qua) để cắm đúng vị trí và đúng cực tính. **Hàn từ linh kiện thấp nhất đến cao nhất**:
 
 1. **7 dây nhảy mặt trên (`JP1..JP7` / `J-1..J-7`) — HÀN ĐẦU TIÊN**:
    - Dùng dây đồng lõi đặc **22 AWG** có vỏ cách điện (gợi ý: **Cam** cho `J-1, J-2, J-3` là `+3.3V`; **Đỏ** cho `J-4, J-5, J-6, J-7` là `+5V`).
-   - Tra chiều dài từng dây trong **`jumper_list.md`** (`7.62 mm` đến `35.56 mm`), cắt dư `+12 mm`, tuốt 2 đầu, bẻ góc 90° cắm từ mặt trên xuống mặt đồng `B.Cu` và hàn chặt.
+   - Tra chiều dài từng dây trong **`jumper_list.md`** (**`08_HUONG_DAN_LAM_MACH\jumper_list.md`**, `7.62 mm` đến `35.56 mm`), cắt dư `+12 mm`, tuốt 2 đầu, bẻ góc 90° cắm từ mặt trên xuống mặt đồng `B.Cu` và hàn chặt.
    - Đảm bảo **`J-1`** (và `R4`) nằm sát mặt phíp để không cấn đáy NodeMCU.
-2. **Điện trở 1/4W (`R1..R11`)**: `R1, R2,` **`R11 [MỚI]`** `= 220 Ω`; `R8, R10 = 1 kΩ`; `R5, R6 = 2.2 kΩ`; `R3, R4, R7, R9 = 10 kΩ`.
-3. **Diode 1N4007 (`D1, D2`)**: Kiểm tra kỹ **vạch bạc cực âm (Cathode = chân 1)** hướng về phía `+PUMP_5V` (ở `D1`) và `+5V` (ở `D2`, dập xung cuộn dây còi buzzer nối giữa `+5V` và cực C của `Q1`), đúng theo vạch dày trên bản `placement_top_silk_1to1.pdf`.
+2. **Điện trở 1/4W (`R1..R11`)**: `R1, R2,` **`R11 [MỚI]`** `= 220 Ω`; `R8, R10 = 1 kΩ`; `R5, R6 = 2.2 kΩ`; `R3, R4, R7, R9 = 10 kΩ`. Trong đó **`R11` (`220 Ω`)** đặt dọc ngay phía trên `D4` và cạnh bên phải `J8 SW` (tọa độ KiCad `79.5, 69.8` mm).
+3. **Diode 1N4007 (`D1, D2`)**: Kiểm tra kỹ **vạch bạc cực âm (Cathode = chân 1)** hướng về phía `+PUMP_5V` (ở `D1`) và `+5V` (ở `D2`, dập xung cuộn dây còi buzzer nối giữa `+5V` và cực C của `Q1`), đúng theo vạch dày trên bản `placement_top_silk_1to1.pdf` (`VI_TRI_LINH_KIEN_MAT_TREN_1to1_v3.1.pdf`).
 4. **Transistor NPN `Q1` (`S8050` hoặc `2N2222A`, vỏ TO-92, chân `E-B-C`)**: Uốn nhẹ 3 chân theo mẫu tam giác rộng (`TO-92_Wide_DIY`), đặt **mặt vát phẳng quay xuống cạnh dưới** đúng hình chữ D in trên silkscreen (`E` trái nối `GND`, `B` giữa nối `R10 1k`, `C` phải nối `J6.2` & `D2.2`).
 5. **Tụ gốm (`C3, C5, C6, C7, C8`)**, **LED nguồn xanh 3 mm (`D3`)** và **LED trạng thái đỏ 5 mm (`D4` [MỚI])**:
    - Tụ gốm không phân cực: `C3, C6, C7, C8 = 100 nF (104)`, `C5 = 10 nF (103)`.
-   - LED nguồn xanh `D3` (3 mm) & **LED trạng thái đỏ `D4` [MỚI] (5 mm, cạnh trái `U1`)**: uốn nhẹ chân ra bước `5.08 mm`; **chân DÀI hơn (Anode `+`)** cắm vào **chân 2 (pad tròn, có dấu `+`)** nối về `R8` (`D3`) / `R11` (`D4`); **chân NGẮN / cạnh vát phẳng (Cathode `-`)** cắm vào **chân 1 (pad vuông)** nối `GND`.
+   - LED nguồn xanh `D3` (3 mm) & **LED trạng thái đỏ `D4` [MỚI] (5 mm, đặt giữa `C1/C2` 470 µF và hàng đế trái `U1`, ngay trên chữ in lụa `D4 STS`, tọa độ KiCad `80.0, 88.86` mm)**: uốn nhẹ chân ra bước `5.08 mm`; **chân DÀI hơn (Anode `+`)** cắm vào **chân 2 (pad tròn, có dấu `+`)** nối về `R8` (`D3`) / `R11` (`D4`); **chân NGẮN / cạnh vát phẳng (Cathode `-`)** cắm vào **chân 1 (pad vuông)** nối `GND`.
 6. **Tất cả header 2.54 mm (`J3..J15`) & 2 thanh đế cái 1×15 (`U1, U2`)**:
    - *Mẹo căn thẳng `U1` và `U2`*: Cắm tạm 1 mạch NodeMCU (hoặc 2 header đực) vào 2 thanh cái `U1, U2` để cố định chuẩn khoảng cách `22.86 mm`, hàn trước 2 chân ngoài cùng mỗi thanh rồi kiểm tra vuông góc trước khi hàn hết 30 chân.
 7. **Tụ hóa phân cực (`C1, C2 = 470 µF 16V`, `C9 = 100 µF 16V`, `C4 = 10 µF 16V`)**: Kiểm tra kỹ **chân dương `+` (chân dài)** vào lỗ pad vuông (chân 1), **vạch sọc trắng `-`** vào lỗ pad bầu dục (chân 2).
@@ -119,7 +125,21 @@ Chuyển đồng hồ về thang đo **thông mạch (Buzzer / Ω)**, **CHƯA c�
    - **Nhánh LED trạng thái mới (`SD3 / GPIO10`)**: đo thông mạch `U1.4 (SD3)` ↔ `R11.1`; đo điện trở giữa `U1.4` và `D4.2 (Anode +)` đạt `~220 Ω`; đo `D4.1 (Cathode -)` ↔ `GND` thông mạch `0 Ω`.
 3. **Thử cấp nguồn nguội (Smoke Test)**:
    - Cấp nguồn **5V 2A** vào `J1` (chưa cắm NodeMCU): LED nguồn xanh `D3` phải sáng ngay; dùng đồng hồ đo DC xác nhận `J1.1`, `U1.15`, `J3.2`, `J7.1`, `J9.1` đều đúng `5.0 V ± 0.2 V`.
-   - Ngắt nguồn, cắm **NodeMCU v2 Amica** đúng chiều (**cổng Micro-USB quay xuống cạnh dưới**, hướng về `J12`), cấp nguồn lại và đo `U1.11` / `J13.1` xác nhận đúng `3.3 V ± 0.1 V`. Ngay khi NodeMCU chạy firmware bản mới (Flash `DIO`), **LED đỏ `D4` sáng liên tục** trong lúc khởi động/chưa nối Server và **tự TẮT** khi cả Wi-Fi và Server đều kết nối thành công. Sau đó mới cắm lần lượt các module ngoại vi.
+   - Ngắt nguồn `J1`, cắm **NodeMCU v2 Amica** đúng chiều (**cổng Micro-USB quay xuống cạnh dưới**, hướng về `J12`), cấp nguồn `5V 2A` vào `J1` lại và đo `U1.11` / `J13.1` xác nhận đúng `3.3 V ± 0.1 V`. Ngay khi NodeMCU chạy firmware bản mới (Flash `DIO`), **LED đỏ `D4` sáng liên tục** trong lúc khởi động/chưa nối Server và **tự TẮT** khi cả Wi-Fi và Server đều kết nối thành công. Sau đó mới cắm lần lượt các module ngoại vi.
+
+### 7.1. CẢNH BÁO AN TOÀN NGUỒN: Nguồn 5V 2A tại `J1` vs Sạc dự phòng / USB (TUYỆT ĐỐI KHÔNG CẮM CÙNG LÚC)
+
+> **CẢNH BÁO CHẬP / XUNG ĐỘT NGUỒN (đã kiểm tra trực tiếp trên sơ đồ nguyên lý `smarthome_hub.kicad_sch`):**
+> Chân **`J1.1`** của domino nguồn 5V nối **trực tiếp** vào thanh **`+5V`** và chân **`U1.15 (VIN)`** của NodeMCU — **trên bo PCB Hub DIY v3.1 KHÔNG có diode bảo vệ hay diode cách ly (OR-ing diode)** giữa `J1` và `VIN`.
+
+1. **Chạy toàn bộ mô hình nhà thật BẮT BUỘC dùng Adapter ngoài 5V 2A cấp vào domino `J1` (`J1.1 = +5V`, `J1.2 = GND`)**:
+   - Toàn bộ các tải công suất gồm **Servo `SG90`** (`J3`, dòng đỉnh khi xoay/kẹt ~500–650 mA), **2 module Relay 5V** (`J7, J9`), **máy bơm chìm 3–6V** (`J2`), **mạch khuếch đại `PAM8403` + loa 8 Ω** (`J11`), **còi báo động 5V** (`J6`) và **NodeMCU** đều lấy dòng trực tiếp từ `J1` qua 2 tụ lọc chính `C1, C2` (`470 µF 16V`).
+2. **Không dùng sạc dự phòng (Power Bank) hay cổng USB máy tính cắm qua Micro-USB để chạy hệ thống nhà**:
+   - Cổng Micro-USB trên NodeMCU v2 Amica đi qua diode chống ngược nội bộ (bị sụt áp ~0.3–0.5 V) trước khi cấp ngược yếu ra chân `VIN` (`U1.15` → thanh `+5V` trên Hub).
+   - Nguồn qua Micro-USB chỉ đủ để **nạp firmware, mở Serial Monitor hoặc test riêng bo NodeMCU khi tháo tải**. Nếu dùng sạc dự phòng cấp qua Micro-USB cho cả ngôi nhà, thanh `+5V` bị sụt áp nghiêm trọng khi servo quay hoặc relay/bơm đóng → ESP8266 bị tụt áp (brownout), reset liên tục hoặc servo/bơm không chạy nổi.
+3. **TUYỆT ĐỐI KHÔNG cắm đồng thời `J1 (5V 2A)` và cáp USB máy tính / sạc dự phòng vào cổng Micro-USB NodeMCU**:
+   - Do không có diode cách ly trên bo Hub, cắm cả hai nguồn cùng lúc sẽ ép 2 đường 5V đấu song song trực tiếp với nhau, gây dòng ngược xông vào cổng USB máy tính hoặc làm hỏng diode nội bộ trên NodeMCU / sạc dự phòng.
+   - **Quy tắc thao tác an toàn**: Trước khi cắm cáp Micro-USB để nạp code hoặc debug Serial, **bắt buộc rút nguồn `5V 2A` khỏi domino `J1`** (hoặc **nhấc thẳng bo NodeMCU ra khỏi 2 đế `U1/U2`** rồi mới cắm USB; nạp xong rút USB trước khi cắm lại NodeMCU và bật `J1`).
 
 ---
 

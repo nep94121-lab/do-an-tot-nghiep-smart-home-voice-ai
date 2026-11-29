@@ -321,7 +321,7 @@ print(json.dumps({{
     }
 
     md_lines = [
-        "# Bảng Lỗ Khoan PCB Một Lớp DIY (SmartHome Hub v3.0 — 100 × 80 mm)",
+        "# Bảng Lỗ Khoan PCB Một Lớp DIY (SmartHome Hub v3.1 — 100 × 80 mm)",
         "",
         "- **Gốc tọa độ `(0.00, 0.00)`**: Góc **dưới-trái (lower-left)** của bo mạch khi nhìn từ mặt trên (mặt cắm linh kiện `F.SilkS`), trục `+X` sang phải (`0..100 mm`), trục `+Y` hướng lên (`0..80 mm`).",
         f"- **Tổng số lỗ khoan**: **{len(holes)} lỗ**, gom gọn đúng **4 cỡ mũi khoan** (`0.9 mm`, `1.1 mm`, `1.3 mm`, `3.2 mm`).",
@@ -357,7 +357,7 @@ print(json.dumps({{
     pad_lookup = {(p["ref"], p["pin"]): p for p in board_data["pads"]}
     jumpers = [c for c in comps if c.ref.startswith("JP")]
     jp_lines = [
-        "# Danh Sách Dây Nhảy Mặt Trên (Top-Side Wire Jumpers — SmartHome Hub DIY v3.0)",
+        "# Danh Sách Dây Nhảy Mặt Trên (Top-Side Wire Jumpers — SmartHome Hub DIY v3.1)",
         "",
         "- **Tổng số dây nhảy**: **7 dây (`JP1..JP7` / ký hiệu silkscreen `J-1..J-7`)**.",
         "- **Đặc điểm tối ưu hóa mạch 1 lớp**: **0 dây nhảy trên GND** (vòng GND khép kín hoàn toàn trên `B.Cu`) và **0 dây nhảy trên toàn bộ 17 đường tín hiệu GPIO/Audio/Sensor/LED trạng thái**. Cả 7 dây nhảy đều nằm trên 2 đường nguồn `+3.3V` (3 dây) và `+5V` (4 dây), giúp kiểm tra thông mạch nguồn cực nhanh và chống nhiễu tín hiệu.",
@@ -710,7 +710,7 @@ def generate_true_1to1_drill_map_pdf(
     """Generate a TRUE 1:1 scale A4 landscape Drill Map PDF directly from board/Excellon hole data."""
     page_w, page_h = landscape(A4)  # 297.0 x 210.0 mm exact
     c = rl_canvas.Canvas(str(pdf_path), pagesize=(page_w, page_h))
-    c.setTitle("SmartHome Hub DIY v3.0 - True 1:1 Drill Map (100x80mm)")
+    c.setTitle("SmartHome Hub DIY v3.1 - True 1:1 Drill Map (100x80mm)")
 
     # Board lower-left origin on A4 page (mm)
     ox_mm = 26.0
@@ -722,7 +722,7 @@ def generate_true_1to1_drill_map_pdf(
     # Header title
     c.setFillColor(HexColor("#0f172a"))
     c.setFont("Helvetica-Bold", 14)
-    c.drawString(26 * RL_MM, 186 * RL_MM, "SMARTHOME HUB DIY v3.0 - TRUE 1:1 DRILL MAP (100.0 x 80.0 mm)")
+    c.drawString(26 * RL_MM, 186 * RL_MM, "SMARTHOME HUB DIY v3.1 - TRUE 1:1 DRILL MAP (100.0 x 80.0 mm)")
     c.setFont("Helvetica", 9.5)
     c.setFillColor(HexColor("#334155"))
     c.drawString(
@@ -1119,7 +1119,7 @@ def render_drc_screenshot(results: dict) -> None:
     # Header banner
     draw.rectangle([0, 0, W, 86], fill=(15, 23, 42))
     draw.text((32, 18), "KiCad 10.0.6 ERC + DRC (--schematic-parity) & Automated DIY Verification", fill=(255, 255, 255), font=font_title)
-    draw.text((32, 52), "Project: hardware/kicad/smarthome_hub  |  Single-Layer B.Cu DIY PCB v3.0 (100.0 x 80.0 mm)", fill=(148, 163, 184), font=font_body)
+    draw.text((32, 52), "Project: hardware/kicad/smarthome_hub  |  Single-Layer B.Cu DIY PCB v3.1 (100.0 x 80.0 mm)", fill=(148, 163, 184), font=font_body)
 
     # Green PASS badge
     draw.rounded_rectangle([1280, 16, 1568, 70], radius=10, fill=(22, 163, 74))
