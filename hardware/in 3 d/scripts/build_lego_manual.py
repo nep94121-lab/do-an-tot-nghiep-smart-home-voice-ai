@@ -1,15 +1,16 @@
-"""LEGO20 — Canonical Generator for Vietnamese Lego-Style 3D Assembly Manual (v5).
+"""LEGO21 — Canonical Generator for Vietnamese Lego-Style 3D Assembly Manual (v6).
 
-Extends the v4 generator to real LEGO instruction density:
+Extends the v5 generator (commit 104d10a) to fix all Door + Servo SG90 defects and full-book framing:
   - 64 numbered one-action steps (max 3 printed parts/step, 45-70 target)
   - 76 A4 landscape pages (1 cover + 3 inventory + 7 chapter dividers + 64 steps + 1 final)
-  - Dedicated 13-step Door + Servo SG90 chapter (14 pages incl. divider)
+  - Dedicated 13-step Door + Servo SG90 chapter (14 pages incl. divider) with workbench P08 sub-assembly
+  - Real planar cross-section at (X=77.0, Y=201.5) with Boolean 45-deg hatching, P05+P08 visible, and -2/+92 stop close-up
   - Every step shows: 2x-3x close-up circle callout + overview thumbnail with red locator
     + orientation note + matching tab/slot labels (A-A, B-B...) + LEGO turn-model icon when rotated
   - Exploded before -> after joint pairs on every tenon / dovetail / snap / hinge joint
   - Strict SSOT Gate G0: 51 types / 83 instances / 16 plates matching Desktop\\in 3 d\\README.md
-  - Wiring split by module group (7 steps in Ch7 + Servo Cable_Servo_D1 in Ch6)
-  - Hard guard blocking writes to v4 output folder or protected paths.
+    + zero invisible-target references
+  - Hard guard blocking writes to v4, v5 output folders or protected paths.
 
 Usage:
     python "hardware/in 3 d/scripts/build_lego_manual.py" --audit-only
@@ -48,12 +49,13 @@ DESKTOP_README = DESKTOP_KIT_DIR / "README.md"
 BLENDER_EXE = pathlib.Path(r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe")
 BLENDER_SCRIPT = SCRIPT_DIR / "blender_lego_render.py"
 
-DEFAULT_OUT_DIR = pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v5")
-DEFAULT_CACHE_DIR = pathlib.Path(r"C:\Users\LENOVO\datn-wt\agylego20_20261130\_render_cache")
-PDF_FILENAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v5.pdf"
+DEFAULT_OUT_DIR = pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v6")
+DEFAULT_CACHE_DIR = pathlib.Path(r"C:\Users\LENOVO\datn-wt\agylego21_20261130\_render_cache")
+PDF_FILENAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v6.pdf"
 
 FORBIDDEN_OUT_DIRS = {
     pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D").resolve(),
+    pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v5").resolve(),
     pathlib.Path(r"C:\Users\LENOVO\Desktop\in 3 d").resolve(),
     pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\MACH_HUB_DIY_v3.1").resolve(),
     pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN").resolve(),
@@ -106,7 +108,7 @@ def cam(eye: list[float], target: list[float], scale: float, up_axis: str = "Y")
 CAM_ISO_MAIN = cam([585.0, -395.0, 445.0], [203.0, 195.0, 62.0], 640.0)
 CAM_ISO_FRONT_LEFT = cam([-185.0, -395.0, 440.0], [203.0, 195.0, 62.0], 640.0)
 CAM_ISO_BASE = cam([560.0, -375.0, 465.0], [203.0, 185.0, 4.0], 590.0)
-CAM_ISO_UNDERSIDE = cam([510.0, -360.0, -385.0], [203.0, 190.0, -6.0], 585.0)
+CAM_ISO_UNDERSIDE = cam([510.0, -360.0, -385.0], [203.0, 190.0, -6.0], 630.0)
 CAM_OVERVIEW = cam([565.0, -370.0, 425.0], [203.0, 195.0, 48.0], 595.0)
 CAM_OVERVIEW_UNDER = cam([520.0, -355.0, -365.0], [203.0, 190.0, -6.0], 590.0)
 
@@ -121,13 +123,30 @@ CAM_FASCIA_BACK = cam([280.0, 240.0, 155.0], [130.0, 15.0, 25.0], 300.0)
 
 # Dedicated Door + Servo SG90 cameras (coaxial axis X=77.0, Y=201.5)
 CAM_DOOR_TOP_ISO = cam([180.0, 62.0, 215.0], [76.0, 200.0, 106.0], 130.0)
-CAM_DOOR_FRONT_ISO = cam([215.0, 22.0, 185.0], [92.0, 196.0, 65.0], 175.0)
-CAM_DOOR_INTERIOR_ISO = cam([215.0, 355.0, 175.0], [92.0, 198.0, 64.0], 170.0)
+CAM_DOOR_FRONT_ISO = cam([245.0, -25.0, 205.0], [88.0, 196.0, 68.0], 235.0)
+CAM_DOOR_INTERIOR_ISO = cam([230.0, 370.0, 190.0], [92.0, 200.0, 68.0], 205.0)
 CAM_DOOR_INTERIOR_TOP = cam([185.0, 345.0, 185.0], [82.0, 200.0, 100.0], 115.0)
-CAM_DOOR_CABLE = cam([195.0, -45.0, 185.0], [88.0, 165.0, 82.0], 210.0)
-CAM_DOOR_SECTION_FRONT = cam([79.0, 35.0, 68.0], [79.0, 201.5, 68.0], 145.0)
-CAM_DOOR_SIDE_STOPS = cam([210.0, 205.0, 96.0], [78.0, 201.5, 102.0], 82.0)
+CAM_DOOR_CABLE = cam([225.0, -75.0, 205.0], [92.0, 155.0, 74.0], 275.0)
+CAM_DOOR_SECTION_FRONT = cam([90.0, 340.0, 64.0], [90.0, 195.0, 64.0], 148.0)
+CAM_DOOR_SIDE_STOPS = cam([165.0, 212.0, 102.0], [82.0, 204.5, 103.5], 42.0)
 CAM_DOOR_TOP_PLAN = cam([102.0, 224.0, 360.0], [102.0, 224.0, 60.0], 150.0)
+
+# Flat workbench transform for Door P08 sub-assembly (rot +90 deg X around bottom-front edge (78, 192, 2))
+# Maps door back face (+Y) straight UP (+Z), front face flat on table Z=2, X=78..134, Y=92..192
+DOOR_WORKBENCH_TRANSFORM: dict[str, Any] = {
+    "pivot_mm": [78.0, 192.0, 2.0],
+    "rot_x_deg": 90.0,
+    "rot_y_deg": 0.0,
+    "rot_z_deg": 0.0,
+    "translate_mm": [0.0, 0.0, 0.0],
+}
+DOOR_WORKBENCH_PLANE: dict[str, Any] = {
+    "center_xy_mm": [106.0, 142.0],
+    "size_xy_mm": [112.0, 148.0],
+    "z_top_mm": 2.0,
+}
+CAM_DOOR_WORKBENCH_HINGE = cam([10.0, 46.0, 118.0], [103.0, 142.0, 8.0], 138.0)
+CAM_DOOR_WORKBENCH_COUPLER = cam([24.0, 30.0, 112.0], [100.0, 136.0, 9.0], 132.0)
 
 # Clean short Vietnamese labels & display codes for all 51 printed parts
 PART_SHORT_VI: dict[str, tuple[str, str]] = {
@@ -254,13 +273,13 @@ CHAPTERS: list[dict[str, Any]] = [
         "id": 6,
         "short": "6. Cửa SG90",
         "title": "CHƯƠNG 6 (TRỌNG TÂM): CỬA CHÍNH & SERVO SG90 ĐỒNG TÂM",
-        "subtitle": "13 bước chuyên sâu: Kệ P07, Servo SG90 lật ngược, kẹp SUP11, dây Cable_Servo_D1 -> J3, đưa về 0°, tay đòn, 2 bản lề SUP10 (10A/10B), ngàm SUP10B, cánh cửa P08, mặt cắt, đóng/mở 0°-90° và hộp lỗi thường gặp.",
+        "subtitle": "13 bước chuyên sâu: Kệ P07, Servo SG90 lật ngược, kẹp SUP11, dây Cable_Servo_D1 -> J3, đưa về 0°, tay đòn, 2 lá bản lề 10A, cụm phụ cánh cửa P08 nằm ngang trên bàn (2x 10B + SUP10B), lắp lên trục 10A, mặt cắt gạch chéo, đóng/mở 0°-90° và hộp lỗi thường gặp.",
         "steps_range": (42, 54),
         "color": C_ORANGE,
         "bullets": [
             "6 bản thể in 3D (P07, SUP11, 2x SUP10, SUP10B, P08) + SG90 + tay đòn trắng · 13 bước chi tiết.",
             "Mọi chi tiết quay quanh 1 trục đồng tâm duy nhất tại (X=77.0, Y=201.5 mm), cữ chặn đúc liền -2° / +92° trên P07.",
-            "BẮT BUỘC đưa Servo SG90 về góc 0° bằng firmware/Web UI TRƯỚC KHI gắn tay đòn trắng.",
+            "BẮT BUỘC đưa Servo SG90 về góc 0° bằng firmware/Web UI TRƯỚC KHI gắn tay đòn trắng; lắp cụm phụ P08 nằm ngang trên bàn trước khi treo vào khung.",
         ],
     },
     {
@@ -313,6 +332,13 @@ def step_def(
     part_rotations_deg: dict[str, dict[str, Any]] | None = None,
     special_layout: str = "",
     wiring_card: dict[str, Any] | None = None,
+    subassembly_only: bool = False,
+    subassembly_prev_keys: list[str] | None = None,
+    group_transform: dict[str, Any] | None = None,
+    workbench_plane: dict[str, Any] | None = None,
+    subpart_notes: list[str] | None = None,
+    subassembly_card: dict[str, Any] | None = None,
+    main_size: tuple[int, int] | None = None,
 ) -> dict[str, Any]:
     return {
         "step": step,
@@ -344,6 +370,13 @@ def step_def(
         "part_rotations_deg": part_rotations_deg or {},
         "special_layout": special_layout,
         "wiring_card": wiring_card,
+        "subassembly_only": subassembly_only,
+        "subassembly_prev_keys": subassembly_prev_keys or [],
+        "group_transform": group_transform,
+        "workbench_plane": workbench_plane,
+        "subpart_notes": subpart_notes or [],
+        "subassembly_card": subassembly_card,
+        "main_size": main_size,
     }
 
 
@@ -1549,6 +1582,7 @@ STEPS: list[dict[str, Any]] = [
         [48.0, 192.0, 110.0],
         {"min": [38.0, 125.0, 22.0], "max": [145.0, 210.0, 128.0]},
         wire_groups=["servo"],
+        main_size=(1120, 1100),
         wiring_card={
             "group_title": "DÂY SERVO SG90 (D1 · J3)",
             "color": (37, 99, 235),
@@ -1575,15 +1609,17 @@ STEPS: list[dict[str, Any]] = [
         "KHÔNG gắn tay đòn vội. Cấp nguồn chạy firmware esp8266_smarthome.ino (tự gọi doorServo.write(0) lúc khởi động) hoặc bấm Đóng cửa trên Web UI.",
         "Chỉ dùng đúng góc trong repo: 0° (Đóng) và 90° (Mở). Khi khởi động hoặc ngoại tuyến (Addendum A3), firmware luôn tự khóa về 0°.",
         [],
-        cam([175.0, 315.0, 88.0], [78.0, 201.5, 105.0], 112.0),
+        cam([170.0, 315.0, 92.0], [78.0, 201.5, 108.0], 112.0),
         cam([116.0, 250.0, 88.0], [78.0, 201.5, 102.0], 46.0),
         [77.0, 201.5, 101.0],
         {"min": [55.0, 188.0, 94.0], "max": [100.0, 218.0, 132.0]},
+        main_size=(840, 1240),
         hide_keys=[
             "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
-            "P06_WALL_MID#0", "SUP01B_T_CLIP_WALL#0", "SUP17_LED5MM_RETAINING_COLLAR#0",
-            "SUP17_LED5MM_RETAINING_COLLAR#1", "SUP12_DHT11_SNAP_CRADLE#0",
-            "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
+            "P06_WALL_MID#0", "SUP01_CORNER_CLIP_WALL#0", "SUP01_CORNER_CLIP_WALL#1",
+            "SUP01B_T_CLIP_WALL#0", "SUP03_SEAM_U_CLIP#0", "SUP03_SEAM_U_CLIP#1",
+            "SUP17_LED5MM_RETAINING_COLLAR#0", "SUP17_LED5MM_RETAINING_COLLAR#1",
+            "SUP12_DHT11_SNAP_CRADLE#0", "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
         ],
         arrows_3d=[{"start_mm": [77.0, 224.0, 94.0], "end_mm": [77.0, 203.0, 101.0]}],
         closeup_labels_3d=[
@@ -1624,18 +1660,20 @@ STEPS: list[dict[str, Any]] = [
     step_def(
         48, 6,
         "Xoay mặt trong: nhận diện 10A/10B và cắm 2x lá 10A vào khung P05",
-        "Mỗi bộ SUP10 gồm 2 lá rời: 10A (có chốt trục Ø2.7 mm) và 10B (có lỗ Ø3.0 mm). Cắm 2 lá 10A vào rãnh P05 tại Z=18 mm và Z=78 mm (H1/H2).",
+        "Mỗi bộ SUP10 gồm 2 lá rời: 10A (chốt trục Ø2.7 mm) và 10B (lỗ Ø3.0 mm). Cắm 2 lá 10A vào rãnh P05 tại Z=18 & Z=78 mm (H1/H2); giữ 2 lá 10B cho Bước 49.",
         "Cắm từ mặt trong phòng khách (+Y -> -Y); đầu chốt trục Ø2.7 mm của cả 2 lá 10A đều hướng THẲNG LÊN TRÊN (+Z).",
         ["SUP10_DOOR_MORTISE_HINGE#0", "SUP10_DOOR_MORTISE_HINGE#1"],
         CAM_DOOR_INTERIOR_ISO,
         closeup_cam([75.0, 198.0, 78.0], [48.0, 62.0, 34.0], 52.0),
         [75.0, 198.0, 78.0],
         {"min": [64.0, 188.0, 10.0], "max": [88.0, 212.0, 88.0]},
+        subpart_notes=["Lắp 2 lá 10A vào khung P05 ở bước này; giữ lại 2 lá 10B để lắp lên cánh cửa P08 ở Bước 49."],
         hide_keys=[
             "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
-            "P06_WALL_MID#0", "SUP01B_T_CLIP_WALL#0", "SUP17_LED5MM_RETAINING_COLLAR#0",
-            "SUP17_LED5MM_RETAINING_COLLAR#1", "SUP12_DHT11_SNAP_CRADLE#0",
-            "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
+            "P06_WALL_MID#0", "SUP01_CORNER_CLIP_WALL#0", "SUP01_CORNER_CLIP_WALL#1",
+            "SUP01B_T_CLIP_WALL#0", "SUP03_SEAM_U_CLIP#0", "SUP03_SEAM_U_CLIP#1",
+            "SUP17_LED5MM_RETAINING_COLLAR#0", "SUP17_LED5MM_RETAINING_COLLAR#1",
+            "SUP12_DHT11_SNAP_CRADLE#0", "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
             "SUP10_DOOR_MORTISE_HINGE#0:LeafB", "SUP10_DOOR_MORTISE_HINGE#1:LeafB",
         ],
         render_new_keys_override=["SUP10_DOOR_MORTISE_HINGE#0:LeafA", "SUP10_DOOR_MORTISE_HINGE#1:LeafA"],
@@ -1665,89 +1703,110 @@ STEPS: list[dict[str, Any]] = [
     ),
     step_def(
         49, 6,
-        "Lật 180° và gắn 2x lá bản lề 10B lên mặt sau cánh cửa P08",
-        "Lật ngược 2 lá 10B xoay 180° quanh trục đứng so với lúc in để ống lỗ Ø3.0 mm úp xuống, rồi cắm vào 2 rãnh trên cánh cửa P08 (H3/H4).",
-        "Lá 10B cắm từ mặt sau cánh cửa P08 (+Y -> -Y) tại Z=18 mm và Z=78 mm; tâm ống lỗ Ø3.0 mm thẳng hàng trục đồng tâm (77.0, 201.5).",
-        [],
-        CAM_DOOR_INTERIOR_ISO,
-        closeup_cam([82.0, 198.0, 78.0], [48.0, 62.0, 34.0], 54.0),
-        [82.0, 198.0, 78.0],
-        {"min": [72.0, 188.0, 10.0], "max": [138.0, 214.0, 102.0]},
-        extra_visible_keys=["P08_DOOR_LEAF#0"],
-        render_new_keys_override=["SUP10_DOOR_MORTISE_HINGE#0:LeafB", "SUP10_DOOR_MORTISE_HINGE#1:LeafB"],
-        render_prev_keys_drop=["SUP10_DOOR_MORTISE_HINGE#0:LeafB", "SUP10_DOOR_MORTISE_HINGE#1:LeafB"],
-        hide_keys=[
-            "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
-            "P06_WALL_MID#0", "SUP01B_T_CLIP_WALL#0", "SUP17_LED5MM_RETAINING_COLLAR#0",
-            "SUP17_LED5MM_RETAINING_COLLAR#1", "SUP12_DHT11_SNAP_CRADLE#0",
-            "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
+        "Cụm phụ trên bàn (1/2): đặt cánh cửa P08 nằm ngang & gắn 2x lá 10B",
+        "Đặt cánh cửa P08 nằm ngang trên bàn (mặt sau hướng lên trên), lật ngược 180° hai lá bản lề 10B rồi ép thẳng xuống 2 rãnh H3/H4 trên P08.",
+        "Mặt trước P08 úp xuống mặt bàn; 2 lá 10B xoay 180° so với lúc in để ống lỗ Ø3.0 mm hướng về đáy cửa, đồng trục tại (77.0, 201.5).",
+        ["P08_DOOR_LEAF#0"],
+        CAM_DOOR_WORKBENCH_HINGE,
+        cam([32.0, 68.0, 62.0], [82.0, 116.0, 8.0], 44.0),
+        [82.0, 199.0, 78.0],
+        {"min": [72.0, 188.0, 2.0], "max": [138.0, 214.0, 102.0]},
+        subassembly_only=True,
+        subassembly_prev_keys=[],
+        group_transform=DOOR_WORKBENCH_TRANSFORM,
+        workbench_plane=DOOR_WORKBENCH_PLANE,
+        subpart_notes=["Kèm 2x lá bản lề 10B (đã tách từ bộ SUP10 Bàn 11 ở Bước 48 — không tính trùng vào 83)."],
+        render_new_keys_override=[
+            "P08_DOOR_LEAF#0",
+            "SUP10_DOOR_MORTISE_HINGE#0:LeafB",
+            "SUP10_DOOR_MORTISE_HINGE#1:LeafB",
         ],
+        turn_model="CỤM PHỤ TRÊN BÀN · MẶT SAU P08 NGỬA LÊN",
         arrows_3d=[
-            {"start_mm": [83.5, 228.0, 18.0], "end_mm": [83.5, 201.0, 18.0]},
-            {"start_mm": [83.5, 228.0, 78.0], "end_mm": [83.5, 201.0, 78.0]},
+            {"start_mm": [83.5, 224.0, 18.0], "end_mm": [83.5, 202.0, 18.0]},
+            {"start_mm": [83.5, 224.0, 78.0], "end_mm": [83.5, 202.0, 78.0]},
         ],
         closeup_arrows_3d=[{"start_mm": [83.5, 218.0, 78.0], "end_mm": [83.5, 201.0, 78.0]}],
         closeup_labels_3d=[
-            {"xyz_mm": [84.0, 201.0, 83.0], "text": "H4 (10B lật 180°)", "color": "orange"},
-            {"xyz_mm": [84.0, 193.0, 83.0], "text": "H4", "color": "blue"},
+            {"xyz_mm": [83.5, 203.0, 84.0], "text": "H4 (10B lật 180°)", "color": "orange"},
+            {"xyz_mm": [83.5, 194.0, 72.0], "text": "H4 trên P08", "color": "blue"},
         ],
         before_offsets_mm={
             "SUP10_DOOR_MORTISE_HINGE#0:LeafB": [0.0, 14.0, 0.0],
             "SUP10_DOOR_MORTISE_HINGE#1:LeafB": [0.0, 14.0, 0.0],
         },
-        before_arrows_3d=[{"start_mm": [83.5, 220.0, 78.0], "end_mm": [83.5, 196.0, 78.0]}],
+        before_arrows_3d=[{"start_mm": [83.5, 219.0, 78.0], "end_mm": [83.5, 196.0, 78.0]}],
         before_labels_3d=[
-            {"xyz_mm": [84.0, 214.0, 83.0], "text": "H4 (10B)", "color": "orange"},
-            {"xyz_mm": [84.0, 193.0, 83.0], "text": "H4", "color": "blue"},
+            {"xyz_mm": [83.5, 215.0, 84.0], "text": "H4 (10B)", "color": "orange"},
+            {"xyz_mm": [83.5, 194.0, 72.0], "text": "H4", "color": "blue"},
         ],
     ),
     step_def(
         50, 6,
-        "Gắn ngàm chữ U kéo cửa SUP10B lên đỉnh cánh cửa P08",
-        "Cắm chốt mộng 4x6x3 mm của ngàm chữ U SUP10B từ mặt sau cánh cửa P08 vào rãnh MORT_DOOR_LINK tại Z=97 mm (U1-U1).",
-        "Rãnh chữ U rộng 4.9 mm (khắc 10B) mở thẳng LÊN TRÊN (+Z); trụ chặn -2° cao 11.5 mm nằm phía bên phải (+X).",
+        "Cụm phụ trên bàn (2/2): gắn ngàm chữ U SUP10B lên đỉnh cánh cửa P08",
+        "Giữ nguyên cánh cửa P08 nằm ngang trên bàn (đã có 2x 10B); ép chốt mộng 4x6x3 mm của ngàm chữ U SUP10B xuống rãnh đỉnh MORT_DOOR_LINK (U1-U1).",
+        "Rãnh chữ U rộng 4.9 mm (khắc 10B) mở về phía đỉnh cửa (+Z khi dựng đứng); trụ chặn -2° cao 11.5 mm nằm phía bên phải (+X).",
         ["SUP10B_DOOR_HORN_COUPLER#0"],
-        CAM_DOOR_INTERIOR_TOP,
-        closeup_cam([86.0, 200.0, 99.0], [42.0, 56.0, 32.0], 48.0),
-        [86.0, 200.0, 99.0],
-        {"min": [76.0, 190.0, 90.0], "max": [100.0, 212.0, 110.0]},
-        extra_visible_keys=["P08_DOOR_LEAF#0"],
-        hide_keys=[
-            "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
-            "P06_WALL_MID#0", "SUP01B_T_CLIP_WALL#0", "SUP17_LED5MM_RETAINING_COLLAR#0",
-            "SUP17_LED5MM_RETAINING_COLLAR#1", "SUP12_DHT11_SNAP_CRADLE#0",
-            "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
-            "P07_SERVO_SHELF#0", "SUP11_SG90_SNAP_SADDLE#0", "HW_SG90", "HW_SG90_HORN",
+        CAM_DOOR_WORKBENCH_COUPLER,
+        cam([44.0, 48.0, 62.0], [87.0, 96.0, 14.0], 48.0),
+        [87.5, 200.0, 97.5],
+        {"min": [76.0, 188.0, 88.0], "max": [104.0, 214.0, 108.0]},
+        subassembly_only=True,
+        subassembly_prev_keys=[
+            "P08_DOOR_LEAF#0",
+            "SUP10_DOOR_MORTISE_HINGE#0:LeafB",
+            "SUP10_DOOR_MORTISE_HINGE#1:LeafB",
         ],
-        arrows_3d=[{"start_mm": [88.0, 224.0, 98.0], "end_mm": [88.0, 204.0, 98.0]}],
-        closeup_arrows_3d=[{"start_mm": [88.0, 218.0, 98.0], "end_mm": [88.0, 204.0, 98.0]}],
+        group_transform=DOOR_WORKBENCH_TRANSFORM,
+        workbench_plane=DOOR_WORKBENCH_PLANE,
+        turn_model="TIẾP TỤC CỤM PHỤ TRÊN BÀN",
+        arrows_3d=[{"start_mm": [88.0, 224.0, 97.5], "end_mm": [88.0, 204.0, 97.5]}],
+        closeup_arrows_3d=[{"start_mm": [88.0, 218.0, 97.5], "end_mm": [88.0, 204.0, 97.5]}],
         closeup_labels_3d=[
-            {"xyz_mm": [85.0, 201.5, 102.5], "text": "Rãnh U 4.9 mm", "color": "emerald"},
-            {"xyz_mm": [90.5, 198.0, 106.0], "text": "Trụ -2°", "color": "red"},
-            {"xyz_mm": [88.0, 193.0, 97.0], "text": "U1", "color": "blue"},
+            {"xyz_mm": [84.5, 201.5, 102.0], "text": "Rãnh U 4.9 mm", "color": "emerald"},
+            {"xyz_mm": [91.5, 198.5, 105.0], "text": "Trụ -2°", "color": "red"},
+            {"xyz_mm": [88.0, 194.0, 94.0], "text": "U1 trên P08", "color": "blue"},
         ],
         before_offsets_mm={"SUP10B_DOOR_HORN_COUPLER#0": [0.0, 14.0, 0.0]},
-        before_arrows_3d=[{"start_mm": [88.0, 220.0, 98.0], "end_mm": [88.0, 196.0, 98.0]}],
+        before_arrows_3d=[{"start_mm": [88.0, 219.0, 97.5], "end_mm": [88.0, 196.0, 97.5]}],
         before_labels_3d=[
-            {"xyz_mm": [88.0, 214.0, 101.0], "text": "U1", "color": "orange"},
-            {"xyz_mm": [88.0, 193.0, 97.0], "text": "U1", "color": "blue"},
+            {"xyz_mm": [88.0, 215.0, 101.0], "text": "U1 (SUP10B)", "color": "orange"},
+            {"xyz_mm": [88.0, 194.0, 94.0], "text": "U1", "color": "blue"},
         ],
     ),
     step_def(
         51, 6,
-        "Lồng cánh cửa P08 vào trục bản lề 10A đồng tâm tay đòn SG90",
-        "Đặt cánh cửa P08 từ mặt trong hạ xuống lồng 2 ống 10B lên 2 chốt 10A (77.0, 201.5), đưa tay đòn trắng lọt giữa rãnh chữ U SUP10B.",
+        "Lắp cụm phụ cánh cửa P08 (đã có 10B & SUP10B) lên chốt 10A và tay đòn SG90",
+        "Nhấc nguyên cụm phụ cánh cửa P08 đã lắp sẵn 2x 10B và SUP10B hạ thẳng lên 2 chốt 10A (77.0, 201.5), đưa tay đòn trắng lọt giữa rãnh chữ U SUP10B.",
         "Mẹo thao tác thực tế: rút trượt nhẹ cụm P07 ra sau (hoặc nghiêng mở P08 ~45°) để đủ 3.5 mm hạ 10B lên chốt 10A rồi đẩy P07 khớp rãnh SUP10B ở 0°.",
-        ["P08_DOOR_LEAF#0"],
+        [],
         CAM_DOOR_INTERIOR_ISO,
         closeup_cam([82.0, 201.5, 100.0], [46.0, 62.0, 28.0], 54.0),
         [82.0, 201.5, 100.0],
         {"min": [68.0, 188.0, 2.0], "max": [140.0, 216.0, 116.0]},
+        render_prev_keys_drop=["P08_DOOR_LEAF#0", "SUP10B_DOOR_HORN_COUPLER#0"],
+        render_new_keys_override=[
+            "P08_DOOR_LEAF#0",
+            "SUP10_DOOR_MORTISE_HINGE#0:LeafB",
+            "SUP10_DOOR_MORTISE_HINGE#1:LeafB",
+            "SUP10B_DOOR_HORN_COUPLER#0",
+        ],
+        subassembly_card={
+            "title": "CỤM PHỤ ĐÃ HOÀN THIỆN (BƯỚC 49–50)",
+            "items": [
+                "1x Cánh cửa chính P08 (Bàn 16)",
+                "2x Lá bản lề 10B đã lắp ở rãnh H3/H4",
+                "1x Ngàm chữ U SUP10B đã lắp ở đỉnh U1",
+            ],
+            "note": "Toàn bộ chi tiết đã kiểm kê ở Bước 48–50 (không tính trùng vào 83).",
+        },
+        turn_model="QUAY LẠI KHUNG NHÀ · LẮP CỤM PHỤ",
         hide_keys=[
             "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
-            "P06_WALL_MID#0", "SUP01B_T_CLIP_WALL#0", "SUP17_LED5MM_RETAINING_COLLAR#0",
-            "SUP17_LED5MM_RETAINING_COLLAR#1", "SUP12_DHT11_SNAP_CRADLE#0",
-            "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
+            "P06_WALL_MID#0", "SUP01_CORNER_CLIP_WALL#0", "SUP01_CORNER_CLIP_WALL#1",
+            "SUP01B_T_CLIP_WALL#0", "SUP03_SEAM_U_CLIP#0", "SUP03_SEAM_U_CLIP#1",
+            "SUP17_LED5MM_RETAINING_COLLAR#0", "SUP17_LED5MM_RETAINING_COLLAR#1",
+            "SUP12_DHT11_SNAP_CRADLE#0", "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
         ],
         arrows_3d=[
             {"start_mm": [77.0, 201.5, 92.0], "end_mm": [77.0, 201.5, 81.0]},
@@ -1776,9 +1835,9 @@ STEPS: list[dict[str, Any]] = [
     ),
     step_def(
         52, 6,
-        "Mặt cắt đứng & hình chiếu cạnh cơ cấu đồng tâm + cữ chặn -2°/+92°",
-        "Đối chiếu cột trục đồng tâm tại (X=77.0, Y=201.5 mm) từ SG90 xuống 2 bản lề SUP10 và 2 vấu cữ chặn bảo vệ bánh răng dưới kệ P07.",
-        "Hành trình làm việc chuẩn: 0° (Đóng) đến 90° (Mở); vấu đúc sẵn dưới P07 chặn cơ khí ở -2° (trụ SUP10B) và +92° (tay đòn trắng).",
+        "Mặt cắt đứng (X=77, Y=201.5) & chiếu cạnh cữ chặn -2° / +92°",
+        "Đối chiếu mặt cắt thật (có gạch chéo) qua trục đồng tâm (X=77.0, Y=201.5 mm) thấy rõ khung P05, cánh cửa P08 và 2 vấu cữ chặn -2°/+92° dưới kệ P07.",
+        "Hành trình chuẩn: 0° (Đóng) đến 90° (Mở); vấu đúc sẵn dưới P07 chặn cơ khí ở -2° (trụ SUP10B) và +92° (trụ Ø3 mm chặn tay đòn trắng).",
         [],
         CAM_DOOR_SECTION_FRONT,
         CAM_DOOR_SIDE_STOPS,
@@ -1815,6 +1874,7 @@ STEPS: list[dict[str, Any]] = [
         cam([126.0, 266.0, 114.0], [84.0, 201.5, 100.0], 52.0),
         [80.0, 201.5, 102.0],
         {"min": [48.0, 188.0, 2.0], "max": [140.0, 222.0, 134.0]},
+        main_size=(800, 820),
         hide_keys=[
             "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
             "P06_WALL_MID#0", "SUP01B_T_CLIP_WALL#0", "SUP17_LED5MM_RETAINING_COLLAR#0",
@@ -1911,7 +1971,7 @@ STEPS: list[dict[str, Any]] = [
         "Đấu 2 dây nguồn W01 (Đỏ +5V) và W02 (Đen GND, dài ~9.5 cm) từ giắc DC-022 vào cầu đấu J1 trên PCB Hub; thử cắm cáp Micro-USB qua cửa P15.",
         "Kiểm tra đúng cực +5V vào J1.1 và GND vào J1.2 trước khi cấp điện. Không cấp nguồn cùng lúc khi đang thao tác nối dây.",
         [],
-        CAM_TECH_BAY,
+        cam([305.0, -185.0, 235.0], [112.0, 76.0, 22.0], 315.0),
         closeup_cam([65.0, 52.0, 22.0], [56.0, -74.0, 58.0], 98.0),
         [65.0, 52.0, 22.0],
         {"min": [20.0, 8.0, 0.0], "max": [145.0, 115.0, 38.0]},
@@ -1955,7 +2015,7 @@ STEPS: list[dict[str, Any]] = [
         "Cắm bó dây Relay 2 (J9, J10), nguồn +5V đóng cắt sang PAM8403 (J11), ngõ vào âm thanh (J12) và 2 dây loa BTL từ PAM8403 ra Loa 28 mm.",
         "CẢNH BÁO: Ngõ loa L_OUT+/L_OUT- (W28-W29) là mạch cầu BTL, TUYỆT ĐỐI không nối mass GND; jumper Relay 2 đặt vị trí H.",
         [],
-        CAM_RELAYS,
+        cam([385.0, -145.0, 225.0], [185.0, 82.0, 18.0], 275.0),
         closeup_cam([224.0, 56.0, 18.0], [58.0, -76.0, 58.0], 98.0),
         [224.0, 56.0, 18.0],
         {"min": [130.0, 12.0, 0.0], "max": [256.0, 118.0, 38.0]},
@@ -2072,8 +2132,8 @@ def assert_safe_out_dir(out_dir: pathlib.Path) -> None:
     for bad in FORBIDDEN_OUT_DIRS:
         if resolved == bad or bad in resolved.parents:
             raise RuntimeError(f"BLOCKED: Refusing to write into protected path: {resolved}")
-    if resolved.name == "HUONG_DAN_LAP_MO_HINH_3D":
-        raise RuntimeError(f"BLOCKED: Refusing to touch v4 output folder: {resolved}")
+    if resolved.name in ("HUONG_DAN_LAP_MO_HINH_3D", "HUONG_DAN_LAP_MO_HINH_3D_v5"):
+        raise RuntimeError(f"BLOCKED: Refusing to touch v4/v5 output folder: {resolved}")
 
 
 def audit_ssot(out_dir: pathlib.Path) -> dict[str, Any]:
@@ -2154,17 +2214,40 @@ def audit_ssot(out_dir: pathlib.Path) -> dict[str, Any]:
 
     expected_keys: set[str] = {f"{pid}#{i}" for pid, qty in plate_part_qty.items() for i in range(qty)}
     seen_keys: list[str] = []
+    introduced_keys: set[str] = set()
+    introduced_mods: set[str] = set()
     max_parts_step = 0
     for idx_s, st in enumerate(STEPS, 1):
         if st["step"] != idx_s:
             errors.append(f"Step numbering discontinuity at index {idx_s}: got {st['step']}")
         nk = st["new_keys"]
+        nm = st["new_modules"]
         max_parts_step = max(max_parts_step, len(nk))
         if len(nk) > 3:
             errors.append(f"Step {st['step']} exceeds 3 printed parts ({len(nk)})")
         if "closeup_camera" not in st or "locator_box_mm" not in st:
             errors.append(f"Step {st['step']} missing mandatory closeup_camera or locator_box_mm")
+        avail_keys = introduced_keys | set(nk)
+        avail_mods = introduced_mods | set(nm)
+        for evk in st["extra_visible_keys"]:
+            base_k = evk.split(":")[0]
+            if base_k not in avail_keys:
+                errors.append(f"Step {st['step']} references unintroduced extra_visible_key: {evk}")
+        for spk in st["subassembly_prev_keys"]:
+            base_k = spk.split(":")[0]
+            if base_k not in avail_keys:
+                errors.append(f"Step {st['step']} references unintroduced subassembly_prev_key: {spk}")
+        for ovk in st["render_new_keys_override"] or []:
+            base_k = ovk.split(":")[0]
+            if base_k not in avail_keys:
+                errors.append(f"Step {st['step']} references unintroduced render_new_keys_override: {ovk}")
+        for bk in st["before_offsets_mm"]:
+            base_k = bk.split(":")[0]
+            if base_k not in avail_keys and bk not in avail_mods:
+                errors.append(f"Step {st['step']} before_offsets_mm references unintroduced part/module: {bk}")
         seen_keys.extend(nk)
+        introduced_keys.update(nk)
+        introduced_mods.update(nm)
 
     seen_set = set(seen_keys)
     if len(seen_keys) != 83 or len(seen_set) != 83:
@@ -2329,20 +2412,28 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
         nk = list(st["new_keys"])
         nm = list(st["new_modules"])
 
-        # Allow precise LeafA/LeafB rendering overrides in Door+Servo steps 48-49 while preserving exact 83/83 accounting
-        r_prev = [k for k in cum_keys if k not in st["render_prev_keys_drop"]] + list(st["extra_visible_keys"])
+        # Allow precise LeafA/LeafB & workbench sub-assembly rendering while preserving exact 83/83 accounting
+        r_prev_full = [k for k in cum_keys if k not in st["render_prev_keys_drop"]] + list(st["extra_visible_keys"])
         r_new = list(st["render_new_keys_override"]) if st["render_new_keys_override"] is not None else list(nk)
+        if st["subassembly_only"]:
+            r_prev_view = list(st["subassembly_prev_keys"])
+            r_mods_prev: list[str] = []
+        else:
+            r_prev_view = r_prev_full
+            r_mods_prev = list(cum_mods)
+
+        mw, mh = st["main_size"] if st["main_size"] else (1240, 940)
 
         # 1) Main step render
         main_job: dict[str, Any] = {
             "job_id": f"step_{sn:02d}_main",
             "style": "step",
-            "width": 1240,
-            "height": 940,
+            "width": mw,
+            "height": mh,
             "samples": 14,
-            "prev_keys": r_prev,
+            "prev_keys": r_prev_view,
             "new_keys": r_new,
-            "prev_modules": list(cum_mods),
+            "prev_modules": r_mods_prev,
             "new_modules": list(nm),
             "hide_keys": list(st["hide_keys"]),
             "wire_groups": list(st["wire_groups"]),
@@ -2352,6 +2443,10 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
             "arrows_3d": st["arrows_3d"],
             "callout_anchor_mm": st["callout_anchor_mm"],
         }
+        if st["group_transform"]:
+            main_job["group_transform"] = st["group_transform"]
+        if st["workbench_plane"]:
+            main_job["workbench_plane"] = st["workbench_plane"]
         jobs.append(main_job)
 
         # 2) Mandatory 2x-3x close-up inset render
@@ -2361,9 +2456,9 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
             "width": 460,
             "height": 460,
             "samples": 14,
-            "prev_keys": r_prev,
+            "prev_keys": r_prev_view,
             "new_keys": r_new,
-            "prev_modules": list(cum_mods),
+            "prev_modules": r_mods_prev,
             "new_modules": list(nm),
             "hide_keys": list(st["hide_keys"]),
             "wire_groups": list(st["wire_groups"]),
@@ -2372,16 +2467,20 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
             "arrows_3d": st["closeup_arrows_3d"],
             "labels_3d": st["closeup_labels_3d"],
         }
+        if st["group_transform"]:
+            closeup_job["group_transform"] = st["group_transform"]
+        if st["workbench_plane"]:
+            closeup_job["workbench_plane"] = st["workbench_plane"]
         jobs.append(closeup_job)
 
-        # 3) Mandatory overview thumbnail render with red locator box
+        # 3) Mandatory overview thumbnail render with red locator box (always full house context)
         overview_job: dict[str, Any] = {
             "job_id": f"step_{sn:02d}_overview",
             "style": "step",
             "width": 360,
             "height": 250,
             "samples": 10,
-            "prev_keys": r_prev,
+            "prev_keys": r_prev_full,
             "new_keys": r_new,
             "prev_modules": list(cum_mods),
             "new_modules": list(nm),
@@ -2399,9 +2498,9 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
                 "width": 460,
                 "height": 340,
                 "samples": 12,
-                "prev_keys": r_prev,
+                "prev_keys": r_prev_view,
                 "new_keys": r_new,
-                "prev_modules": list(cum_mods),
+                "prev_modules": r_mods_prev,
                 "new_modules": list(nm),
                 "hide_keys": list(st["hide_keys"]),
                 "exploded_offsets_mm": st["before_offsets_mm"],
@@ -2409,18 +2508,23 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
                 "arrows_3d": st["before_arrows_3d"],
                 "labels_3d": st["before_labels_3d"],
             }
+            if st["group_transform"]:
+                before_job["group_transform"] = st["group_transform"]
+            if st["workbench_plane"]:
+                before_job["workbench_plane"] = st["workbench_plane"]
             jobs.append(before_job)
 
         # 5) Special multi-view renders for Door+Servo Chapter Steps 52 & 53
         if st["special_layout"] == "door_section_views":
-            # Vertical planar cross-section cut at Y = 201.5 keeping rear +Y half (viewed from front -Y)
+            # Real vertical planar cross-section cut at Y = 201.5 keeping Y <= 201.5 (viewed from interior +Y -> -Y)
+            # Keeps P05 frame and P08 door (Y=192..195) solidly visible behind the 45-deg hatched section plane!
             jobs.append({
                 "job_id": "step_52_section",
                 "style": "step",
-                "width": 860,
-                "height": 900,
+                "width": 850,
+                "height": 1260,
                 "samples": 16,
-                "prev_keys": r_prev,
+                "prev_keys": r_prev_full,
                 "new_keys": [
                     "P07_SERVO_SHELF#0", "SUP11_SG90_SNAP_SADDLE#0",
                     "SUP10_DOOR_MORTISE_HINGE#0", "SUP10_DOOR_MORTISE_HINGE#1",
@@ -2430,21 +2534,33 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
                 "new_modules": ["HW_SG90", "HW_SG90_HORN"],
                 "hide_keys": [
                     "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
-                    "P03_WALL_LEFT#0", "P06_WALL_MID#0", "SUP01_CORNER_CLIP_WALL#0", "SUP01B_T_CLIP_WALL#0",
+                    "P06_WALL_MID#0", "SUP01_CORNER_CLIP_WALL#0", "SUP01B_T_CLIP_WALL#0",
+                    "SUP17_LED5MM_RETAINING_COLLAR#0", "SUP17_LED5MM_RETAINING_COLLAR#1",
+                    "SUP12_DHT11_SNAP_CRADLE#0", "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
                 ],
                 "section_clip": {
                     "axis": "Y",
                     "coord_mm": 201.5,
-                    "keep": "pos",
-                    "exclude_objs": ["HW_SG90_Spline", "HW_SG90_Horn", "SUP10_DOOR_MORTISE_HINGE"],
+                    "keep": "neg",
+                    "exclude_objs": ["HW_SG90_Spline", "HW_SG90_Horn"],
                 },
-                "camera": cam([80.0, 40.0, 68.0], [80.0, 201.5, 68.0], 140.0),
+                "camera": CAM_DOOR_SECTION_FRONT,
+                "centerlines_3d": [
+                    {
+                        "start_mm": [77.0, 201.5, -5.0],
+                        "end_mm": [77.0, 201.5, 134.0],
+                        "color": "red",
+                        "label": "Trục đồng tâm X=77.0, Y=201.5",
+                    }
+                ],
                 "labels_3d": [
                     {"xyz_mm": [71.5, 201.5, 124.0], "text": "SG90 (thân lật ngược)", "color": "blue"},
-                    {"xyz_mm": [90.0, 201.5, 115.0], "text": "SUP11 khóa tai", "color": "orange"},
+                    {"xyz_mm": [89.0, 201.5, 114.5], "text": "SUP11 khóa tai", "color": "orange"},
                     {"xyz_mm": [56.0, 201.5, 110.0], "text": "Kệ P07 (Z=108.5..111.5)", "color": "blue"},
-                    {"xyz_mm": [90.0, 201.5, 100.1], "text": "Tay đòn trong SUP10B", "color": "emerald"},
+                    {"xyz_mm": [88.0, 201.5, 100.1], "text": "Tay đòn + SUP10B", "color": "emerald"},
                     {"xyz_mm": [77.0, 201.5, 78.0], "text": "SUP10 trên (Z=78)", "color": "orange"},
+                    {"xyz_mm": [112.0, 195.0, 54.0], "text": "Cánh cửa P08", "color": "blue"},
+                    {"xyz_mm": [56.0, 195.0, 48.0], "text": "Khung cửa P05", "color": "navy"},
                     {"xyz_mm": [77.0, 201.5, 18.0], "text": "SUP10 dưới (Z=18)", "color": "orange"},
                 ],
             })
@@ -2452,19 +2568,48 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
             jobs.append({
                 "job_id": "step_52_stops",
                 "style": "step",
-                "width": 760,
-                "height": 640,
+                "width": 860,
+                "height": 580,
                 "samples": 16,
-                "prev_keys": r_prev,
+                "prev_keys": r_prev_full,
                 "new_keys": ["P07_SERVO_SHELF#0", "SUP10B_DOOR_HORN_COUPLER#0"],
                 "prev_modules": list(cum_mods),
                 "new_modules": ["HW_SG90", "HW_SG90_HORN"],
                 "hide_keys": ["P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0"],
-                "camera": cam([135.0, 255.0, 74.0], [78.0, 203.0, 102.0], 68.0),
+                "camera": cam([135.0, 255.0, 74.0], [80.0, 203.5, 102.5], 62.0),
                 "labels_3d": [
-                    {"xyz_mm": [91.0, 196.5, 103.5], "text": "Cữ đóng -2° (P07)", "color": "red"},
-                    {"xyz_mm": [72.3, 214.0, 100.0], "text": "Cữ mở +92° (Ø3 mm)", "color": "red"},
+                    {"xyz_mm": [91.0, 196.5, 104.5], "text": "Cữ đóng -2° (P07)", "color": "red"},
+                    {"xyz_mm": [72.3, 214.0, 101.0], "text": "Cữ mở +92° (Ø3 mm)", "color": "red"},
                     {"xyz_mm": [85.0, 201.5, 99.5], "text": "Rãnh U SUP10B (4.9 mm)", "color": "emerald"},
+                ],
+            })
+            # Dedicated side close-up profile along X clearly showing -2 deg stop lug & +92 deg stop pin under P07
+            jobs.append({
+                "job_id": "step_52_side_stops",
+                "style": "step",
+                "width": 480,
+                "height": 380,
+                "samples": 16,
+                "prev_keys": r_prev_full,
+                "new_keys": ["P07_SERVO_SHELF#0", "SUP10B_DOOR_HORN_COUPLER#0", "P08_DOOR_LEAF#0"],
+                "prev_modules": list(cum_mods),
+                "new_modules": ["HW_SG90", "HW_SG90_HORN"],
+                "hide_keys": [
+                    "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
+                    "P04_WALL_RIGHT#0", "P06_WALL_MID#0",
+                    "P05_WALL_FRONT_piece2of3#0", "P05_WALL_FRONT_piece3of3#0",
+                    "SUP01_CORNER_CLIP_WALL#1", "SUP01B_T_CLIP_WALL#0",
+                    "SUP03_SEAM_U_CLIP#2", "SUP03_SEAM_U_CLIP#3",
+                    "SUP17_LED5MM_RETAINING_COLLAR#0", "SUP17_LED5MM_RETAINING_COLLAR#1",
+                    "SUP12_DHT11_SNAP_CRADLE#0", "SUP13_KY037_SNAP_CRADLE#0", "SUP18_BUZZER_SNAP_COLLAR#0",
+                    "HW_LED_LR", "HW_LED_BR", "HW_DHT11", "HW_KY037", "HW_BUZZER",
+                ],
+                "camera": CAM_DOOR_SIDE_STOPS,
+                "labels_3d": [
+                    {"xyz_mm": [91.0, 196.5, 105.5], "text": "Cữ đóng -2°", "color": "red"},
+                    {"xyz_mm": [90.5, 198.3, 102.0], "text": "Trụ SUP10B", "color": "orange"},
+                    {"xyz_mm": [72.3, 214.0, 102.0], "text": "Cữ mở +92°", "color": "red"},
+                    {"xyz_mm": [82.0, 201.5, 99.5], "text": "Tay đòn 0°", "color": "emerald"},
                 ],
             })
 
@@ -2472,9 +2617,10 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
             door_hi = ["P08_DOOR_LEAF#0", "SUP10B_DOOR_HORN_COUPLER#0"]
             hide_back = [
                 "P02_WALL_BACK_piece1of3#0", "P02_WALL_BACK_piece2of3#0", "P02_WALL_BACK_piece3of3#0",
-                "P06_WALL_MID#0", "SUP01B_T_CLIP_WALL#0", "SUP17_LED5MM_RETAINING_COLLAR#0",
-                "SUP17_LED5MM_RETAINING_COLLAR#1", "SUP12_DHT11_SNAP_CRADLE#0",
-                "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
+                "P06_WALL_MID#0", "SUP01_CORNER_CLIP_WALL#0", "SUP01_CORNER_CLIP_WALL#1",
+                "SUP01B_T_CLIP_WALL#0", "SUP03_SEAM_U_CLIP#0", "SUP03_SEAM_U_CLIP#1",
+                "SUP17_LED5MM_RETAINING_COLLAR#0", "SUP17_LED5MM_RETAINING_COLLAR#1",
+                "SUP12_DHT11_SNAP_CRADLE#0", "HW_LED_LR", "HW_LED_BR", "HW_DHT11",
             ]
             for tag, ang in [("closed0", 0.0), ("open90", 90.0)]:
                 jobs.append({
@@ -2483,13 +2629,13 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
                     "width": 840,
                     "height": 640,
                     "samples": 16,
-                    "prev_keys": r_prev,
+                    "prev_keys": r_prev_full,
                     "new_keys": door_hi,
                     "prev_modules": list(cum_mods),
                     "new_modules": ["HW_SG90", "HW_SG90_HORN"],
                     "hide_keys": hide_back,
                     "door_angle_deg": ang,
-                    "camera": cam([210.0, 355.0, 185.0], [95.0, 215.0, 62.0], 175.0),
+                    "camera": cam([230.0, 375.0, 195.0], [96.0, 215.0, 66.0], 210.0),
                 })
                 jobs.append({
                     "job_id": f"step_53_top_{tag}",
@@ -2497,7 +2643,7 @@ def build_render_spec(audit: dict[str, Any]) -> dict[str, Any]:
                     "width": 540,
                     "height": 420,
                     "samples": 14,
-                    "prev_keys": r_prev,
+                    "prev_keys": r_prev_full,
                     "new_keys": door_hi,
                     "prev_modules": list(cum_mods),
                     "new_modules": ["HW_SG90", "HW_SG90_HORN"],
@@ -2795,6 +2941,33 @@ def paste_circle_closeup(
     cd.ellipse([cx - radius - 1, cy - radius - 1, cx + radius + 1, cy + radius + 1], outline=border_col, width=5)
 
 
+def draw_dashed_line(
+    draw: ImageDraw.ImageDraw,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    color: tuple[int, int, int] = C_RED,
+    width: int = 3,
+    dash_len: float = 14.0,
+    gap_len: float = 8.0,
+) -> None:
+    dx, dy = x1 - x0, y1 - y0
+    dist = math.hypot(dx, dy)
+    if dist < 2.0:
+        return
+    ux, uy = dx / dist, dy / dist
+    pos = 0.0
+    step = dash_len + gap_len
+    while pos < dist:
+        e = min(dist, pos + dash_len)
+        p0 = (x0 + ux * pos, y0 + uy * pos)
+        p1 = (x0 + ux * e, y0 + uy * e)
+        draw.line([p0, p1], fill=C_WHITE, width=width + 3)
+        draw.line([p0, p1], fill=color, width=width)
+        pos += step
+
+
 def draw_footer(draw: ImageDraw.ImageDraw, page_num: int, total_pages: int, left_text: str) -> None:
     f_foot = load_font(21, semi=True)
     f_pg = load_font(25, bold=True)
@@ -2812,14 +2985,14 @@ def compose_cover_page(cache_dir: pathlib.Path, total_pages: int) -> Image.Image
     draw.rounded_rectangle([42, 36, PAGE_W - 42, 275], radius=26, fill=C_NAVY)
     draw.rectangle([42, 258, PAGE_W - 42, 275], fill=C_ORANGE)
 
-    draw.text((84, 58), "SMART HOME VOICE AI · BỘ IN 3D KHỚP MỘNG TỰ KHÓA (v5 CHI TIẾT KIỂU LEGO)", fill=(147, 197, 253), font=load_font(25, bold=True))
-    draw.text((84, 106), "HƯỚNG DẪN LẮP MÔ HÌNH NHÀ THÔNG MINH KHỚP MỘNG (v5)", fill=C_WHITE, font=load_font(52, bold=True))
+    draw.text((84, 58), "SMART HOME VOICE AI · BỘ IN 3D KHỚP MỘNG TỰ KHÓA (v6 CHI TIẾT KIỂU LEGO)", fill=(147, 197, 253), font=load_font(25, bold=True))
+    draw.text((84, 106), "HƯỚNG DẪN LẮP MÔ HÌNH NHÀ THÔNG MINH KHỚP MỘNG (v6)", fill=C_WHITE, font=load_font(52, bold=True))
     draw.text((84, 190), "64 bước thao tác đơn · Phóng cận cảnh 2.5x từng mối ghép · 13 bước chuyên sâu Cửa chính & Servo SG90", fill=(226, 232, 240), font=load_font(26, semi=True))
 
     draw.rounded_rectangle([PAGE_W - 245, 74, PAGE_W - 84, 178], radius=20, fill=C_ORANGE)
     f_v = load_font(52, bold=True)
-    bb = draw.textbbox((0, 0), "v5", font=f_v)
-    draw.text((PAGE_W - 245 + (161 - (bb[2] - bb[0])) // 2, 92), "v5", fill=C_WHITE, font=f_v)
+    bb = draw.textbbox((0, 0), "v6", font=f_v)
+    draw.text((PAGE_W - 245 + (161 - (bb[2] - bb[0])) // 2, 92), "v6", fill=C_WHITE, font=f_v)
 
     draw.rounded_rectangle([42, 302, PAGE_W - 42, 1372], radius=28, fill=C_WHITE, outline=C_BORDER, width=3)
     hero_png = cache_dir / "renders" / "cover_hero.png"
@@ -2916,7 +3089,7 @@ def compose_inventory_pages(audit: dict[str, Any], cache_dir: pathlib.Path, tota
                 draw.text((ex0 + 22, ly), ln, fill=C_SLATE, font=load_font(19, semi=True))
                 ly += 44
 
-        draw_footer(draw, 2 + p_idx, total_pages, "Kiểm kê 83 chi tiết in 3D (v5) · Số bàn khớp PLATE01-PLATE16 và IN_LAN_LUOT\\01-16")
+        draw_footer(draw, 2 + p_idx, total_pages, "Kiểm kê 83 chi tiết in 3D (v6) · Số bàn khớp PLATE01-PLATE16 và IN_LAN_LUOT\\01-16")
         pages.append(img)
     return pages
 
@@ -2969,7 +3142,7 @@ def compose_chapter_divider(
     if hpath.exists():
         paste_fit(img, hpath, (1068, 134, PAGE_W - 62, PAGE_H - 110), pad=10)
 
-    draw_footer(draw, page_num, total_pages, f"Hướng dẫn lắp mô hình nhà thông minh khớp mộng (v5) · {ch['title']}")
+    draw_footer(draw, page_num, total_pages, f"Hướng dẫn lắp mô hình nhà thông minh khớp mộng (v6) · {ch['title']}")
     return img
 
 
@@ -3104,6 +3277,24 @@ def draw_left_parts_panel(
         draw.text((cbox[0] + 36, wy + 36), "• docs/HARDWARE_BUILD_GUIDE.md", fill=C_NAVY, font=load_font(15, semi=True))
         draw.text((cbox[0] + 36, wy + 60), "• docs/phan_cung/WIRING_TABLE.md", fill=C_NAVY, font=load_font(15, semi=True))
         draw.text((cbox[0] + 36, wy + 84), "• Trang Web 3D tương tác /wokwi", fill=C_NAVY, font=load_font(15, semi=True))
+    elif step["subassembly_card"]:
+        scard = step["subassembly_card"]
+        items_s = scard["items"]
+        sh = 62 + len(items_s) * 34 + 66
+        sy0, sy1 = cur_y, min(max_y, cur_y + sh)
+        draw.rounded_rectangle([cbox[0] + 14, sy0, cbox[2] - 14, sy1], radius=16, fill=C_WHITE, outline=C_ORANGE, width=3)
+        draw.rounded_rectangle([cbox[0] + 16, sy0 + 2, cbox[2] - 16, sy0 + 46], radius=14, fill=C_ORANGE)
+        draw.text((cbox[0] + 24, sy0 + 12), scard["title"], fill=C_WHITE, font=load_font(16, bold=True))
+        iy = sy0 + 58
+        for it_txt in items_s:
+            draw.text((cbox[0] + 26, iy), f"• {it_txt}", fill=C_NAVY, font=load_font(17, semi=True))
+            iy += 32
+        draw.line([(cbox[0] + 24, iy + 4), (cbox[2] - 24, iy + 4)], fill=C_BORDER, width=2)
+        ny = iy + 12
+        for ln in wrap_text(draw, scard["note"], load_font(15, semi=True), (cbox[2] - cbox[0]) - 56):
+            draw.text((cbox[0] + 26, ny), ln, fill=C_SLATE, font=load_font(15, semi=True))
+            ny += 22
+        cur_y = sy1 + 12
     else:
         # Action / check / module-only step
         ny0, ny1 = cur_y, cur_y + 100
@@ -3111,6 +3302,20 @@ def draw_left_parts_panel(
         draw.text((cbox[0] + 26, ny0 + 16), "Bước lắp mô-đun / căn chỉnh", fill=C_NAVY, font=load_font(20, bold=True))
         draw.text((cbox[0] + 26, ny0 + 50), "Không thêm chi tiết in 3D mới ở bước này.", fill=C_SLATE, font=load_font(17, semi=True))
         cur_y = ny1 + 14
+
+    if step["subpart_notes"]:
+        s_lines: list[str] = []
+        for note in step["subpart_notes"]:
+            s_lines.extend(wrap_text(draw, f"• {note}", load_font(16, semi=True), (cbox[2] - cbox[0]) - 56))
+        ny0 = cur_y + 2
+        ny1 = min(max_y, ny0 + 46 + len(s_lines) * 24 + 10)
+        draw.rounded_rectangle([cbox[0] + 14, ny0, cbox[2] - 14, ny1], radius=14, fill=C_WHITE, outline=C_ORANGE, width=2)
+        draw.text((cbox[0] + 26, ny0 + 10), "LƯU Ý BỘ PHẬN CỤM PHỤ:", fill=C_ORANGE, font=load_font(16, bold=True))
+        ly = ny0 + 38
+        for ln in s_lines:
+            draw.text((cbox[0] + 26, ly), ln, fill=C_NAVY, font=load_font(16, semi=True))
+            ly += 24
+        cur_y = ny1 + 10
 
     if step["module_labels"]:
         my0 = cur_y + 4
@@ -3248,27 +3453,39 @@ def compose_step_page(
         draw_overview_card(img, draw, jid_pre, (stage[2] - 380, stage[3] - 265, stage[2] - 20, stage[3] - 18), cache_dir, projections)
 
     elif special == "door_section_views":
-        # Step 52: Left = vertical coaxial cross-section through (77, 201.5), Right-top = stops (-2/+92) view, Right-bot = overview + specs
-        sec_box = (stage[0] + 18, stage[1] + 56, stage[0] + 870, stage[3] - 20)
-        draw.rounded_rectangle([stage[0] + 18, stage[1] + 14, stage[0] + 870, stage[3] - 16], radius=18, fill=(248, 250, 252), outline=C_BLUE, width=2)
-        draw.rounded_rectangle([stage[0] + 20, stage[1] + 16, stage[0] + 868, stage[1] + 54], radius=14, fill=C_BLUE)
-        draw.text((stage[0] + 36, stage[1] + 24), "MẶT CẮT ĐỨNG QUA TRỤC ĐỒNG TÂM (X=77.0, Y=201.5 mm)", fill=C_WHITE, font=load_font(20, bold=True))
+        # Step 52: Left = real hatched coaxial section at (X=77, Y=201.5) with P05 & P08 visible;
+        # Right-top = underside -2/+92 stops; Right-bot-left = side close-up of -2/+92 stops; Right-bot-right = overview
+        sec_box = (stage[0] + 18, stage[1] + 56, stage[0] + 872, stage[3] - 18)
+        draw.rounded_rectangle([stage[0] + 18, stage[1] + 14, stage[0] + 872, stage[3] - 16], radius=18, fill=(248, 250, 252), outline=C_BLUE, width=2)
+        draw.rounded_rectangle([stage[0] + 20, stage[1] + 16, stage[0] + 870, stage[1] + 54], radius=14, fill=C_BLUE)
+        draw.text((stage[0] + 34, stage[1] + 24), "MẶT CẮT THẬT CÓ GẠCH CHÉO (X=77.0, Y=201.5 · NHÌN +Y -> -Y)", fill=C_WHITE, font=load_font(19, bold=True))
         sec_p = cache_dir / "renders" / "step_52_section.png"
         if sec_p.exists():
-            ox, oy, sc, _, _ = paste_fit(img, sec_p, sec_box, pad=8)
-            sec_labels = projections.get("step_52_section", {}).get("labels", [])
+            ox, oy, sc, _, _ = paste_fit(img, sec_p, sec_box, pad=6)
+            sec_proj = projections.get("step_52_section", {})
+            for cl in sec_proj.get("centerlines", []):
+                cx0 = ox + cl["x0"] * sc
+                cy0 = oy + cl["y0"] * sc
+                cx1 = ox + cl["x1"] * sc
+                cy1 = oy + cl["y1"] * sc
+                draw_dashed_line(draw, cx0, cy0, cx1, cy1, color=C_RED, width=3, dash_len=14.0, gap_len=8.0)
+                if cl.get("label"):
+                    draw_label_pill(draw, cx0, sec_box[3] - 24, cl["label"], "red", 14, bounds=sec_box)
+            sec_labels = sec_proj.get("labels", [])
+            mid_sec_x = (sec_box[0] + sec_box[2]) / 2.0
+            left_rail_texts = {"SUP11 khóa tai", "Tay đòn + SUP10B", "SUP10 trên (Z=78)", "Cánh cửa P08"}
             sec_items = []
             for idx_l, lb in enumerate(sec_labels):
                 px = ox + lb["x"] * sc
                 py = oy + lb["y"] * sc
-                # Place alternating left/right callout rails clear of the central coaxial shaft
-                side = -1 if idx_l in (0, 2, 4) else 1
-                tx = (sec_box[0] + 150) if side < 0 else (sec_box[2] - 155)
+                # Route callout pills on the matching X side in (+Y -> -Y) view so zero leaders cross the coaxial axis
+                side = -1 if lb["text"] in left_rail_texts else 1
+                tx = (sec_box[0] + 132) if side < 0 else (sec_box[2] - 142)
                 sec_items.append({"ax": px, "ay": py, "tx": tx, "ty": py, "text": lb["text"], "color": lb.get("color", "blue")})
-            draw_label_pills_non_overlapping(draw, sec_items, font_size=16, bounds=sec_box, with_leader=True)
+            draw_label_pills_non_overlapping(draw, sec_items, font_size=15, bounds=(sec_box[0], sec_box[1], sec_box[2], sec_box[3] - 44), with_leader=True)
 
         # Right-top: underside view of -2 deg and +92 deg integral stops
-        st_box = (stage[0] + 890, stage[1] + 14, stage[2] - 18, stage[1] + 690)
+        st_box = (stage[0] + 890, stage[1] + 14, stage[2] - 18, stage[1] + 640)
         draw.rounded_rectangle(list(st_box), radius=18, fill=(248, 250, 252), outline=C_ORANGE, width=2)
         draw.rounded_rectangle([st_box[0] + 2, st_box[1] + 2, st_box[2] - 2, st_box[1] + 40], radius=14, fill=C_ORANGE)
         draw.text((st_box[0] + 18, st_box[1] + 10), "HÌNH CHIẾU MẶT DƯỚI P07: 2 VẤU CỮ CHẶN -2° / +92°", fill=C_WHITE, font=load_font(19, bold=True))
@@ -3288,12 +3505,25 @@ def compose_step_page(
             ]
             draw_label_pills_non_overlapping(draw, stp_items, font_size=16, bounds=st_box, with_leader=True)
 
-        # Right-bottom-left: circle close-up + specs, Right-bottom-right: overview
-        cp = cache_dir / "renders" / f"{jid_pre}_closeup.png"
-        if cp.exists():
-            paste_circle_closeup(img, cp, stage[0] + 1075, stage[3] - 205, 165, projections.get(f"{jid_pre}_closeup", {}), border_col=C_ORANGE)
-            draw_label_pill(draw, stage[0] + 1075, stage[3] - 378, "CHIẾU CẠNH KHỚP NỐI", "orange", 15)
-        draw_overview_card(img, draw, jid_pre, (stage[2] - 380, stage[3] - 265, stage[2] - 18, stage[3] - 16), cache_dir, projections)
+        # Right-bottom-left: dedicated side profile close-up of -2 deg and +92 deg stops
+        side_box = (stage[0] + 890, stage[1] + 658, stage[2] - 398, stage[3] - 16)
+        draw.rounded_rectangle(list(side_box), radius=18, fill=(248, 250, 252), outline=C_RED, width=2)
+        draw.rounded_rectangle([side_box[0] + 2, side_box[1] + 2, side_box[2] - 2, side_box[1] + 38], radius=14, fill=C_RED)
+        draw.text((side_box[0] + 14, side_box[1] + 9), "CHIẾU CẠNH CỮ CHẶN -2° / +92°", fill=C_WHITE, font=load_font(16, bold=True))
+        sd_p = cache_dir / "renders" / "step_52_side_stops.png"
+        if sd_p.exists():
+            ox3, oy3, sc3, _, _ = paste_fit(img, sd_p, (side_box[0] + 6, side_box[1] + 42, side_box[2] - 6, side_box[3] - 6), pad=4)
+            sd_labels = projections.get("step_52_side_stops", {}).get("labels", [])
+            sd_items = []
+            for i, lb in enumerate(sd_labels):
+                ax3 = ox3 + lb["x"] * sc3
+                ay3 = oy3 + lb["y"] * sc3
+                tx3 = (side_box[0] + 95) if i in (0, 1) else (side_box[2] - 95)
+                ty3 = (side_box[1] + 82) if i in (0, 2) else (side_box[3] - 46)
+                sd_items.append({"ax": ax3, "ay": ay3, "tx": tx3, "ty": ty3, "text": lb["text"], "color": lb.get("color", "red")})
+            draw_label_pills_non_overlapping(draw, sd_items, font_size=14, bounds=(side_box[0] + 4, side_box[1] + 42, side_box[2] - 4, side_box[3] - 4), with_leader=True)
+
+        draw_overview_card(img, draw, jid_pre, (stage[2] - 380, stage[3] - 285, stage[2] - 18, stage[3] - 16), cache_dir, projections)
 
     elif special == "door_open_closed":
         # Step 53: Side-by-side 0 deg Closed vs 90 deg Open (3/4 interior + top-down swing arc) + overview
@@ -3474,7 +3704,11 @@ def compose_step_page(
             bx, by, bsc, _, _ = paste_fit(img, bp, b_box, pad=4)
             bproj = projections.get(f"{jid_pre}_before", {})
             for arr in bproj.get("arrows", []):
-                draw_arrow(draw, bx + arr["x0"] * bsc, by + arr["y0"] * bsc, bx + arr["x1"] * bsc, by + arr["y1"] * bsc, color=C_RED, width=5, head_len=16, head_w=12)
+                ax0 = max(b_box[0] + 8, min(b_box[2] - 8, bx + arr["x0"] * bsc))
+                ay0 = max(b_box[1] + 8, min(b_box[3] - 8, by + arr["y0"] * bsc))
+                ax1 = max(b_box[0] + 8, min(b_box[2] - 8, bx + arr["x1"] * bsc))
+                ay1 = max(b_box[1] + 8, min(b_box[3] - 8, by + arr["y1"] * bsc))
+                draw_arrow(draw, ax0, ay0, ax1, ay1, color=C_RED, width=5, head_len=16, head_w=12)
             b_items = [
                 {"ax": bx + lb["x"] * bsc, "ay": by + lb["y"] * bsc, "text": lb["text"], "color": lb.get("color", "blue")}
                 for lb in bproj.get("labels", [])
@@ -3495,7 +3729,7 @@ def compose_step_page(
             draw_arrow(draw, mid_x - 28, (b_box[1] + b_box[3]) // 2, mid_x + 28, (b_box[1] + b_box[3]) // 2, color=C_BLUE, width=8, head_len=20, head_w=18)
 
     draw_bottom_action_bar(draw, step)
-    draw_footer(draw, page_num, total_pages, f"Hướng dẫn lắp mô hình nhà thông minh khớp mộng (v5) · Bước {sn:02d}/{len(STEPS)}")
+    draw_footer(draw, page_num, total_pages, f"Hướng dẫn lắp mô hình nhà thông minh khớp mộng (v6) · Bước {sn:02d}/{len(STEPS)}")
     return img
 
 
@@ -3504,7 +3738,7 @@ def compose_final_page(cache_dir: pathlib.Path, total_pages: int) -> Image.Image
     draw = ImageDraw.Draw(img)
 
     draw.rounded_rectangle([42, 34, PAGE_W - 42, 132], radius=18, fill=C_NAVY)
-    draw.text((74, 52), "HOÀN THIỆN MÔ HÌNH NHÀ THÔNG MINH KHỚP MỘNG (v5)", fill=C_WHITE, font=load_font(38, bold=True))
+    draw.text((74, 52), "HOÀN THIỆN MÔ HÌNH NHÀ THÔNG MINH KHỚP MỘNG (v6)", fill=C_WHITE, font=load_font(38, bold=True))
     f_fb = load_font(22, bold=True)
     fb_txt = "ĐỦ 83/83 CHI TIẾT · 64 BƯỚC · 0 ỐC · 0 KEO"
     fb_w = draw.textbbox((0, 0), fb_txt, font=f_fb)[2] + 40
@@ -3537,7 +3771,7 @@ def compose_final_page(cache_dir: pathlib.Path, total_pages: int) -> Image.Image
         draw.text((cx, cy), h_txt, fill=C_NAVY, font=load_font(21, bold=True))
         draw.text((cx, cy + 32), b_txt, fill=C_SLATE, font=load_font(18, semi=True))
 
-    draw_footer(draw, total_pages, total_pages, "Hoàn thành lắp ghép mô hình nhà thông minh Smart Home Voice AI (v5)")
+    draw_footer(draw, total_pages, total_pages, "Hoàn thành lắp ghép mô hình nhà thông minh Smart Home Voice AI (v6)")
     return img
 
 
@@ -3582,8 +3816,8 @@ def compose_all_pages_and_pdf(audit: dict[str, Any], cache_dir: pathlib.Path, ou
     pdf_path = out_dir / PDF_FILENAME
     page_w_pt, page_h_pt = landscape(A4)
     c = pdf_canvas.Canvas(str(pdf_path), pagesize=(page_w_pt, page_h_pt))
-    c.setTitle("Hướng dẫn lắp mô hình nhà thông minh khớp mộng (v5)")
-    c.setAuthor("Smart Home Voice AI - LEGO20 Manual Generator v5")
+    c.setTitle("Hướng dẫn lắp mô hình nhà thông minh khớp mộng (v6)")
+    c.setAuthor("Smart Home Voice AI - LEGO21 Manual Generator v6")
     for p in png_paths:
         c.drawImage(str(p), 0, 0, width=page_w_pt, height=page_h_pt, preserveAspectRatio=False)
         c.showPage()

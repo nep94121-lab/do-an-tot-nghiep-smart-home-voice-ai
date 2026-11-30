@@ -1,16 +1,17 @@
-"""Headless Blender 5.2 3D Renderer for LEGO20 Assembly Manual (v5).
+"""Headless Blender 5.2 3D Renderer for LEGO21 Assembly Manual (v6).
 
 Loads real 3D-printed part STLs (`hardware/in 3 d/parts/*.stl`), places all 83 physical
 instances using exact rigid transforms from `world_assembly_v2.py` + `build_meta/*.json`,
 loads real KiCad Hub PCB `.glb` and upgraded SSOT electronic modules (never counted in 83),
-and supports v5 LEGO instruction features:
+and supports v6 LEGO instruction features:
   - Per-step main views, 2x-3x close-up insets, and overview thumbnails with red locator
   - Exploded before -> after joint views (`exploded_offsets_mm`)
+  - Rigid workbench sub-assembly transforms (`group_transform` + optional `workbench_plane`)
   - Local occlusion hiding (`hide_keys`) and SUP10 LeafA/LeafB sub-key control
   - Coaxial door swing rotation (`door_angle_deg` 0..90 deg around (77.0, 201.5))
-  - Clean planar cross-section views (`section_clip` via bmesh.ops.bisect_plane)
+  - Real planar cross-section views (`section_clip` via Boolean Difference + 45-deg hatched cut faces)
   - Module-group filtered 3D wire routes (`wire_groups` from `hardware/wire_lengths.json`)
-  - 3D -> 2D projections for arrows, matching tab/slot labels (A-A, B-B...), pins, and anchors
+  - 3D -> 2D projections for arrows, centerlines, matching tab/slot labels (A-A, B-B...), pins, and anchors
   - Resumable chunked rendering (`--shard i/N`, `--skip-existing`, `--only-jobs`)
 """
 
@@ -326,6 +327,82 @@ def make_material(
         nt.links.new(ao.outputs["AO"], mix.inputs[7])
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
     return mat
+
+
+def make_hatch_material(
+    name: str,
+    fill_rgb: tuple[float, float, float] = (0.95, 0.90, 0.86),
+    stripe_rgb: tuple[float, float, float] = (0.28, 0.14, 0.12),
+    pitch_m: float = 0.0028,
+    duty: float = 0.28,
+) -> bpy.types.Material:
+    """Create a crisp 45-degree technical hatching shader in world meters for section cut caps."""
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.65
+    bsdf.inputs["Metallic"].default_value = 0.0
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    add1 = nt.nodes.new("ShaderNodeMath")
+    add1.operation = "ADD"
+    add2 = nt.nodes.new("ShaderNodeMath")
+    add2.operation = "ADD"
+    fmod = nt.nodes.new("ShaderNodeMath")
+    fmod.operation = "FLOORED_MODULO"
+    fmod.inputs[1].default_value = pitch_m
+    lt = nt.nodes.new("ShaderNodeMath")
+    lt.operation = "LESS_THAN"
+    lt.inputs[1].default_value = pitch_m * duty
+
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs[6].default_value = (fill_rgb[0], fill_rgb[1], fill_rgb[2], 1.0)
+    mix.inputs[7].default_value = (stripe_rgb[0], stripe_rgb[1], stripe_rgb[2], 1.0)
+
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["X"], add1.inputs[0])
+    nt.links.new(sep.outputs["Y"], add1.inputs[1])
+    nt.links.new(add1.outputs["Value"], add2.inputs[0])
+    nt.links.new(sep.outputs["Z"], add2.inputs[1])
+    nt.links.new(add2.outputs["Value"], fmod.inputs[0])
+    nt.links.new(fmod.outputs["Value"], lt.inputs[0])
+    nt.links.new(lt.outputs["Value"], mix.inputs["Factor"])
+    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    if "Emission Color" in bsdf.inputs and "Emission Strength" in bsdf.inputs:
+        nt.links.new(mix.outputs[2], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 0.22
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def compose_group_transform_mm(gt: dict[str, Any] | None) -> Matrix:
+    """Build rigid 4x4 transform matrix in mm for workbench sub-assembly views."""
+    if not gt:
+        return Matrix.Identity(4)
+    piv = tuple(float(v) for v in gt.get("pivot_mm", [0.0, 0.0, 0.0]))
+    rx = float(gt.get("rot_x_deg", 0.0))
+    ry = float(gt.get("rot_y_deg", 0.0))
+    rz = float(gt.get("rot_z_deg", 0.0))
+    tx, ty, tz = [float(v) for v in gt.get("translate_mm", [0.0, 0.0, 0.0])]
+
+    m = Matrix.Identity(4)
+    if abs(rx) > 1e-6:
+        m = mat_rot_axis((1.0, 0.0, 0.0), rx, pivot=piv) @ m
+    if abs(ry) > 1e-6:
+        m = mat_rot_axis((0.0, 1.0, 0.0), ry, pivot=piv) @ m
+    if abs(rz) > 1e-6:
+        m = mat_rot_axis((0.0, 0.0, 1.0), rz, pivot=piv) @ m
+    if abs(tx) > 1e-6 or abs(ty) > 1e-6 or abs(tz) > 1e-6:
+        m = mat_translate(tx, ty, tz) @ m
+    return m
 
 
 def clear_scene() -> None:
@@ -901,45 +978,128 @@ def world_bbox_of_objects_mm(objs: list[bpy.types.Object]) -> tuple[Vector, Vect
     return Vector((min(xs), min(ys), min(zs))), Vector((max(xs), max(ys), max(zs)))
 
 
+def build_section_cutter_obj(
+    axis: str,
+    coord_m: float,
+    keep: str,
+    hatch_mat: bpy.types.Material,
+) -> bpy.types.Object:
+    """Create a solid half-space cutter cube spanning the discarded side of a section plane."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    span = 2.0
+    half = span * 0.5
+    if axis == "Y":
+        cy = (coord_m - half) if keep == "pos" else (coord_m + half)
+        scale_vec = (span, span, span)
+        center_vec = (0.0, cy, 0.0)
+    elif axis == "X":
+        cx = (coord_m - half) if keep == "pos" else (coord_m + half)
+        scale_vec = (span, span, span)
+        center_vec = (cx, 0.0, 0.0)
+    else:
+        cz = (coord_m - half) if keep == "pos" else (coord_m + half)
+        scale_vec = (span, span, span)
+        center_vec = (0.0, 0.0, cz)
+
+    m = mat_translate(*center_vec) @ Matrix.Diagonal((scale_vec[0], scale_vec[1], scale_vec[2], 1.0))
+    bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+    cmesh = bpy.data.meshes.new("Mesh_SectionCutterTmp")
+    cmesh.materials.append(hatch_mat)
+    bm.to_mesh(cmesh)
+    bm.free()
+    cobj = bpy.data.objects.new("Obj_SectionCutterTmp", cmesh)
+    bpy.context.scene.collection.objects.link(cobj)
+    cobj.hide_viewport = True
+    cobj.hide_render = True
+    return cobj
+
+
 def make_section_cut_copy(
     src_obj: bpy.types.Object,
     plane_co_m: Vector,
     plane_no: Vector,
-    cut_mat: bpy.types.Material,
+    src_fallback_mat: bpy.types.Material,
+    hatch_mat: bpy.types.Material,
+    cutter_obj: bpy.types.Object | None = None,
 ) -> bpy.types.Object:
-    """Create a temporary planar-bisected world-space copy of src_obj for crisp section views."""
-    bm = bmesh.new()
-    bm.from_mesh(src_obj.data)
-    bmesh.ops.transform(bm, matrix=src_obj.matrix_world, verts=bm.verts)
-    geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
-    if geom:
-        res = bmesh.ops.bisect_plane(
-            bm,
-            geom=geom,
-            dist=1e-5,
-            plane_co=plane_co_m,
-            plane_no=plane_no,
-            use_snap_center=False,
-            clear_outer=True,
-            clear_inner=False,
-        )
-        # Fill cut boundary edges so cross-section is solid
-        cut_edges = [g for g in res.get("geom_cut", []) if isinstance(g, bmesh.types.BMEdge)]
-        if cut_edges:
-            try:
-                bmesh.ops.edgenet_fill(bm, edges=cut_edges)
-            except Exception:
-                pass
-    new_mesh = bpy.data.meshes.new(f"SecMesh_{src_obj.name}")
-    bm.to_mesh(new_mesh)
-    bm.free()
-    sec_obj = bpy.data.objects.new(f"SecObj_{src_obj.name}", new_mesh)
-    bpy.context.scene.collection.objects.link(sec_obj)
-    # Preserve source object's displayed material if available
+    """Create a real planar section cut with 45-degree hatched cut faces (Boolean Difference + bmesh fallback)."""
+    src_mat = src_fallback_mat
     if len(src_obj.material_slots) > 0 and src_obj.material_slots[0].material is not None:
-        set_obj_material(sec_obj, src_obj.material_slots[0].material)
-    else:
-        set_obj_material(sec_obj, cut_mat)
+        src_mat = src_obj.material_slots[0].material
+
+    # Bake src_obj into world meters first so Object coordinates == world meters for uniform hatch pitch
+    bm_world = bmesh.new()
+    bm_world.from_mesh(src_obj.data)
+    bmesh.ops.transform(bm_world, matrix=src_obj.matrix_world, verts=bm_world.verts)
+    raw_mesh = bpy.data.meshes.new(f"SecRaw_{src_obj.name}")
+    bm_world.to_mesh(raw_mesh)
+    bm_world.free()
+    raw_mesh.materials.append(src_mat)
+    raw_mesh.materials.append(hatch_mat)
+
+    eval_mesh: bpy.types.Mesh | None = None
+    if cutter_obj is not None:
+        tmp_obj = bpy.data.objects.new(f"SecWork_{src_obj.name}", raw_mesh)
+        bpy.context.scene.collection.objects.link(tmp_obj)
+        mod = tmp_obj.modifiers.new(name="SecBool", type="BOOLEAN")
+        mod.operation = "DIFFERENCE"
+        mod.object = cutter_obj
+        for solver in ("EXACT", "FLOAT"):
+            try:
+                mod.solver = solver
+            except Exception:
+                continue
+            bpy.context.view_layer.update()
+            deps = bpy.context.evaluated_depsgraph_get()
+            ev_obj = tmp_obj.evaluated_get(deps)
+            cand = bpy.data.meshes.new_from_object(ev_obj)
+            if len(cand.polygons) > 0:
+                eval_mesh = cand
+                break
+            bpy.data.meshes.remove(cand)
+        bpy.data.objects.remove(tmp_obj, do_unlink=True)
+
+    if eval_mesh is None:
+        # Deterministic bmesh bisect fallback
+        bm = bmesh.new()
+        bm.from_mesh(raw_mesh)
+        geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        if geom:
+            res = bmesh.ops.bisect_plane(
+                bm,
+                geom=geom,
+                dist=1e-5,
+                plane_co=plane_co_m,
+                plane_no=plane_no,
+                use_snap_center=False,
+                clear_outer=True,
+                clear_inner=False,
+            )
+            cut_edges = [g for g in res.get("geom_cut", []) if isinstance(g, bmesh.types.BMEdge)]
+            if cut_edges:
+                try:
+                    bmesh.ops.edgenet_fill(bm, edges=cut_edges)
+                except Exception:
+                    pass
+        eval_mesh = bpy.data.meshes.new(f"SecMesh_{src_obj.name}")
+        bm.to_mesh(eval_mesh)
+        bm.free()
+
+    bpy.data.meshes.remove(raw_mesh)
+    eval_mesh.materials.clear()
+    eval_mesh.materials.append(src_mat)
+    eval_mesh.materials.append(hatch_mat)
+
+    # Guarantee every polygon lying on the cut plane uses slot 1 (45-deg hatch)
+    for poly in eval_mesh.polygons:
+        if abs(poly.normal.dot(plane_no)) > 0.94 and abs((poly.center - plane_co_m).dot(plane_no)) < 3.5e-4:
+            poly.material_index = 1
+        else:
+            poly.material_index = 0
+
+    sec_obj = bpy.data.objects.new(f"SecObj_{src_obj.name}", eval_mesh)
+    bpy.context.scene.collection.objects.link(sec_obj)
     return sec_obj
 
 
@@ -1031,6 +1191,11 @@ def render_step_views(
     mat_hero_sup = make_material("Mat_Lego_HeroSupport", (0.14, 0.38, 0.78), roughness=0.40, ao_strength=0.42)
     mat_hero_accent = make_material("Mat_Lego_HeroAccent", (0.88, 0.36, 0.06), roughness=0.40, ao_strength=0.42)
     mat_sec_default = make_material("Mat_Lego_Sec", (0.85, 0.25, 0.15), roughness=0.40)
+    mat_workbench = make_material("Mat_Lego_Workbench", (0.91, 0.93, 0.96), roughness=0.72, ao_strength=0.18)
+    mat_hatch_panel = make_hatch_material("Mat_Hatch_Panel", (0.82, 0.89, 0.99), (0.06, 0.22, 0.62), pitch_m=0.0026)
+    mat_hatch_sup = make_hatch_material("Mat_Hatch_Support", (0.99, 0.87, 0.78), (0.68, 0.20, 0.02), pitch_m=0.0024)
+    mat_hatch_mod = make_hatch_material("Mat_Hatch_Module", (0.80, 0.94, 0.99), (0.05, 0.26, 0.64), pitch_m=0.0024)
+    mat_hatch_grey = make_hatch_material("Mat_Hatch_Grey", (0.88, 0.90, 0.93), (0.28, 0.32, 0.38), pitch_m=0.0028)
 
     def resolve_key(k: str) -> list[bpy.types.Object]:
         if k in subkeys_map:
@@ -1077,10 +1242,21 @@ def render_step_views(
         scene.render.resolution_y = h
         bpy.context.view_layer.update()
 
+        m_grp_mm = compose_group_transform_mm(job.get("group_transform"))
+        has_grp_tf = bool(job.get("group_transform"))
+        m_grp_m = Matrix.Scale(MM_TO_M, 4) @ m_grp_mm @ Matrix.Scale(1.0 / MM_TO_M, 4) if has_grp_tf else Matrix.Identity(4)
+
+        def xform_pt_m(pt_mm: list[float], raw: bool = False) -> Vector:
+            v = Vector(pt_mm)
+            if has_grp_tf and not raw:
+                v = m_grp_mm @ v
+            return v * MM_TO_M
+
         arrows_2d = []
         for arr in job.get("arrows_3d", []):
-            p_start = Vector(arr["start_mm"]) * MM_TO_M
-            p_end = Vector(arr["end_mm"]) * MM_TO_M
+            raw_c = bool(arr.get("raw_coords", False))
+            p_start = xform_pt_m(arr["start_mm"], raw=raw_c)
+            p_end = xform_pt_m(arr["end_mm"], raw=raw_c)
             uv0 = world_to_camera_view(scene, cam, p_start)
             uv1 = world_to_camera_view(scene, cam, p_end)
             arrows_2d.append({
@@ -1092,9 +1268,26 @@ def render_step_views(
                 "y1": round((1.0 - float(uv1.y)) * h, 1),
             })
 
+        centerlines_2d = []
+        for cl in job.get("centerlines_3d", []):
+            raw_c = bool(cl.get("raw_coords", False))
+            p_start = xform_pt_m(cl["start_mm"], raw=raw_c)
+            p_end = xform_pt_m(cl["end_mm"], raw=raw_c)
+            uv0 = world_to_camera_view(scene, cam, p_start)
+            uv1 = world_to_camera_view(scene, cam, p_end)
+            centerlines_2d.append({
+                "label": cl.get("label", ""),
+                "color": cl.get("color", "red"),
+                "x0": round(float(uv0.x) * w, 1),
+                "y0": round((1.0 - float(uv0.y)) * h, 1),
+                "x1": round(float(uv1.x) * w, 1),
+                "y1": round((1.0 - float(uv1.y)) * h, 1),
+            })
+
         labels_2d = []
         for lb in job.get("labels_3d", []):
-            uv = world_to_camera_view(scene, cam, Vector(lb["xyz_mm"]) * MM_TO_M)
+            raw_c = bool(lb.get("raw_coords", False))
+            uv = world_to_camera_view(scene, cam, xform_pt_m(lb["xyz_mm"], raw=raw_c))
             labels_2d.append({
                 "text": lb["text"],
                 "color": lb.get("color", "blue"),
@@ -1119,12 +1312,12 @@ def render_step_views(
 
         callout_anchor_2d = None
         if "callout_anchor_mm" in job:
-            uv = world_to_camera_view(scene, cam, Vector(job["callout_anchor_mm"]) * MM_TO_M)
+            uv = world_to_camera_view(scene, cam, xform_pt_m(job["callout_anchor_mm"]))
             callout_anchor_2d = [round(float(uv.x) * w, 1), round((1.0 - float(uv.y)) * h, 1)]
 
         pins_2d = []
         for pin in job.get("pins_3d", []):
-            uv = world_to_camera_view(scene, cam, Vector(pin["xyz_mm"]) * MM_TO_M)
+            uv = world_to_camera_view(scene, cam, xform_pt_m(pin["xyz_mm"]))
             pins_2d.append({
                 "text": pin["text"],
                 "color": pin.get("color", "power"),
@@ -1136,6 +1329,7 @@ def render_step_views(
             "width": w,
             "height": h,
             "arrows": arrows_2d,
+            "centerlines": centerlines_2d,
             "labels": labels_2d,
             "locator": locator_2d,
             "callout_anchor": callout_anchor_2d,
@@ -1258,15 +1452,34 @@ def render_step_views(
                 for o in modules_by_id[ek]:
                     o.matrix_world = m_off @ o.matrix_world
 
-        # Optional planar cross-section cut (non-destructive temp copies)
+        # Apply rigid sub-assembly workbench transform after local exploded offsets
+        if has_grp_tf:
+            seen_g: set[int] = set()
+            for o in visible_mesh_objs:
+                if id(o) in seen_g or o.hide_render:
+                    continue
+                seen_g.add(id(o))
+                o.matrix_world = m_grp_m @ o.matrix_world
+
+        # Optional workbench tabletop surface for flat sub-assembly steps
         temp_sec_objs: list[bpy.types.Object] = []
         hidden_for_sec: list[bpy.types.Object] = []
+        wb_cfg = job.get("workbench_plane")
+        if wb_cfg:
+            cx, cy = [float(v) for v in wb_cfg["center_xy_mm"]]
+            sx, sy = [float(v) for v in wb_cfg["size_xy_mm"]]
+            z_top = float(wb_cfg["z_top_mm"])
+            wb_obj = make_box_obj("Tmp_Workbench", (cx, cy, z_top - 0.6), (sx, sy, 1.2), mat_workbench)
+            temp_sec_objs.append(wb_obj)
+
+        # Optional planar cross-section cut (Boolean Difference + 45-deg hatched cut faces)
         sec_cfg = job.get("section_clip")
+        cutter_obj: bpy.types.Object | None = None
         if sec_cfg:
             axis = str(sec_cfg["axis"]).upper()
+            axis_idx = {"X": 0, "Y": 1, "Z": 2}[axis]
             coord_m = float(sec_cfg["coord_mm"]) * MM_TO_M
             keep = str(sec_cfg.get("keep", "pos")).lower()
-            # bisect_plane clear_outer removes vertices where dot(v - co, no) > 0
             if axis == "Y":
                 p_co = Vector((0.0, coord_m, 0.0))
                 p_no = Vector((0.0, -1.0 if keep == "pos" else 1.0, 0.0))
@@ -1277,15 +1490,49 @@ def render_step_views(
                 p_co = Vector((0.0, 0.0, coord_m))
                 p_no = Vector((0.0, 0.0, -1.0 if keep == "pos" else 1.0))
 
+            cutter_obj = build_section_cutter_obj(axis, coord_m, keep, mat_hatch_grey)
             exclude_set = set(sec_cfg.get("exclude_objs", []))
+            bpy.context.view_layer.update()
             seen_o: set[int] = set()
+            eps_m = 1.5e-4
             for o in visible_mesh_objs:
                 if o.type != "MESH" or id(o) in seen_o or o.hide_render:
                     continue
                 seen_o.add(id(o))
                 if any(ex in o.name for ex in exclude_set):
                     continue
-                sec_copy = make_section_cut_copy(o, p_co, p_no, mat_sec_default)
+                # Fast world-space AABB classification along the cut axis
+                coords = [(o.matrix_world @ Vector(c))[axis_idx] for c in o.bound_box]
+                c_min, c_max = min(coords), max(coords)
+                if keep == "neg":
+                    if c_max <= coord_m + eps_m:
+                        continue  # Entirely on kept side (e.g., P05 and P08 behind Y=201.5)
+                    if c_min >= coord_m - eps_m:
+                        o.hide_viewport = True
+                        o.hide_render = True
+                        hidden_for_sec.append(o)
+                        continue
+                else:
+                    if c_min >= coord_m - eps_m:
+                        continue
+                    if c_max <= coord_m + eps_m:
+                        o.hide_viewport = True
+                        o.hide_render = True
+                        hidden_for_sec.append(o)
+                        continue
+
+                # Choose category-tinted 45-degree hatch material for clear visual separation
+                o_mat = o.material_slots[0].material if len(o.material_slots) > 0 else None
+                if o_mat == mat_new_panel:
+                    h_mat = mat_hatch_panel
+                elif o_mat == mat_new_sup:
+                    h_mat = mat_hatch_sup
+                elif o.name.startswith("HW_"):
+                    h_mat = mat_hatch_mod
+                else:
+                    h_mat = mat_hatch_grey
+
+                sec_copy = make_section_cut_copy(o, p_co, p_no, mat_sec_default, h_mat, cutter_obj=cutter_obj)
                 temp_sec_objs.append(sec_copy)
                 o.hide_viewport = True
                 o.hide_render = True
@@ -1299,7 +1546,12 @@ def render_step_views(
         if idx % 5 == 0 or idx == total_jobs or dt > 2.5:
             print(f"[RENDER] {idx}/{total_jobs} {jid}.png ({w}x{h}) in {dt:.2f}s", flush=True)
 
-        # Clean up temporary section objects & restore visibility
+        # Clean up temporary section/workbench objects & restore visibility
+        if cutter_obj is not None:
+            cm_tmp = cutter_obj.data
+            bpy.data.objects.remove(cutter_obj, do_unlink=True)
+            if cm_tmp is not None and cm_tmp.users == 0:
+                bpy.data.meshes.remove(cm_tmp)
         for so in temp_sec_objs:
             m_tmp = so.data
             bpy.data.objects.remove(so, do_unlink=True)
