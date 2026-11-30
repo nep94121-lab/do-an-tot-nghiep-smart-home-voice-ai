@@ -11,11 +11,11 @@
 <rect x="14.00" y="14.00" width="1172.00" height="797.00" rx="2.0" ry="2.0" fill="none" stroke="#CBD5E1" stroke-width="0.6"/>
 <rect x="16.00" y="16.00" width="1168.00" height="36.00" rx="3.0" ry="3.0" fill="#0F172A" stroke="none" stroke-width="1.0"/>
 <rect x="16.00" y="16.00" width="6.00" height="36.00" rx="1.5" ry="1.5" fill="#0EA5E9" stroke="none" stroke-width="1.0"/>
-<text x="30.00" y="30.93" class="sans" font-size="10.10" font-weight="700" fill="#FFFFFF" text-anchor="start">SMART HOME VOICE AI — PCB-DIRECT 2D WIRING DIAGRAM (HUB DIY v3 PCB + ALL PLUG-IN MODULES · ZERO BREADBOARD)</text>
+<text x="30.00" y="30.93" class="sans" font-size="10.10" font-weight="700" fill="#FFFFFF" text-anchor="start">SMART HOME VOICE AI — PCB-DIRECT 2D WIRING DIAGRAM (HUB DIY v3.1 PCB + ALL PLUG-IN MODULES · ZERO BREADBOARD)</text>
 <text x="30.00" y="44.73" class="sans" font-size="6.55" font-weight="400" fill="#CBD5E1" text-anchor="start">40 Physical Wires (36 Hub J1–J15 + 4 Inter-Module · 40/40 &lt;=30cm: 3.8–27.5cm)  |  On-Board C1–C9 &amp; D1–D2  |  5V/3.3V DC — NO Breadboard · NO Fan · NO AC · NO IR</text>
 <rect x="1002.00" y="22.00" width="174.00" height="24.00" rx="3.0" ry="3.0" fill="#1E293B" stroke="#38BDF8" stroke-width="0.8"/>
 <text x="1089.00" y="32.07" class="mono" font-size="6.10" font-weight="700" fill="#38BDF8" text-anchor="middle">SSOT: hardware/wiring_contract.py</text>
-<text x="1089.00" y="41.40" class="sans" font-size="5.60" font-weight="400" fill="#E2E8F0" text-anchor="middle">KiCad 100×80mm v3  |  NodeMCU v2</text>
+<text x="1089.00" y="41.40" class="sans" font-size="5.60" font-weight="400" fill="#E2E8F0" text-anchor="middle">KiCad 100×80mm v3.1  |  NodeMCU v2</text>
 <rect x="339.00" y="231.00" width="480.00" height="354.00" rx="7.0" ry="7.0" fill="#CBD5E1" stroke="none" stroke-width="1.0"/>
 <rect x="336.00" y="228.00" width="480.00" height="354.00" rx="7.0" ry="7.0" fill="#ECFDF5" stroke="#065F46" stroke-width="2.0"/>
 <rect x="340.00" y="232.00" width="472.00" height="346.00" rx="5.0" ry="5.0" fill="none" stroke="#A7F3D0" stroke-width="0.7"/>

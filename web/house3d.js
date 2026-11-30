@@ -228,7 +228,7 @@ window.SmartHome3D = (() => {
     { id: "sensor_ky037_d5", moduleId: "ky037_sound", kind: "sensor", cam: "board", icon: "", shortName: "KY-037 (D5·J15)", pos: [-0.88, 0.92, 1.0] },
     { id: "board_esp8266", moduleId: "nodemcu", kind: "sensor", cam: "board", icon: "", shortName: "NodeMCU v2", pos: [-2.06, 1.08, 3.24] },
     { id: "mod_hub_pcb", moduleId: "hub_pcb", kind: "module", cam: "board", icon: "", shortName: "PCB Hub v3.1 (53 FP)", defaultBadge: "15 cổng", pos: [-2.03, 0.72, 3.28] },
-    { id: "mod_status_led_d4", moduleId: "status_led_d4", kind: "module", cam: "board", icon: "", shortName: "D4 STS (LED trạng thái)", defaultBadge: "SD3·GPIO10", pos: [-2.525, 0.805, 3.303] },
+    { id: "mod_status_led_d4", moduleId: "status_led_d4", kind: "module", cam: "board", icon: "", shortName: "D4 STS (SD3/GPIO10)", defaultBadge: "TẮT", pos: [-2.525, 0.805, 3.303] },
     { id: "mod_sg90_servo", moduleId: "sg90_servo", kind: "module", cam: "door", icon: "", shortName: "Servo SG90 (D1·J3)", defaultBadge: "0° ĐÓNG", pos: [-3.29, 3.18, 0.84] },
     { id: "mod_psu_5v", moduleId: "psu_5v", kind: "module", cam: "board", icon: "", shortName: "Nguồn 5V DC-022→J1", defaultBadge: "5V 2A", pos: [-4.25, 0.75, 5.45] },
     { id: "mod_soil_lm393", moduleId: "soil_lm393", kind: "module", cam: "garden", icon: "", shortName: "LM393 Đất (A0·J14)", defaultBadge: "3.3V", pos: [2.85, 0.65, 1.55] },
@@ -2579,7 +2579,7 @@ window.SmartHome3D = (() => {
     const leftCol = sortedByX.slice(0, leftCount).sort((a, b) => a.rawY - b.rawY);
     const rightCol = sortedByX.slice(leftCount).sort((a, b) => a.rawY - b.rawY);
 
-    const padX = 6;
+    const padX = w < 500 ? 3 : 6;
     const topPad = 6;
     const layoutColumn = (col, isLeft, bottomLimit) => {
       if (!col.length) return;
@@ -2940,7 +2940,7 @@ window.SmartHome3D = (() => {
     applyGlbEmissive(glbHandles.statusLedD4Mats, isOnline ? 0x000000 : 0xef4444, isOnline ? 0 : 2.2);
     updateModulePinBadge(
       "mod_status_led_d4",
-      isOnline ? "SD3·GPIO10 · TẮT" : "SD3·GPIO10 · SÁNG (OFFLINE)",
+      isOnline ? "TẮT" : "SÁNG (OFFLINE)",
       isOnline ? "" : "pin-tone-danger"
     );
 

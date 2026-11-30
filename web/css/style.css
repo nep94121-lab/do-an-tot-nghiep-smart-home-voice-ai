@@ -1560,6 +1560,29 @@ h2,
   }
 }
 
+@media (max-width: 520px) {
+  .pin-3d,
+  .pin-3d.module-pin,
+  .pin-3d.sensor-pin {
+    font-size: 7.5px;
+    line-height: 1.2;
+    padding: 1.5px 3.5px;
+    gap: 2px;
+    max-width: calc(50% - 5px);
+  }
+  .pin-3d .pin-state,
+  .pin-3d strong,
+  .pin-3d.off .pin-state,
+  .pin-3d.on .pin-state,
+  .pin-3d.sensor-pin .pin-state,
+  .pin-3d.module-pin .pin-state,
+  .pin-3d.pin-offline .pin-state {
+    font-size: 7px;
+    padding: 1px 3px;
+    letter-spacing: 0;
+  }
+}
+
 /* ================= MILESTONE M7: SECURITY MODALS & WS BANNER ================= */
 .mark {
   width: 48px;

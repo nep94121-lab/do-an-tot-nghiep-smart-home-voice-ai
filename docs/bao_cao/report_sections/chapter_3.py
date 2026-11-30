@@ -85,9 +85,9 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
 
     rb.add_figure(
         demo_dir / "components_shopee_grid.png",
-        "Tổng hợp các linh kiện điện tử thực tế sử dụng trong hệ thống nhà thông minh",
-        max_width_cm=10.8,
-        max_height_cm=6.4,
+        "Bảng 16 nhóm linh kiện và module thực tế sử dụng trên hệ thống PCB Hub DIY v3.1 (53 footprints, kèm LED trạng thái D4 STS và R11)",
+        max_width_cm=13.6,
+        max_height_cm=9.2,
         kind="hardware_photo",
     )
 

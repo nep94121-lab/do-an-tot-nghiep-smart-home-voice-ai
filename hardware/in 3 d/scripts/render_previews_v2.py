@@ -599,8 +599,8 @@ def render_freecad_previews() -> list[pathlib.Path]:
     img_asm = _render_coin_to_pil(coin, root_asm, eye1, tgt1, W1, H1, fov_deg=fov1)
     draw_header_banner(
         img_asm,
-        "MO HINH NHA THONG MINH IN 3D v2 (GIAM NHUA HW14) — SERVO SG90 DONG TRUC + DU 14 MODULE",
-        f"{n_unique} chi tiet ({n_inst} ban the) | 0 oc vit, 0 keo, 0 support, 0 noi that | Mang 2.2mm + O to ong luc giac 28mm | Khoang Relay/PSU kin",
+        "MO HINH NHA THONG MINH IN 3D — PCB HUB DIY v3.1 (53 FP, D4+R11) + SERVO SG90 + DU 14 MODULE",
+        f"PCB Hub v3.1: 53 FP (49 LK han) | Vo in 3D: {n_unique} chi tiet nhua ({n_inst} ban the), 0 oc vit, 0 keo, 0 support | Mang 2.2mm + O to ong 28mm",
     )
     draw1 = ImageDraw.Draw(img_asm)
     asm_callouts = [
@@ -621,7 +621,7 @@ def render_freecad_previews() -> list[pathlib.Path]:
         ((232, 235, 229), "Tuong P02..P08 (to ong 28mm)"),
         ((194, 230, 212), "Vuon P09..P14 + SUP15"),
         ((235, 142, 42), "Kep & Gia do SUP01..SUP18 (3 thanh)"),
-        ((18, 117, 43), "KiCad Hub PCB + Du 14 Module"),
+        ((18, 117, 43), "KiCad Hub PCB v3.1 (53 FP) + Du 14 Module"),
     ])
     p_asm = PREV_DIR / "_assembled_house_furniture.png"
     img_asm.save(str(p_asm), format="PNG")
