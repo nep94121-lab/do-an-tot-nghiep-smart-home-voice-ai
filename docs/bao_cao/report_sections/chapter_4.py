@@ -78,12 +78,10 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     )
     rb.add_para(
         "Tiếp theo, luồng âm thanh sạch thu từ micro của trình duyệt Web hoặc điện thoại Android (tuyệt đối không dùng "
-        "micro KY-037 hay loa PAM8403 phần cứng cho giọng nói/TTS khi đang trực tuyến) được chuyển tiếp tới dịch vụ Gemini Live "
-        "và đi qua cổng từ khóa đánh thức \"Jeb\" (Wake Word Gate) thực thi xác định trên máy chủ (backend/voice/wake_word_gate.py). "
-        "Chỉ những câu nói có gọi \"Jeb\" (ở đầu hoặc cuối câu, kèm các biến thể STT tiếng Việt đã hiệu chuẩn thực tế), "
-        "lượt nằm trong cửa sổ hội thoại nối tiếp 12 giây, hoặc câu trả lời xác nhận lệnh tùy chỉnh (\"ừ\", \"có\", \"đồng ý\", \"không\") "
-        "mới được xử lý; toàn bộ tiếng nói nền và TV không gọi \"Jeb\" bị bỏ qua hoàn toàn trong im lặng (không gọi công cụ, không phát âm thanh). "
-        "Ngược lại, ô gõ lệnh văn bản có chủ đích trên giao diện không bắt buộc gõ \"Jeb\" và tự động tước từ \"Jeb\" nếu người dùng có nhập."
+        "micro KY-037 hay loa PAM8403 phần cứng cho giọng nói/TTS khi đang trực tuyến) được chuyển tiếp thẳng tới dịch vụ Gemini Live "
+        "mà không bắt buộc từ khóa đánh thức; người dùng có thể nói trực tiếp mọi câu lệnh tiếng Việt nhiều lượt liên tục. "
+        "Bộ tiền xử lý trên máy chủ (backend/voice/wake_word_gate.py) chỉ tự động tước tiền tố tên trợ lý (nếu người dùng quen miệng gọi \"Jeb\") "
+        "và kết hợp bộ lọc VAD phía máy khách (ngừng gửi khi im lặng, chốt câu tự nhiên sau khoảng lặng 1,0–1,5 giây) để không cắt ngang người nói."
     )
     rb.add_para(
         "Trước khi bất kỳ tín hiệu điều khiển nào được phép rời khỏi máy chủ, bước kiểm tra phân quyền RBAC ba tầng "
@@ -111,9 +109,9 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     rb.add_h3("4.2.1. Điều khiển giọng nói tiếng Việt tự nhiên")
     rb.add_para(
         "Phân hệ trợ lý giọng nói kết hợp cụm backend/live/ (gemini_bridge.py, tool_dispatcher_mixin.py, prompt_builder.py, "
-        "echo_and_speech_guard.py) với cổng đánh thức backend/voice/wake_word_gate.py (Đoạn mã 4.1). Khi trực tuyến, "
+        "echo_and_speech_guard.py) với bộ tiền xử lý chuẩn hóa câu nói backend/voice/wake_word_gate.py (Đoạn mã 4.1). Khi trực tuyến, "
         "toàn bộ thu âm (PCM 16 kHz) và phát phản hồi tiếng Việt Aoede (PCM 24 kHz) chỉ thực hiện trên micro/loa của Web hoặc "
-        "điện thoại Android; giao diện hiển thị rõ gợi ý \"Gọi 'Jeb' + lệnh\" và huy hiệu \"Jeb đang lắng nghe (12s)\" trong cửa sổ nối tiếp."
+        "điện thoại Android theo cơ chế nghe trực tiếp nhiều lượt không bắt buộc từ gọi."
     )
     _embed_listing(rb, "be_wake_word_gate")
     rb.add_para(
@@ -408,7 +406,7 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
             (
                 "Nhận dạng giọng nói (Web/App & phần cứng)",
                 "Không hoạt động",
-                "ESP8266 + KY-037 không nhận dạng được tiếng nói; trợ lý giọng nói 'Jeb' chỉ chạy trên Web/App khi trực tuyến.",
+                "ESP8266 + KY-037 không nhận dạng được tiếng nói; trợ lý giọng nói chỉ chạy trên Web/App khi trực tuyến.",
             ),
             (
                 "Lệnh tùy chỉnh, hẹn giờ/luật mới & RBAC 3 tầng",
@@ -562,7 +560,7 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
             ),
             (
                 "Hệ thống đồ án (nguyên mẫu)",
-                "Hội thoại tiếng Việt tự nhiên trực tiếp qua Gemini Live trên Web/App, có từ khóa đánh thức 'Jeb' (cửa sổ nối tiếp 12 s), bỏ qua im lặng tiếng nền.",
+                "Hội thoại tiếng Việt tự nhiên nhiều lượt trực tiếp qua Gemini Live trên Web/App (không bắt buộc từ gọi), chống vọng tiếng loa AI.",
                 "Nguyên mẫu học thuật tự lắp linh kiện ESP8266/cảm biến chi phí thấp; phí API giọng nói tính theo mức sử dụng thực tế.",
                 "Có SoftAP + LAN HTTP :80 cho bật/tắt cơ bản, bảo vệ bơm <=120 s, còi <=30 s, khóa cửa 0°, LED báo D4; không nhận dạng giọng nói ngoại tuyến.",
                 "Dạy lệnh tùy chỉnh bằng lời nói tiếng Việt (xác nhận 1 lần khi tạo, chạy ngay không hỏi lại ở các lần sau).",

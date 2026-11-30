@@ -205,41 +205,262 @@
     return Boolean(_guestAudioCtx && _guestNextPlayTime > 0 && _guestAudioCtx.currentTime < _guestNextPlayTime + 0.4);
   }
 
-  async function sendVoiceCommand(transcript) {
+  async function sendVoiceCommand(transcript, pcm16kB64) {
     var text = String(transcript || "").trim();
-    if (!text) {
+    var pcm = String(pcm16kB64 || "").trim();
+    if (!text && !pcm) {
       $("guestVoiceStatus").textContent = "Không nhận được lời nói — im lặng, không hỏi nói lại.";
       return;
     }
     try {
+      var payload = { source: "guest_web_voice", from_voice: true };
+      if (text) payload.transcript = text;
+      if (pcm) payload.pcm16k_b64 = pcm;
       var res = await fetch("/api/voice_command", {
         method: "POST",
         headers: authHeaders(),
         credentials: "include",
-        body: JSON.stringify({ transcript: text, source: "guest_web_voice", from_voice: true })
+        body: JSON.stringify(payload)
       });
       var data = await res.json().catch(function () { return {}; });
-      if (data && (data.ignored === true || data.silent === true)) {
+      if (data && data.silent === true && !data.reply_text && !data.exact_spoken_reply) {
         return;
       }
       if (data && data.snapshot) snapshot = data.snapshot;
-      if (data && data.ask_repeat) {
-        /* Máy chủ không được phép phát vòng nhắc nói lại. */
-      }
       if (data && data.pcm24k_b64 && data.play_audio !== false && !data.silent && !data.ask_repeat) {
         playGuestPcm24k(data.pcm24k_b64);
       }
       if (!res.ok || data.ok === false) {
-        setMsg(data.error || data.reply_text || "Lệnh không được phép hoặc không hiểu.", "error");
+        setMsg(data.error || data.reply_text || data.exact_spoken_reply || "Lệnh không được phép hoặc không hiểu.", "error");
       } else {
-        setMsg(data.reply_text || data.exact_spoken_reply || ("Đã thực hiện: " + text), "ok");
+        setMsg(data.reply_text || data.exact_spoken_reply || ("Đã thực hiện: " + (data.recognized_text || text)), "ok");
       }
       renderDevices();
     } catch (err) {
       setMsg("Không gửi được lệnh giọng nói.", "error");
     }
   }
+
+  var _guestMicStream = null;
+  var _guestMicCtx = null;
+  var _guestMicProc = null;
+  var _guestPcmChunks = [];
+  var _guestMicActive = false;
+  var _guestWs = null;
+  var _guestGeminiLiveReady = false;
+
+  function _guestBytesToB64(bytes) {
+    var bin = "";
+    for (var i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function _isGuestLiveReady() {
+    return Boolean(_guestWs && _guestWs.readyState === WebSocket.OPEN && _guestGeminiLiveReady);
+  }
+
+  async function connectGuestWebSocket() {
+    if (!sessionToken || typeof WebSocket === "undefined") return;
+    var ticket = "";
+    try {
+      var rT = await fetch("/api/auth/ws_ticket", {
+        method: "POST",
+        headers: authHeaders(),
+        credentials: "include"
+      });
+      if (rT && rT.ok) {
+        var dT = await rT.json().catch(function () { return {}; });
+        if (dT && dT.ticket) ticket = String(dT.ticket);
+      }
+    } catch (_) {}
+    var proto = window.location.protocol === "https:" ? "wss" : "ws";
+    var wsUrl = ticket
+      ? (proto + "://" + window.location.host + "/ws?ticket=" + encodeURIComponent(ticket))
+      : (proto + "://" + window.location.host + "/ws?token=" + encodeURIComponent(sessionToken));
+    try {
+      _guestWs = new WebSocket(wsUrl);
+    } catch (_) {
+      return;
+    }
+    _guestWs.onmessage = function (ev) {
+      try {
+        var msg = JSON.parse(ev.data || "{}");
+        if (msg.type === "gemini_status") {
+          _guestGeminiLiveReady = Boolean(msg.connected === true && msg.model);
+        } else if (msg.type === "state_snapshot" && msg.snapshot) {
+          snapshot = msg.snapshot;
+          renderDevices();
+        } else if (msg.type === "audio_chunk" && msg.pcm24k_b64) {
+          playGuestPcm24k(msg.pcm24k_b64);
+        } else if (msg.type === "output_transcription" && (msg.full_text || msg.text)) {
+          setMsg(msg.full_text || msg.text, "ok");
+        } else if (msg.type === "rbac_blocked" && msg.reason) {
+          setMsg(msg.reason, "error");
+        } else if (msg.type === "turn_complete") {
+          if (msg.said) setMsg(msg.said, "ok");
+          if (_guestMicActive) $("guestVoiceStatus").textContent = "Đang nghe trực tiếp…";
+        }
+      } catch (_) {}
+    };
+    _guestWs.onclose = function () {
+      _guestGeminiLiveReady = false;
+    };
+  }
+
+  function _guestChunksToB64(chunks) {
+    var total = 0;
+    for (var i = 0; i < chunks.length; i++) total += chunks[i].byteLength;
+    if (!total) return "";
+    var merged = new Uint8Array(total);
+    var off = 0;
+    for (var j = 0; j < chunks.length; j++) {
+      merged.set(chunks[j], off);
+      off += chunks[j].byteLength;
+    }
+    return _guestBytesToB64(merged);
+  }
+
+  function stopGuestPcmCapture(flushNow) {
+    var chunks = _guestPcmChunks.slice(0);
+    _guestPcmChunks = [];
+    _guestMicActive = false;
+    if (_guestMicProc) { try { _guestMicProc.disconnect(); } catch (_) {} _guestMicProc = null; }
+    if (_guestMicCtx) { try { _guestMicCtx.close(); } catch (_) {} _guestMicCtx = null; }
+    if (_guestMicStream) {
+      try { _guestMicStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+      _guestMicStream = null;
+    }
+    if (_isGuestLiveReady()) {
+      try { _guestWs.send(JSON.stringify({ type: "mic_speech_ended", stream_end: true })); } catch (_) {}
+      $("guestVoiceStatus").textContent = "Đã dừng nghe.";
+      return;
+    }
+    if (flushNow && chunks.length) {
+      $("guestVoiceStatus").textContent = "Đang xử lý…";
+      sendVoiceCommand("", _guestChunksToB64(chunks)).then(function () {
+        if (!_guestMicActive) $("guestVoiceStatus").textContent = "Sẵn sàng nghe lệnh trực tiếp.";
+      });
+    } else {
+      $("guestVoiceStatus").textContent = "Đã dừng nghe.";
+    }
+  }
+
+  async function startGuestPcmCapture() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setMsg("Trình duyệt không hỗ trợ micro. Hãy dùng nút bấm.", "error");
+      return;
+    }
+    try {
+      var constraints = (window.SmartHomeEchoGuard)
+        ? window.SmartHomeEchoGuard.getStandardMicConstraints({ channelCount: 1 })
+        : { audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: false } };
+      _guestMicStream = await navigator.mediaDevices.getUserMedia(constraints);
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      _guestMicCtx = new AudioCtx();
+      if (_guestMicCtx.state === "suspended") await _guestMicCtx.resume();
+      var src = _guestMicCtx.createMediaStreamSource(_guestMicStream);
+      _guestMicProc = _guestMicCtx.createScriptProcessor(2048, 1, 1);
+      _guestPcmChunks = [];
+      _guestMicActive = true;
+      var wasSp = false;
+      var silStart = 0;
+      var noiseFloor = 0.003;
+      var preRoll = [];
+      function sendGuestLiveChunk(bytes, isSpFlag) {
+        if (!_isGuestLiveReady()) return;
+        try {
+          _guestWs.send(JSON.stringify({
+            type: "mic_chunk",
+            pcm16k_b64: _guestBytesToB64(bytes),
+            is_speech: Boolean(isSpFlag),
+            barge_in: false
+          }));
+        } catch (_) {}
+      }
+      _guestMicProc.onaudioprocess = function (ev) {
+        if (!_guestMicActive) return;
+        if (isGuestAiPlaybackActive()) return;
+        var raw = ev.inputBuffer.getChannelData(0);
+        var sr = _guestMicCtx ? _guestMicCtx.sampleRate : 16000;
+        var outLen = sr === 16000 ? raw.length : Math.max(1, Math.round((raw.length * 16000) / sr));
+        var input = sr === 16000 ? raw : new Float32Array(outLen);
+        if (sr !== 16000) {
+          var ratio = raw.length / outLen;
+          for (var i = 0; i < outLen; i++) input[i] = raw[Math.min(raw.length - 1, Math.floor(i * ratio))];
+        }
+        var sumSq = 0;
+        var pcm16 = new Int16Array(input.length);
+        for (var j = 0; j < input.length; j++) {
+          var s = Math.max(-1, Math.min(1, input[j]));
+          sumSq += s * s;
+          pcm16[j] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        var rms = input.length ? Math.sqrt(sumSq / input.length) : 0;
+        var thr = Math.min(0.04, Math.max(0.0045, noiseFloor * 2.2));
+        var isSp = rms > thr;
+        if (!isSp) noiseFloor = Math.min(0.006, noiseFloor * 0.92 + rms * 0.08);
+        var bytes = new Uint8Array(pcm16.buffer.slice(0));
+        var nowMs = performance.now();
+        if (!isSp && !wasSp) {
+          preRoll.push(bytes);
+          if (preRoll.length > 4) preRoll.shift();
+          return;
+        }
+        if (isSp) {
+          if (!wasSp) {
+            while (preRoll.length) {
+              var pre = preRoll.shift();
+              _guestPcmChunks.push(pre);
+              sendGuestLiveChunk(pre, true);
+            }
+          }
+          wasSp = true;
+          silStart = 0;
+          _guestPcmChunks.push(bytes);
+          sendGuestLiveChunk(bytes, true);
+        } else if (wasSp) {
+          _guestPcmChunks.push(bytes);
+          sendGuestLiveChunk(bytes, false);
+          if (silStart === 0) silStart = nowMs;
+          if (nowMs - silStart >= 1450) {
+            var toSend = _guestPcmChunks.slice(0);
+            _guestPcmChunks = [];
+            wasSp = false;
+            silStart = 0;
+            $("guestVoiceStatus").textContent = "Đang xử lý…";
+            if (_isGuestLiveReady()) {
+              try { _guestWs.send(JSON.stringify({ type: "mic_speech_ended" })); } catch (_) {}
+            } else {
+              sendVoiceCommand("", _guestChunksToB64(toSend)).then(function () {
+                if (_guestMicActive) $("guestVoiceStatus").textContent = "Đang nghe trực tiếp…";
+              });
+            }
+          }
+        }
+      };
+      src.connect(_guestMicProc);
+      if (typeof _guestMicCtx.createGain === "function") {
+        var zg = _guestMicCtx.createGain();
+        zg.gain.value = 0;
+        _guestMicProc.connect(zg);
+        zg.connect(_guestMicCtx.destination);
+      }
+      $("guestVoiceStatus").textContent = "Đang nghe trực tiếp…";
+    } catch (err) {
+      _guestMicActive = false;
+      setMsg("Không thể mở micro. Vui lòng kiểm tra quyền truy cập.", "error");
+    }
+  }
+
   function startVoice() {
+    if (_guestMicActive) {
+      stopGuestPcmCapture(true);
+      return;
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      startGuestPcmCapture();
+      return;
+    }
     var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
       setMsg("Trình duyệt không hỗ trợ nhận giọng nói. Hãy dùng nút bấm.", "error");
@@ -329,6 +550,7 @@
         } catch (_) {}
       }
       $("guestMicBtn").addEventListener("click", startVoice);
+      connectGuestWebSocket();
     } catch (err) {
       showInvalid();
     }

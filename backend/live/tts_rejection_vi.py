@@ -288,7 +288,7 @@ async def _fetch_live_aoede_pcm24k(
     phrase: str,
     api_key: str,
     *,
-    per_attempt_timeout: float = 2.2,
+    per_attempt_timeout: float = 4.5,
 ) -> bytes:
     """Gọi trực tiếp Gemini Live (gemini-3.8-live / fallback Live cùng giọng 'Aoede') tạo PCM 24kHz."""
     global _WORKING_AOEDE_LIVE_MODEL, _WORKING_AOEDE_API_VERSION, _WORKING_AOEDE_USE_CLIENT_CONTENT
@@ -423,8 +423,6 @@ async def _fetch_live_aoede_pcm24k(
             continue
         tried.add((cand_model, api_ver, use_cc))
         attempt_timeout = max(0.5, float(per_attempt_timeout))
-        if cand_model == AOEDE_LIVE_MODEL and not cached_model and len(attempts) > 1:
-            attempt_timeout = min(0.65, attempt_timeout)
         try:
             pcm = await asyncio.wait_for(
                 _attempt_one_model(cand_model, api_version=api_ver, use_client_content=use_cc),
@@ -549,7 +547,7 @@ async def synthesize_aoede_phrase_audio(
     phrase: str,
     *,
     allow_live_refresh: bool = True,
-    interactive_budget_sec: float = 2.4,
+    interactive_budget_sec: float = 5.5,
 ) -> dict[str, Any]:
     """Trả về gói âm thanh PCM16 24kHz & WAV chuẩn của duy nhất giọng Aoede (Gemini Live) kèm SQLite cache."""
     clean_phrase = (phrase or "").strip()
@@ -600,7 +598,7 @@ async def synthesize_aoede_phrase_audio(
                 _invoke_live_aoede_fetch(
                     target_phrase,
                     api_key,
-                    per_attempt_timeout=min(2.2, budget),
+                    per_attempt_timeout=min(4.5, budget),
                 ),
                 timeout=budget,
             )

@@ -57,7 +57,6 @@ fun VoiceScreenTab(
   isOfflineLanMode: Boolean = false,
   boardLanHost: String = "smarthome-esp8266.local",
   onBoardLanHostChange: (String) -> Unit = {},
-  wakeFollowupSeconds: Int = 0,
 ) {
   Column(
     modifier = modifier.fillMaxWidth(),
@@ -84,7 +83,6 @@ fun VoiceScreenTab(
       )
 
       if (!isOfflineLanMode) {
-        val isFollowupOpen = wakeFollowupSeconds > 0
         Column(
           modifier = Modifier
             .fillMaxWidth()
@@ -92,7 +90,7 @@ fun VoiceScreenTab(
             .background(bgDark)
             .border(
               1.dp,
-              if (isFollowupOpen) Color(0xFF15803D) else cardBorder,
+              if (isListeningMic) Color(0xFF15803D) else cardBorder,
               RoundedCornerShape(12.dp),
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -107,45 +105,20 @@ fun VoiceScreenTab(
               modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (isFollowupOpen) Color(0xFF15803D) else accentCyan),
+                .background(if (isListeningMic) Color(0xFF15803D) else accentCyan),
             )
             Text(
-              text = "Gọi 'Jeb' + lệnh",
-              color = accentCyan,
+              text = if (isListeningMic) "Đang lắng nghe trực tiếp" else "Nói trực tiếp để điều khiển",
+              color = if (isListeningMic) Color(0xFF15803D) else accentCyan,
               fontSize = 13.sp,
               fontWeight = FontWeight.SemiBold,
             )
           }
-          if (isFollowupOpen) {
-            Row(
-              modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color(0xFF15803D).copy(alpha = 0.12f))
-                .border(1.dp, Color(0xFF15803D).copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Box(
-                modifier = Modifier
-                  .size(6.dp)
-                  .clip(CircleShape)
-                  .background(Color(0xFF15803D)),
-              )
-              Text(
-                text = "Jeb đang lắng nghe (${wakeFollowupSeconds}s)",
-                color = Color(0xFF15803D),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-              )
-            }
-          } else {
-            Text(
-              text = "VD: \"Jeb, bật đèn phòng khách\" · Gõ chữ không cần \"Jeb\"",
-              color = textSecondary,
-              fontSize = 11.sp,
-            )
-          }
+          Text(
+            text = "VD: \"Bật đèn phòng khách\", \"Mở cửa chính\"",
+            color = textSecondary,
+            fontSize = 11.sp,
+          )
         }
       }
 

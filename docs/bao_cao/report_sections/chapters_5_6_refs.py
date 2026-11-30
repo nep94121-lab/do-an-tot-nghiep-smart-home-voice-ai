@@ -396,8 +396,8 @@ def build_chapter_6(rb: ReportBuilder) -> None:
     rb.add_para(
         "Về phần mềm, hệ thống máy chủ viết bằng FastAPI kết hợp cơ sở dữ liệu SQLite chế độ WAL chạy trên laptop "
         "cá nhân, hỗ trợ truy cập trong mạng nội bộ và qua Internet. Máy chủ tích hợp trợ lý giọng nói tiếng Việt "
-        "chạy trên micro/loa của Web và Android qua dịch vụ Gemini Live, có cổng đánh thức từ khóa \"Jeb\" phía máy chủ "
-        "(cửa sổ nối tiếp 12 giây, bỏ qua im lặng tiếng nền/TV), chống dội âm, trả lời ngắn gọn và quy tắc xác nhận "
+        "chạy trên micro/loa của Web và Android qua dịch vụ Gemini Live theo cơ chế lắng nghe trực tiếp nhiều lượt "
+        "(không bắt buộc từ khóa đánh thức), chống dội âm, trả lời ngắn gọn và quy tắc xác nhận "
         "một lần khi tạo lệnh tùy chỉnh; đồng thời cung cấp đầy đủ hẹn giờ, lịch trình, luật tự động hóa và phân "
         "quyền 3 tầng (Chủ nhà, Gia đình, Khách) kèm mã QR động TOTP chu kỳ 10 giây."
     )

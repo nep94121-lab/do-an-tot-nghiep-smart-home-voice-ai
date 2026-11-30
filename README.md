@@ -2,7 +2,7 @@
 
 > **TRẠNG THÁI HOÀN THIỆN HỆ THỐNG — SẴN SÀNG CẮM PHẦN CỨNG LÀ CHẠY:**
 > Toàn bộ **máy chủ Backend FastAPI (`backend/` `v3.9.0`)**, **giao diện Web 3D Digital Twin & Mobile PWA (`web/`)**, **ứng dụng Android gốc (`app/` `v1.1`)** và **firmware ESP8266 (`firmware/`)** đã **hoàn thiện 100%** và được kiểm thử đầy đủ.
-> - **Từ khóa đánh thức `"Jeb"` (Web & App):** Khi kết nối máy chủ, giọng nói chỉ thu và phát qua micro/loa của Web/App (không dùng micro/loa phần cứng) và yêu cầu gọi **`"Jeb"`** (cửa sổ nối tiếp `12 giây`, tự miễn khi chờ xác nhận lệnh tùy chỉnh; gõ chữ trong ô nhập không bắt buộc `"Jeb"`).
+> - **Giọng nói trực tiếp (Web & App, không cần từ gọi):** Khi kết nối máy chủ, giọng nói thu và phát trực tiếp qua micro/loa của Web/App (không dùng micro/loa phần cứng), nghe liên tục hội thoại nhiều lượt mà không bắt buộc gọi từ đánh thức (nếu người dùng quen miệng nói `"Jeb"` ở đầu câu, hệ thống tự lược bỏ rồi xử lý bình thường).
 > - **Đèn LED trạng thái kết nối chuyên biệt (`D4`, LED đỏ 5 mm + `R11 220 Ω` trên `SD3 / GPIO10`, Active-HIGH, flash `DIO`):** Sáng liên tục khi mất Wi-Fi hoặc mất kết nối máy chủ, tắt khi kết nối đầy đủ; đã gỡ bỏ hoàn toàn 2 tiếng bíp `D8` và nháy kép `D0`.
 > - **Thay đổi PCB:** **PCB có đổi: CÓ, tối thiểu: +1 LED +1 điện trở, không đổi kích thước, lỗ, đường nguồn** (`100 × 80 × 1.6 mm`, `49` linh kiện hàn + `4` lỗ M3 = `53` footprints, `0 ERC / 0 DRC`; có hướng dẫn nối 2 dây cho người đã làm PCB bản cũ tại [`DIY_GUIDE.md`](docs/phan_cung/diy_pcb/DIY_GUIDE.md)).
 > - **Ngoại tuyến:** ESP8266 + KY-037 **không nhận dạng giọng nói phần cứng**; ngoại tuyến gồm SoftAP `SmartHome-Offline-AP` + trang/API điều khiển cục bộ `/offline/cmd`, tự tưới cây (`<40%` bật / `>=70%` tắt, tối đa `120 s`), khóa cửa chính `0°`, còi tự tắt `30 s` và LED trạng thái sáng liên tục.
@@ -10,7 +10,7 @@
 > **Hướng dẫn nạp USB & cài Wi-Fi runtime thống nhất (Đọc ngay tại đây):**
 > [`docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md`](docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md) · [**Danh sách linh kiện hàn PCB (`BOM_DIY_SHOPPING.md`)**](docs/phan_cung/diy_pcb/BOM_DIY_SHOPPING.md)
 
-Trợ lý AI điều khiển nhà thông minh phản hồi tức thì bằng **100% tiếng Việt** (giọng `Aoede` duy nhất trên `gemini-3.8-live`, gọi bằng từ khóa **`"Jeb"`**), tích hợp **FastAPI Backend (`v3.9.0`) + SQLite WAL (25 bảng)**, **Web 3D Digital Twin (Three.js `r128`)**, **ứng dụng Android gốc (Kotlin + Jetpack Compose, `v1.1`)**, **phần cứng PCB-Direct Hub DIY v3.1 (`100 × 80 × 1.6 mm`, `49` linh kiện hàn / `53` footprints, không dùng breadboard trắng)** cùng **NodeMCU ESP8266 v2 Amica (`48.26 × 25.40 mm`, CP2102, flash `DIO`)** và **bộ vỏ nhà in 3D lắp mộng `agyhw14` (`16` bàn in, `660.64 g` PLA)**.
+Trợ lý AI điều khiển nhà thông minh phản hồi tức thì bằng **100% tiếng Việt** (giọng `Aoede` duy nhất trên `gemini-3.8-live`, lắng nghe trực tiếp không cần từ gọi), tích hợp **FastAPI Backend (`v3.9.0`) + SQLite WAL (25 bảng)**, **Web 3D Digital Twin (Three.js `r128`)**, **ứng dụng Android gốc (Kotlin + Jetpack Compose, `v1.1`)**, **phần cứng PCB-Direct Hub DIY v3.1 (`100 × 80 × 1.6 mm`, `49` linh kiện hàn / `53` footprints, không dùng breadboard trắng)** cùng **NodeMCU ESP8266 v2 Amica (`48.26 × 25.40 mm`, CP2102, flash `DIO`)** và **bộ vỏ nhà in 3D lắp mộng `agyhw14` (`16` bàn in, `660.64 g` PLA)**.
 
 ---
 
@@ -40,7 +40,7 @@ Giữ nguyên toàn bộ các thư mục mã nguồn cốt lõi và tổ chức 
 
 ```text
 .
-├── backend/                     # FastAPI v3.9.0, SQLite WAL (25 bảng), MQTT, SSE/WS, RBAC 3 tầng, Wake Word "Jeb" & Gemini Live Voice AI
+├── backend/                     # FastAPI v3.9.0, SQLite WAL (25 bảng), MQTT, SSE/WS, RBAC 3 tầng & Gemini Live Voice AI (nghe trực tiếp)
 ├── web/                         # Web Dashboard 3D Digital Twin (Three.js r128), Mobile PWA (/app), /wokwi, /automation, /auth, /logs
 ├── app/                         # Ứng dụng Android gốc (Kotlin 2.3.20 + Jetpack Compose 1.10.4, minSdk 26, Lightbuild)
 ├── firmware/                    # Firmware NodeMCU ESP8266 v2 Amica (LittleFS Wi-Fi runtime + Offline FSM A1–A4) & Wokwi

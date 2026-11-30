@@ -25,7 +25,7 @@ Tài liệu này cung cấp bản đồ cấu trúc mã nguồn hiện hành (`v
 | Mô-đun / Thư mục | Đường dẫn | Trách nhiệm chính |
 | :--- | :--- | :--- |
 | Máy chủ chính & định tuyến tĩnh | [`backend/server.py`](../../backend/server.py) | Khởi tạo FastAPI `v3.9.0`, phục vụ trang HTML, `/api/health`, `/api/version`, `/ws` |
-| Cổng từ khóa đánh thức `"Jeb"` | [`backend/voice/wake_word_gate.py`](../../backend/voice/wake_word_gate.py) | Chặn xác định lời nói nền/TV phía máy chủ cho Web `/ws` & App `from_voice=true`, cửa sổ nối tiếp `12s` |
+| Chuẩn hóa tên trợ lý tùy chọn | [`backend/voice/wake_word_gate.py`](../../backend/voice/wake_word_gate.py) | Tự lược bỏ tiền tố `"Jeb"` tùy chọn (không chặn câu nói không có từ gọi) cho Web `/ws` & REST |
 | Nhóm Router REST API | `backend/api/routes_auth.py`, `routes_devices.py`, `routes_automation.py`, `routes_guest.py`, `routes_qr.py`, `routes_logs.py` | Tách biệt rõ ràng API xác thực, thiết bị, tự động hóa 2 bể, mã mời QR và nhật ký |
 | Lõi điều khiển & 2 Bể tự động | [`backend/rule_engine.py`](../../backend/rule_engine.py), [`backend/automation_engine.py`](../../backend/automation_engine.py), [`backend/compound_nlu.py`](../../backend/compound_nlu.py) | Điều phối `execute_device_action`, đánh giá luật tổ hợp `AND`/`OR`, lịch tuần, hẹn giờ |
 | Xác thực 3 tầng & Phiên | [`backend/auth/tier_permissions.py`](../../backend/auth/tier_permissions.py), [`backend/auth/session_store.py`](../../backend/auth/session_store.py), [`backend/auth/guest_invites.py`](../../backend/auth/guest_invites.py), [`backend/auth/owner_pin.py`](../../backend/auth/owner_pin.py) | Kiểm tra quyền Cấp 1/2/3 phía server, cookie `HttpOnly`, PIN PBKDF2-SHA256, mã QR dùng 1 lần |

@@ -1,17 +1,8 @@
-"""Deterministic server-side wake-word gate for assistant name 'Jeb'.
+"""Optional assistant-name ('Jeb') prefix/suffix stripper (no wake-word blocking).
 
-Grounded in real Gemini Live Vietnamese STT calibration (`jeb_stt_calibration.json`)
-and GRILL_ANSWERS Q4/Q5/Q6/Q7:
-- Prioritizes 0 false actions on ordinary Vietnamese/TV speech while keeping
-  missed triggers low.
-- Shared thread-safe per-session follow-up state (`WAKE_FOLLOWUP_WINDOW_SEC = 12.0`)
-  used identically by `/ws` (`gemini_bridge.py`) and `POST /api/text_command`
-  (`from_voice=true` in `routes_devices.py`).
-- Typed text (`is_voice=False`) is always allowed without requiring 'Jeb', while
-  cleanly stripping an optional leading/trailing 'Jeb' call.
-- Active pending confirmation exempts 'Jeb' so short replies ('ừ', 'có', 'đồng ý',
-  'không', 'hủy') always work.
-- Closing phrases inside an open follow-up window close the window immediately.
+All Vietnamese voice and text commands execute directly without requiring 'Jeb'.
+If a user still says 'Jeb' out of habit (e.g. 'Jeb, mở cửa chính'), the optional
+name token is cleanly stripped before NLU/execution.
 """
 
 from __future__ import annotations
@@ -25,7 +16,8 @@ from typing import Any
 import unicodedata
 
 WAKE_WORD_CANONICAL: str = "Jeb"
-WAKE_FOLLOWUP_WINDOW_SEC: float = 12.0
+WAKE_WORD_REQUIRED: bool = False
+WAKE_FOLLOWUP_WINDOW_SEC: float = 0.0
 
 # Direct wake variants calibrated from real Gemini Live Vietnamese STT.
 # NOTE: Every token here is non-Vietnamese or an explicit calibrated phonetic
@@ -396,6 +388,11 @@ def is_confirmation_reply(text: str) -> bool:
     return bool(_CONFIRMATION_REPLY_RE.match(norm))
 
 
+def strip_optional_assistant_name(text: str) -> tuple[bool, str, str]:
+    """Strip an optional leading/trailing assistant name ('Jeb') without ever rejecting."""
+    return match_and_strip_wake_word(text)
+
+
 def evaluate_wake_gate(
     text: str,
     *,
@@ -407,134 +404,39 @@ def evaluate_wake_gate(
     followup_window_sec: float = WAKE_FOLLOWUP_WINDOW_SEC,
     mutate_state: bool = True,
 ) -> WakeGateResult:
-    """Evaluate the deterministic server-side 'Jeb' wake-word gate.
+    """Always-allow voice/text pass-through that strips optional 'Jeb' prefix/suffix.
 
-    Rules:
-    1. Typed input (`is_voice=False`): always `ACCEPTED_TYPED`; strips optional
-       leading/trailing 'Jeb' call cleanly without mutating the voice follow-up timer.
-    2. Voice input (`is_voice=True`):
-       - Explicit wake call -> `ACCEPTED_WAKE`; opens/refreshes 12s follow-up window
-         unless utterance is a closing phrase (which closes the window immediately).
-       - Active pending confirmation -> `ACCEPTED_PENDING_CONFIRM` (exempts 'Jeb').
-       - Open 12s follow-up window -> `ACCEPTED_FOLLOWUP`; closes window immediately
-         on closing phrases, otherwise refreshes the 12s window.
-       - Otherwise -> `REJECTED_NO_WAKE` (`allowed=False`, `cleaned_text=""`).
+    The wake-word requirement is permanently removed:
+    - Voice and typed inputs without 'Jeb' are always allowed (`allowed=True`).
+    - Inputs starting or ending with 'Jeb' (habitual call) strip 'Jeb' cleanly.
+    - No 12s follow-up window and no closing-phrase lockout are applied.
     """
-    now = time.monotonic() if now_ts is None else float(now_ts)
+    _ = (has_pending_confirmation, now_ts, followup_window_sec)
     state = session_state
     if state is None and session_key:
         state = get_wake_session_state(session_key)
 
     raw = _normalize_nfc(text)
     matched, matched_variant, stripped_text = match_and_strip_wake_word(raw)
+    cleaned = stripped_text if matched else raw
 
-    # 1. Typed input (non-voice) is always accepted; strip optional 'Jeb' cleanly.
     if not is_voice:
-        cleaned = stripped_text if matched else raw
-        rem_now = state.followup_remaining_sec(now) if state is not None else 0.0
-        if state is not None and mutate_state:
-            state.last_decision = WakeDecision.ACCEPTED_TYPED.value
-            if matched:
-                state.last_wake_variant = matched_variant
-        return WakeGateResult(
-            allowed=True,
-            decision=WakeDecision.ACCEPTED_TYPED,
-            cleaned_text=cleaned,
-            matched_variant=matched_variant,
-            followup_remaining_sec=rem_now,
-            closed_window=False,
-        )
+        decision = WakeDecision.ACCEPTED_TYPED
+    elif matched:
+        decision = WakeDecision.ACCEPTED_WAKE
+    else:
+        decision = WakeDecision.ACCEPTED_FOLLOWUP
 
-    # 2. Voice input with explicit wake word call
-    if matched:
-        closing = bool(stripped_text) and is_closing_phrase(
-            stripped_text, original_text=raw, had_wake=True
-        )
-        if closing:
-            if state is not None and mutate_state:
-                state.close_followup()
-                state.last_wake_variant = matched_variant
-                state.last_decision = WakeDecision.ACCEPTED_WAKE.value
-            return WakeGateResult(
-                allowed=True,
-                decision=WakeDecision.ACCEPTED_WAKE,
-                cleaned_text=stripped_text,
-                matched_variant=matched_variant,
-                followup_remaining_sec=0.0,
-                closed_window=True,
-            )
-        rem = float(followup_window_sec)
-        if state is not None and mutate_state:
-            rem = state.open_followup(
-                now=now,
-                window_sec=followup_window_sec,
-                variant=matched_variant,
-            )
-            state.last_decision = WakeDecision.ACCEPTED_WAKE.value
-        return WakeGateResult(
-            allowed=True,
-            decision=WakeDecision.ACCEPTED_WAKE,
-            cleaned_text=stripped_text,
-            matched_variant=matched_variant,
-            followup_remaining_sec=round(rem, 3),
-            closed_window=False,
-        )
-
-    # 3. Active pending confirmation exempts 'Jeb' ONLY for confirmation/cancellation replies
-    #    (e.g. "ừ", "có", "đồng ý", "ok", "không", "hủy") — never for unrelated TV/background speech!
-    if has_pending_confirmation and raw and is_confirmation_reply(raw):
-        rem_now = state.followup_remaining_sec(now) if state is not None else 0.0
-        if state is not None and mutate_state:
-            state.last_decision = WakeDecision.ACCEPTED_PENDING_CONFIRM.value
-        return WakeGateResult(
-            allowed=True,
-            decision=WakeDecision.ACCEPTED_PENDING_CONFIRM,
-            cleaned_text=raw,
-            matched_variant="",
-            followup_remaining_sec=rem_now,
-            closed_window=False,
-        )
-
-    # 4. Open 12-second follow-up window
-    if state is not None and state.is_followup_open(now) and raw:
-        closing = is_closing_phrase(raw, original_text=raw, had_wake=False)
-        if closing:
-            if mutate_state:
-                state.close_followup()
-                state.last_decision = WakeDecision.ACCEPTED_FOLLOWUP.value
-            return WakeGateResult(
-                allowed=True,
-                decision=WakeDecision.ACCEPTED_FOLLOWUP,
-                cleaned_text=raw,
-                matched_variant="",
-                followup_remaining_sec=0.0,
-                closed_window=True,
-            )
-        rem = float(followup_window_sec)
-        if mutate_state:
-            rem = state.open_followup(
-                now=now,
-                window_sec=followup_window_sec,
-                variant=state.last_wake_variant,
-            )
-            state.last_decision = WakeDecision.ACCEPTED_FOLLOWUP.value
-        return WakeGateResult(
-            allowed=True,
-            decision=WakeDecision.ACCEPTED_FOLLOWUP,
-            cleaned_text=raw,
-            matched_variant="",
-            followup_remaining_sec=round(rem, 3),
-            closed_window=False,
-        )
-
-    # 5. Rejected: no wake word, no pending confirmation, follow-up window closed
     if state is not None and mutate_state:
-        state.last_decision = WakeDecision.REJECTED_NO_WAKE.value
+        state.last_decision = decision.value
+        if matched:
+            state.last_wake_variant = matched_variant
+
     return WakeGateResult(
-        allowed=False,
-        decision=WakeDecision.REJECTED_NO_WAKE,
-        cleaned_text="",
-        matched_variant="",
+        allowed=True,
+        decision=decision,
+        cleaned_text=cleaned,
+        matched_variant=matched_variant,
         followup_remaining_sec=0.0,
         closed_window=False,
     )
@@ -542,6 +444,7 @@ def evaluate_wake_gate(
 
 __all__ = [
     "WAKE_WORD_CANONICAL",
+    "WAKE_WORD_REQUIRED",
     "WAKE_FOLLOWUP_WINDOW_SEC",
     "DIRECT_WAKE_VARIANTS",
     "SINGLE_LETTER_WAKE_VARIANT",
@@ -555,6 +458,8 @@ __all__ = [
     "get_wake_session_state",
     "reset_wake_session_state",
     "is_closing_phrase",
+    "is_confirmation_reply",
     "match_and_strip_wake_word",
+    "strip_optional_assistant_name",
     "evaluate_wake_gate",
 ]

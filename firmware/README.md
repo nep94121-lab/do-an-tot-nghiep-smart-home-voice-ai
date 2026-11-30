@@ -41,7 +41,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File hardware\flash_and_setup.ps1
 | **11. LED trạng thái chuyên dụng (`D4` đỏ 5mm + `R11 220Ω`)** | **`SD3`** | `GPIO 10` | **MỚI (`U1.4`, Active-HIGH, `If ≈ 5.9 mA @ 3.3V`, Flash `DIO`).** Sáng liên tục ngay từ khi khởi động (`setup()`), khi mất Wi-Fi, đang phát SoftAP hoặc có Wi-Fi nhưng mất liên lạc máy chủ; **chỉ TẮT khi Wi-Fi VÀ máy chủ đều ổn**. |
 
 ## 3. Phân Biệt Micro Voice AI, Công Tắc Loa và Cảm Biến Âm Thanh KY-037
-- **Giọng nói thông minh Gemini Voice AI (khẩu lệnh đánh thức `"Jeb"`):** Thu âm và phát phản hồi trực tiếp bằng **micro và loa của trình duyệt Web / ứng dụng Android**, không dùng micro hay loa trên ESP8266.
+- **Giọng nói thông minh Gemini Voice AI (lắng nghe trực tiếp, không cần từ gọi):** Thu âm và phát phản hồi trực tiếp bằng **micro và loa của trình duyệt Web / ứng dụng Android**, không dùng micro hay loa trên ESP8266.
 - **Cảm biến KY-037/038 (`D5/GPIO14`):** Chỉ dùng chân `DO` để phát hiện **tiếng vỗ tay / tiếng động lớn** cục bộ trên phần cứng.
 - **Công tắc nguồn loa `speaker_amp` (`D7/GPIO13`) & chân `D3` (`GPIO0`):** `D7` chỉ bật/tắt thủ công trong hợp đồng 6 thiết bị, không bao giờ tự cấp nguồn cho voice/TTS/chuông; `D3` giữ `INPUT` an toàn boot.
 - **Cổng `RX/TX` (`GPIO3/1`):** Dành riêng cho Serial Debug & cấu hình Wi-Fi runtime `115200 baud` qua CP2102.

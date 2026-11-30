@@ -804,7 +804,6 @@ class TestAudioVadStutterAndClientJitterBuffer:
                 return False
 
         # Case 1: 360ms gap (> 300ms) -> stutter_count >= 1 & max_chunk_gap_ms > 300
-        bridge._reset_wake_turn_state(force_accepted=True)
         bridge.client = SimpleNamespace(
             aio=SimpleNamespace(live=SimpleNamespace(connect=lambda **kw: _FakeConnectCtx([0.0, 0.03, 0.36])))
         )
@@ -826,7 +825,6 @@ class TestAudioVadStutterAndClientJitterBuffer:
         # Case 2: Smooth chunks (~20ms gaps) -> stutter_count == 0
         bridge2, ws2 = _make_live_bridge(engine, owner)
         bridge2.speech_end_ts = time.perf_counter()
-        bridge2._reset_wake_turn_state(force_accepted=True)
 
         class _FakeSmoothSession:
             def __init__(self) -> None:
