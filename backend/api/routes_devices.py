@@ -40,11 +40,7 @@ from backend.auth.session_store import get_session_store, resolve_request_sessio
 from backend.live.tts_rejection_vi import get_rejection_speech_text
 from backend.rule_engine import append_audit_log
 from backend.voice.enrollment_quality import strip_vietnamese_diacritics
-from backend.voice.wake_word_gate import (
-    WAKE_FOLLOWUP_WINDOW_SEC,
-    WakeGateResult,
-    evaluate_wake_gate,
-)
+from backend.voice.wake_word_gate import strip_optional_assistant_name
 from backend.voice_config import (
     OWNER_EMAIL,
     OWNER_ID,
@@ -804,50 +800,9 @@ async def _attach_aoede_audio(data: dict[str, Any]) -> dict[str, Any]:
         return data
 
 
-def _has_rest_pending_confirmation(session: Any, session_key: str) -> bool:
-    """Return True if the REST engine or SQLite has an active pending confirmation for this session."""
-    if bool(getattr(_REST_ENGINE, "pending_rule", None)):
-        return True
-    if bool(getattr(_REST_ENGINE, "pending_reset_confirmation", False)):
-        return True
-    try:
-        from backend.automation_repo import get_pending_confirmation
-
-        uid = str(getattr(session, "user_id", "") or "").strip()
-        if uid and uid.lower() not in ("unknown", "anonymous"):
-            pending, _ = get_pending_confirmation(
-                owner_user_id=uid,
-                session_key=session_key,
-            )
-            if pending is not None:
-                return True
-    except Exception:
-        pass
-    return False
-
-
-def _merge_wake_meta_into_response(resp: JSONResponse, wake_res: WakeGateResult) -> JSONResponse:
-    """Attach wake_followup_sec, wake_variant, and wake_decision metadata to a JSONResponse."""
-    try:
-        raw_body = bytes(resp.body or b"").decode("utf-8")
-        data = json.loads(raw_body) if raw_body else {}
-    except Exception:
-        return resp
-    if not isinstance(data, dict):
-        return resp
-    data.setdefault("wake_followup_sec", 0 if wake_res.closed_window else int(round(wake_res.followup_remaining_sec)))
-    data.setdefault("wake_variant", wake_res.matched_variant)
-    data.setdefault("wake_decision", wake_res.decision.value)
-    if wake_res.closed_window:
-        data.setdefault("wake_closed", True)
-        data.setdefault("wake_closed_window", True)
-    hdrs = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-length", "content-type")}
-    return JSONResponse(data, status_code=resp.status_code, headers=hdrs or None)
-
-
 @router.post("/api/text_command")
 async def api_text_command(request: Request, payload: dict[str, Any] = Body(default={})) -> JSONResponse:
-    """Xử lý khẩu lệnh dạng text và gắn âm thanh Gemini Live Aoede trên mọi nhánh phản hồi (trừ ignored/silent)."""
+    """Xử lý khẩu lệnh dạng text/voice và gắn âm thanh Gemini Live Aoede trên mọi nhánh phản hồi."""
     resp = await _api_text_command_impl(request=request, payload=payload)
     if resp.status_code == 401:
         return resp
@@ -868,13 +823,9 @@ async def api_text_command(request: Request, payload: dict[str, Any] = Body(defa
 
 
 async def _api_text_command_impl(request: Request, payload: dict[str, Any] = Body(default={})) -> JSONResponse:
-    """Xử lý khẩu lệnh dạng text/voice kèm cổng từ đánh thức 'Jeb' phía server."""
+    """Xử lý trực tiếp khẩu lệnh text/voice không yêu cầu từ khóa đánh thức; tự bỏ chữ 'Jeb' ở đầu nếu người dùng quen miệng gọi."""
     body = payload if isinstance(payload, dict) else {}
     raw_text = str(body.get("text", "")).strip()
-    from_voice = bool(
-        body.get("from_voice") is True
-        or str(body.get("input_mode") or "").strip().lower() == "voice"
-    )
 
     req_sess = await asyncio.to_thread(resolve_request_session, request, body, None)
     if (
@@ -906,79 +857,26 @@ async def _api_text_command_impl(request: Request, payload: dict[str, Any] = Bod
     from backend.automation_nlu import _resolve_session_key
 
     skey_txt = _resolve_session_key(session, "text_command")
-    has_pending_conf = _has_rest_pending_confirmation(session, skey_txt)
-    wake_res = evaluate_wake_gate(
-        raw_text,
-        is_voice=from_voice,
-        session_key=skey_txt,
-        has_pending_confirmation=has_pending_conf,
-    )
-
-    if from_voice and not wake_res.allowed:
+    matched_name, _matched_var, stripped_text = strip_optional_assistant_name(raw_text)
+    if matched_name and not stripped_text:
+        ack_reply = "Dạ, tôi nghe, bạn cần gì ạ?"
         return JSONResponse(
             {
                 "ok": True,
-                "ignored": True,
-                "silent": True,
-                "wake_word_required": True,
-                "exact_spoken_reply": "",
-                "reply": "",
-                "should_reply": False,
-                "play_audio": False,
-                "executed": False,
-                "wake_followup_sec": 0,
-                "wake_variant": "",
-                "wake_decision": wake_res.decision.value,
-            },
-            status_code=200,
-        )
-
-    if wake_res.cleaned_text == "" and wake_res.matched_variant:
-        ack_reply = "Dạ, Jeb nghe đây ạ."
-        return JSONResponse(
-            {
-                "ok": True,
-                "kind": "wake_ack",
+                "kind": "small_talk",
                 "executed": False,
                 "requires_confirmation": False,
                 "rbac_blocked": False,
                 "tier": effective_tier,
                 "exact_spoken_reply": ack_reply,
                 "reply": ack_reply,
-                "wake_followup_sec": int(round(wake_res.followup_remaining_sec)) if from_voice else 0,
-                "wake_variant": wake_res.matched_variant,
-                "wake_closed": False,
-                "wake_closed_window": False,
-                "wake_decision": wake_res.decision.value,
                 "snapshot": _REST_ENGINE.get_snapshot(session=session, sync=False),
             },
             status_code=200,
         )
 
-    if from_voice and wake_res.closed_window and not has_pending_conf:
-        close_reply = "Dạ, khi nào cần bạn cứ gọi Jeb nhé."
-        return JSONResponse(
-            {
-                "ok": True,
-                "kind": "wake_close",
-                "executed": False,
-                "requires_confirmation": False,
-                "rbac_blocked": False,
-                "tier": effective_tier,
-                "exact_spoken_reply": close_reply,
-                "reply": close_reply,
-                "wake_followup_sec": 0,
-                "wake_closed": True,
-                "wake_closed_window": True,
-                "wake_variant": wake_res.matched_variant,
-                "wake_decision": wake_res.decision.value,
-                "snapshot": _REST_ENGINE.get_snapshot(session=session, sync=False),
-            },
-            status_code=200,
-        )
-
-    text = wake_res.cleaned_text
-    core_resp = await _api_text_command_core(
+    text = stripped_text if matched_name else raw_text
+    return await _api_text_command_core(
         request=request,
         body=body,
         text=text,
@@ -988,7 +886,6 @@ async def _api_text_command_impl(request: Request, payload: dict[str, Any] = Bod
         effective_role=effective_role,
         skey_txt=skey_txt,
     )
-    return _merge_wake_meta_into_response(core_resp, wake_res)
 
 
 async def _api_text_command_core(

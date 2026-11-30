@@ -2581,8 +2581,8 @@ h2,
   flex-shrink: 0;
 }
 
-/* ================= WAKE WORD "Jeb" HINT & FOLLOW-UP INDICATOR ================= */
-.wake-word-hint {
+/* ================= DIRECT VOICE HINT & LISTENING INDICATOR ================= */
+.voice-direct-hint {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2597,7 +2597,7 @@ h2,
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.wake-badge {
+.voice-direct-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2612,7 +2612,7 @@ h2,
   white-space: nowrap;
 }
 
-.wake-badge::before {
+.voice-direct-badge::before {
   content: "";
   width: 7px;
   height: 7px;
@@ -2622,7 +2622,7 @@ h2,
   flex: none;
 }
 
-.wake-sub {
+.voice-direct-sub {
   font-size: 12px;
   line-height: 1.4;
   color: var(--ink, #172b31);
@@ -2630,73 +2630,73 @@ h2,
   min-width: 0;
 }
 
-.wake-word-hint.is-active {
+.voice-direct-hint.is-active {
   background: #ecfdf5;
   border-color: #16a34a;
   box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.14);
 }
 
-.wake-word-hint.is-active .wake-badge {
+.voice-direct-hint.is-active .voice-direct-badge {
   background: #15803d;
   color: #ffffff;
 }
 
-.wake-word-hint.is-active .wake-badge::before {
+.voice-direct-hint.is-active .voice-direct-badge::before {
   background: #bbf7d0;
   opacity: 1;
 }
 
-.wake-word-hint.is-active .wake-sub {
+.voice-direct-hint.is-active .voice-direct-sub {
   color: #14532d;
   font-weight: 500;
 }
 
 @media (prefers-color-scheme: dark) {
-  .wake-word-hint {
+  .voice-direct-hint {
     background: rgba(34, 184, 195, 0.14);
     border-color: rgba(34, 184, 195, 0.36);
   }
-  .wake-badge {
+  .voice-direct-badge {
     background: #0b737b;
     color: #ffffff;
   }
-  .wake-sub {
+  .voice-direct-sub {
     color: var(--ink, #ecf3f5);
   }
-  .wake-word-hint.is-active {
+  .voice-direct-hint.is-active {
     background: rgba(22, 163, 74, 0.18);
     border-color: rgba(74, 222, 128, 0.55);
     box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.16);
   }
-  .wake-word-hint.is-active .wake-badge {
+  .voice-direct-hint.is-active .voice-direct-badge {
     background: #15803d;
     color: #ffffff;
   }
-  .wake-word-hint.is-active .wake-sub {
+  .voice-direct-hint.is-active .voice-direct-sub {
     color: #bbf7d0;
   }
 }
 
-[data-theme="dark"] .wake-word-hint {
+[data-theme="dark"] .voice-direct-hint {
   background: rgba(34, 184, 195, 0.14);
   border-color: rgba(34, 184, 195, 0.36);
 }
-[data-theme="dark"] .wake-badge {
+[data-theme="dark"] .voice-direct-badge {
   background: #0b737b;
   color: #ffffff;
 }
-[data-theme="dark"] .wake-sub {
+[data-theme="dark"] .voice-direct-sub {
   color: var(--ink, #ecf3f5);
 }
-[data-theme="dark"] .wake-word-hint.is-active {
+[data-theme="dark"] .voice-direct-hint.is-active {
   background: rgba(22, 163, 74, 0.18);
   border-color: rgba(74, 222, 128, 0.55);
   box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.16);
 }
-[data-theme="dark"] .wake-word-hint.is-active .wake-badge {
+[data-theme="dark"] .voice-direct-hint.is-active .voice-direct-badge {
   background: #15803d;
   color: #ffffff;
 }
-[data-theme="dark"] .wake-word-hint.is-active .wake-sub {
+[data-theme="dark"] .voice-direct-hint.is-active .voice-direct-sub {
   color: #bbf7d0;
 }

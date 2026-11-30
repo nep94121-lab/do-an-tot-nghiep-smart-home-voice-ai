@@ -110,7 +110,7 @@ Toàn bộ quyền điều khiển được kiểm tra **bắt buộc phía máy
 ### 2.6. Ứng Dụng Android Gốc (`app/`)
 - Viết bằng **Kotlin 2.3.20 + Jetpack Compose 1.10.4 + Material 3 1.4.0** (`minSdk 26`, `targetSdk 34`, `compileSdk 36`), biên dịch nhanh bằng `lightbuild`.
 - Gồm đầy đủ luồng người dùng thực tế: Cổng đăng nhập bắt buộc (`MainScreen`), Quên mật khẩu OTP (`ForgotPasswordScreen`), Quét mã QR mời trực tiếp bằng camera (`QrScannerScreen` $\rightarrow$ `POST /api/guest/redeem`), 4 tab chính (`HomeScreenTab`, `DevicesScreenTab`, `VoiceScreenTab` + `VoiceBottomSheet`, `AccountScreenTab`).
-- Hỗ trợ chế độ trực tuyến (HTTPS công khai hoặc `127.0.0.1:8088` qua `adb reverse`, gọi trợ lý bằng từ khóa **`"Jeb"`**) và điều khiển cục bộ ngoại tuyến dạng lệnh chữ/nút bấm gửi thẳng tới ESP8266 qua mạng LAN (`POST /offline/cmd`, không có nhận dạng giọng nói trên phần cứng ESP8266).
+- Hỗ trợ chế độ trực tuyến (HTTPS công khai hoặc `127.0.0.1:8088` qua `adb reverse`, lắng nghe giọng nói trực tiếp không cần từ gọi) và điều khiển cục bộ ngoại tuyến dạng lệnh chữ/nút bấm gửi thẳng tới ESP8266 qua mạng LAN (`POST /offline/cmd`, không có nhận dạng giọng nói trên phần cứng ESP8266).
 
 ### 2.7. Firmware ESP8266 & Cầu Nối MQTT (`firmware/`, `backend/mqtt_bridge.py`)
 - **7 chủ đề MQTT chuẩn:**

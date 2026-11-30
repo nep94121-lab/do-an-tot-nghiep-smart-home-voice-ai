@@ -4,9 +4,15 @@ Tài liệu ghi nhận toàn bộ các mốc tích hợp, bản sửa lỗi và 
 
 ---
 
+## `v3.9.1` (`nojeb`) — 2026-11-30
+
+Gỡ bỏ hoàn toàn yêu cầu gọi từ khóa đánh thức `"Jeb"` ở mọi tầng (Web desktop/mobile/guest, Android, Backend, Gemini Live, prompt, tài liệu và kiểm thử), sửa triệt để nguyên nhân AI không nghe/không trả lời (cổng chặn wake word im lặng, race condition bộ đệm Live, giới hạn cắt cứng 2 giây trên Mobile Web, timeout 0,65s khi tổng hợp Aoede HTTP và stream im lặng nền), chuyển sang hội thoại giọng nói nhiều lượt trực tiếp kèm chống dội âm.
+
+---
+
 ## `v3.9.0` (`agyhw17`) — 2026-11-29
 
-Bổ sung đèn LED trạng thái kết nối chuyên biệt (`D4` đỏ 5 mm + `R11 220 Ω` trên `SD3/GPIO10`), gỡ bỏ bíp ngắt kết nối `D8` và nháy kép `D0`, chuẩn hóa danh sách linh kiện hàn PCB (`49` linh kiện hàn / `53` footprints), siết chặt kiến trúc giọng nói chỉ chạy trên Web/App khi trực tuyến kèm từ khóa đánh thức **`"Jeb"`** xác định phía máy chủ, làm rõ giới hạn ngoại tuyến không có nhận dạng giọng nói phần cứng và phát hành ứng dụng Android `v1.1`.
+Bổ sung đèn LED trạng thái kết nối chuyên biệt (`D4` đỏ 5 mm + `R11 220 Ω` trên `SD3/GPIO10`), gỡ bỏ bíp ngắt kết nối `D8` và nháy kép `D0`, chuẩn hóa danh sách linh kiện hàn PCB (`49` linh kiện hàn / `53` footprints), chuẩn hóa kiến trúc giọng nói chỉ chạy trên Web/App khi trực tuyến, làm rõ giới hạn ngoại tuyến không có nhận dạng giọng nói phần cứng và phát hành ứng dụng Android `v1.1`.
 
 ### 1. Phần Cứng PCB Hub DIY v3.1, LED Trạng Thái & BOM Linh Kiện Hàn
 - **LED trạng thái kết nối (`D4` + `R11 220 Ω` trên `U1.4 SD3/GPIO10`, Active-HIGH, flash `DIO`):** Sáng liên tục khi khởi động, mất Wi-Fi, chạy SoftAP hoặc mất kết nối máy chủ; tắt chỉ khi Wi-Fi và máy chủ đều kết nối ổn định (`computeStatusLedOn()` trong `offline_fsm.h`).
@@ -14,9 +20,9 @@ Bổ sung đèn LED trạng thái kết nối chuyên biệt (`D4` đỏ 5 mm + 
 - **BOM & Danh sách mua linh kiện hàn (`bom.csv`, `BOM_DIY_SHOPPING.md`):** Đánh dấu `[MỚI]` cho `D4` và `R11`, chỉ liệt kê linh kiện hàn lên PCB (kèm số lượng/PCB, số lượng khuyên mua + dự phòng và bảng tổng hợp), tách riêng phụ lục 14 module cắm ngoài.
 - **Gỡ tín hiệu làm phiền & âm thanh phần cứng tự động:** Gỡ bỏ hoàn toàn 2 tiếng bíp ngắt kết nối trên `D8`, nháy kép & `enroll_blink` trên `D0`, `smarthome/cmd/chime` và `playSpeakerFeedbackTone()`. `speaker_amp (D7)` chỉ là công tắc thủ công (không bao giờ tự bật cho voice/TTS); `KY-037 (D5)` chỉ là cảm biến vỗ tay/tiếng động lớn.
 
-### 2. Từ Khóa Đánh Thức `"Jeb"`, Giọng Nói Web/App & Trung Thực Ngoại Tuyến
-- **Cổng wake word `"Jeb"` phía máy chủ (`backend/voice/wake_word_gate.py`, `gemini_bridge.py`, `routes_devices.py`):** Chặn xác định 2 lớp trên cả Web `/ws/live` và Android `from_voice=true`, bỏ qua hoàn toàn trong im lặng lời nói nền/TV không gọi `"Jeb"` (`0` hành động giả), hỗ trợ cửa sổ nối tiếp `12 giây`, miễn `"Jeb"` khi chờ xác nhận lệnh tùy chỉnh (`pending_confirmation`), không bắt buộc `"Jeb"` khi gõ chữ có chủ đích (`from_voice=false`).
-- **Giao diện Web & Android `v1.1` (`versionCode=2`):** Hiển thị gợi ý `"Gọi 'Jeb' + lệnh"` và huy hiệu đếm ngược `"Jeb đang lắng nghe (12s)"` trên desktop, mobile và app Android; cập nhật sơ đồ `/wokwi` bổ sung chân `SD3/GPIO10`.
+### 2. Giọng Nói Web/App Trực Tiếp & Trung Thực Ngoại Tuyến
+- **Giọng nói Web/App không cần từ gọi (cập nhật ở `v3.9.1`):** Đã gỡ bỏ hoàn toàn cổng chặn bắt buộc gọi từ khóa đánh thức; micro Web/App nghe trực tiếp mọi câu nói tiếng Việt (tự lược bỏ tiền tố `"Jeb"` nếu người dùng quen miệng gọi), không gửi khi im lặng và giữ nguyên chống vọng tiếng loa AI.
+- **Giao diện Web & Android `v1.1` (`versionCode=2`):** Chuyển sang gợi ý nói trực tiếp không cần từ gọi trên desktop, mobile và app Android; cập nhật sơ đồ `/wokwi` bổ sung chân `SD3/GPIO10`.
 - **Ngoại tuyến trung thực (R4):** Gỡ mọi tuyên bố nhận dạng giọng nói ngoại tuyến trên ESP8266; đổi nhãn `"offline_voice"` $\rightarrow$ `"offline_local"`, giữ nguyên 5 năng lực ngoại tuyến an toàn.
 
 ---

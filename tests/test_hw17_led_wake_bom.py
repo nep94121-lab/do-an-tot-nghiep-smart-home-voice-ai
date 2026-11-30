@@ -59,6 +59,7 @@ from backend.voice.wake_word_gate import (
     WAKE_FOLLOWUP_WINDOW_SEC,
     WAKE_VARIANT_POLICY,
     WAKE_WORD_CANONICAL,
+    WAKE_WORD_REQUIRED,
     WakeDecision,
     WakeSessionState,
     evaluate_wake_gate,
@@ -67,6 +68,7 @@ from backend.voice.wake_word_gate import (
     is_confirmation_reply,
     match_and_strip_wake_word,
     reset_wake_session_state,
+    strip_optional_assistant_name,
 )
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -312,64 +314,48 @@ def test_wake_gate_accepts_calibrated_jeb_variants_and_strips_cleanly(
 ) -> None:
     st = WakeSessionState()
     res = evaluate_wake_gate(utterance, is_voice=True, session_state=st, now_ts=100.0)
-    assert res.allowed is True, f"Expected ACCEPTED_WAKE for {utterance!r}, got {res}"
+    assert res.allowed is True, f"Expected allowed for habitual Jeb call {utterance!r}, got {res}"
     assert res.decision == WakeDecision.ACCEPTED_WAKE
     assert res.matched_variant == expected_variant
     assert res.cleaned_text == expected_cleaned
-    assert res.followup_remaining_sec == pytest.approx(WAKE_FOLLOWUP_WINDOW_SEC, abs=0.01)
-    assert st.is_followup_open(now=100.5) is True
+    assert res.followup_remaining_sec == 0.0
+    assert res.closed_window is False
 
 
 @pytest.mark.parametrize("utterance", REJECTED_WAKE_CASES)
-def test_wake_gate_strictly_rejects_ordinary_vietnamese_and_non_jeb_speech(utterance: str) -> None:
+def test_wake_gate_allows_direct_vietnamese_speech_without_requiring_jeb(utterance: str) -> None:
+    """NOJEB: utterances without 'Jeb' are NEVER blocked and preserve original text cleanly."""
     st = WakeSessionState()
+    matched, variant, stripped = strip_optional_assistant_name(utterance)
+    assert matched is False and variant == "" and stripped == utterance.strip()
     res = evaluate_wake_gate(utterance, is_voice=True, session_state=st, now_ts=200.0)
-    assert res.allowed is False, f"False wake trigger on {utterance!r}: {res}"
-    assert res.decision == WakeDecision.REJECTED_NO_WAKE
-    assert res.cleaned_text == ""
+    assert res.allowed is True, f"Direct speech must not be blocked {utterance!r}: {res}"
+    assert res.decision != WakeDecision.REJECTED_NO_WAKE
+    assert res.cleaned_text == utterance.strip()
     assert res.matched_variant == ""
     assert res.followup_remaining_sec == 0.0
-    assert st.is_followup_open(now=200.0) is False
 
 
 @pytest.mark.parametrize("phrase", CLOSING_PHRASE_CASES)
-def test_wake_gate_closing_phrases_immediately_close_open_followup_window(phrase: str) -> None:
+def test_wake_gate_closing_phrases_never_lock_out_subsequent_turns(phrase: str) -> None:
+    """NOJEB: saying 'cảm ơn' / 'tạm biệt' never locks out subsequent direct commands."""
     st = WakeSessionState()
-    r1 = evaluate_wake_gate("Jeb, bật đèn phòng khách", is_voice=True, session_state=st, now_ts=500.0)
-    assert r1.allowed is True and st.is_followup_open(now=501.0) is True
+    r1 = evaluate_wake_gate("bật đèn phòng khách", is_voice=True, session_state=st, now_ts=500.0)
+    assert r1.allowed is True
 
     r_close = evaluate_wake_gate(phrase, is_voice=True, session_state=st, now_ts=503.0)
-    assert r_close.allowed is True, f"Expected closing phrase {phrase!r} to be acknowledged: {r_close}"
-    assert r_close.closed_window is True, f"Expected closing phrase {phrase!r} to close window: {r_close}"
-    assert r_close.followup_remaining_sec == 0.0
-    assert st.is_followup_open(now=503.1) is False
+    assert r_close.allowed is True
+    assert r_close.closed_window is False
 
-    # Next turn without 'Jeb' MUST be rejected immediately
     r_after = evaluate_wake_gate("tắt đèn phòng khách", is_voice=True, session_state=st, now_ts=504.0)
-    assert r_after.allowed is False
-    assert r_after.decision == WakeDecision.REJECTED_NO_WAKE
-
-
-PENDING_CONFIRM_REJECTED_UNRELATED_CASES: list[str] = [
-    "đi lấy đôi dép",
-    "hôm nay trời đẹp quá",
-    "bật đèn phòng khách",
-    "mở cửa chính",
-    "tắt máy bơm đi",
-    "bản tin thời sự tối nay có mưa lớn",
-    "từ A đến Z",
-    "chào buổi sáng mọi người",
-]
+    assert r_after.allowed is True
+    assert r_after.cleaned_text == "tắt đèn phòng khách"
 
 
 @pytest.mark.parametrize("reply_text", PENDING_CONFIRM_CASES)
-def test_wake_gate_pending_confirmation_exempts_jeb_even_after_window_expired(reply_text: str) -> None:
+def test_wake_gate_pending_confirmation_allows_short_replies_directly(reply_text: str) -> None:
     st = WakeSessionState()
-    # Open window at t=100, then advance well past 12s expiry (t=300)
-    evaluate_wake_gate("Jeb, hẹn giờ tắt đèn sau 5 phút", is_voice=True, session_state=st, now_ts=100.0)
-    assert st.is_followup_open(now=300.0) is False
     assert is_confirmation_reply(reply_text) is True
-
     res = evaluate_wake_gate(
         reply_text,
         is_voice=True,
@@ -377,27 +363,8 @@ def test_wake_gate_pending_confirmation_exempts_jeb_even_after_window_expired(re
         has_pending_confirmation=True,
         now_ts=300.0,
     )
-    assert res.allowed is True, f"Pending confirm reply {reply_text!r} must be exempted: {res}"
-    assert res.decision == WakeDecision.ACCEPTED_PENDING_CONFIRM
+    assert res.allowed is True
     assert res.cleaned_text == reply_text
-    assert st.is_followup_open(now=300.0) is False
-
-
-@pytest.mark.parametrize("unrelated_text", PENDING_CONFIRM_REJECTED_UNRELATED_CASES)
-def test_wake_gate_pending_confirmation_rejects_unrelated_speech_bug_voice_01(unrelated_text: str) -> None:
-    """BUG-VOICE-01: Active pending confirmation MUST NOT exempt unrelated TV/background speech."""
-    st = WakeSessionState()
-    assert is_confirmation_reply(unrelated_text) is False
-    res = evaluate_wake_gate(
-        unrelated_text,
-        is_voice=True,
-        session_state=st,
-        has_pending_confirmation=True,
-        now_ts=300.0,
-    )
-    assert res.allowed is False, f"Unrelated speech {unrelated_text!r} bypassed pending confirmation gate: {res}"
-    assert res.decision == WakeDecision.REJECTED_NO_WAKE
-    assert res.cleaned_text == ""
 
 
 @pytest.mark.parametrize("typed_input,expected_cleaned,expected_variant", TYPED_TEXT_CASES)
@@ -412,15 +379,14 @@ def test_wake_gate_typed_text_always_accepted_and_strips_optional_jeb(
     assert res.decision == WakeDecision.ACCEPTED_TYPED
     assert res.cleaned_text == expected_cleaned
     assert res.matched_variant == expected_variant
-    # Typed text must NEVER open the voice follow-up window
-    assert st.is_followup_open(now=400.1) is False
     assert res.followup_remaining_sec == 0.0
 
 
-def test_wake_followup_window_open_refresh_expiry_and_session_isolation() -> None:
+def test_wake_gate_disabled_policy_and_optional_name_stripping() -> None:
     assert WAKE_WORD_CANONICAL == "Jeb"
-    assert WAKE_FOLLOWUP_WINDOW_SEC == 12.0
-    assert WAKE_VARIANT_POLICY["followup_window_sec"] == 12.0
+    assert WAKE_WORD_REQUIRED is False
+    assert WAKE_FOLLOWUP_WINDOW_SEC == 0.0
+    assert WAKE_VARIANT_POLICY["followup_window_sec"] == 0.0
     assert set(DIRECT_WAKE_VARIANTS).issuperset({"jeb", "jep", "jép", "jếp", "giép", "giếp", "gép", "zép", "zét", "jeep", "jeff"})
     assert SINGLE_LETTER_WAKE_VARIANT == "z"
     assert START_ONLY_WAKE_VARIANTS == ("az",)
@@ -428,33 +394,14 @@ def test_wake_followup_window_open_refresh_expiry_and_session_isolation() -> Non
     assert set(STRICTLY_REJECTED_VARIANTS).issuperset({"chép", "kép", "tép", "đẹp", "xếp", "bếp", "em", "ghét", "zalo", "dắt", "dép"})
 
     st = WakeSessionState()
-    # Turn 1 at t=10.0 opens [10.0, 22.0)
     r1 = evaluate_wake_gate("Jeb, bật đèn phòng khách", is_voice=True, session_state=st, now_ts=10.0)
-    assert r1.decision == WakeDecision.ACCEPTED_WAKE
-    assert st.followup_remaining_sec(now=15.0) == pytest.approx(7.0, abs=0.01)
+    assert r1.allowed is True and r1.cleaned_text == "bật đèn phòng khách"
 
-    # Turn 2 at t=21.9 (still inside 12s) succeeds and refreshes to [21.9, 33.9)
-    r2 = evaluate_wake_gate("bật thêm đèn phòng ngủ", is_voice=True, session_state=st, now_ts=21.9)
-    assert r2.allowed is True and r2.decision == WakeDecision.ACCEPTED_FOLLOWUP
-    assert r2.cleaned_text == "bật thêm đèn phòng ngủ"
-    assert st.is_followup_open(now=33.8) is True
+    r2 = evaluate_wake_gate("bật thêm đèn phòng ngủ", is_voice=True, session_state=st, now_ts=100.0)
+    assert r2.allowed is True and r2.cleaned_text == "bật thêm đèn phòng ngủ"
 
-    # Turn 3 at t=33.9 (exact expiry boundary) is rejected
-    r3 = evaluate_wake_gate("tắt đèn phòng ngủ", is_voice=True, session_state=st, now_ts=33.9)
-    assert r3.allowed is False and r3.decision == WakeDecision.REJECTED_NO_WAKE
-
-    # Per-session registry isolation
-    key_a = f"test_iso_a_{uuid.uuid4().hex[:8]}"
-    key_b = f"test_iso_b_{uuid.uuid4().hex[:8]}"
-    try:
-        evaluate_wake_gate("Jeb, mở cửa", is_voice=True, session_key=key_a, now_ts=100.0)
-        assert get_wake_session_state(key_a).is_followup_open(now=105.0) is True
-        assert get_wake_session_state(key_b).is_followup_open(now=105.0) is False
-        r_b = evaluate_wake_gate("bật đèn phòng khách", is_voice=True, session_key=key_b, now_ts=105.0)
-        assert r_b.allowed is False
-    finally:
-        reset_wake_session_state(key_a)
-        reset_wake_session_state(key_b)
+    r3 = evaluate_wake_gate("tắt đèn phòng ngủ", is_voice=True, session_state=st, now_ts=999.0)
+    assert r3.allowed is True and r3.cleaned_text == "tắt đèn phòng ngủ"
 
 
 def test_wake_gate_is_closing_phrase_does_not_misfire_on_real_commands() -> None:
@@ -525,43 +472,7 @@ def _create_owner_session() -> UserSession:
     )
 
 
-def test_rest_text_command_from_voice_silent_ignore_zero_audio_zero_mutation(
-    isolated_hw17_env: SmartHomeEngine,
-) -> None:
-    client = TestClient(app)
-    sess = _create_owner_session()
-    eng = isolated_hw17_env
-    before_state = eng.devices["living_room_light"]["state"]
-
-    for payload in (
-        {"text": "bật đèn phòng khách", "from_voice": True},
-        {"text": "mở cửa chính", "input_mode": "voice"},
-        {"text": "đi lấy đôi dép ngoài cửa", "from_voice": True},
-    ):
-        resp = client.post(
-            "/api/text_command",
-            headers={"X-Session-Token": sess.session_id},
-            json=payload,
-        )
-        assert resp.status_code == 200, resp.text
-        body = resp.json()
-        assert body["ok"] is True
-        assert body["ignored"] is True
-        assert body["silent"] is True
-        assert body["wake_word_required"] is True
-        assert body["play_audio"] is False
-        assert body["executed"] is False
-        assert body["exact_spoken_reply"] == ""
-        assert body["wake_followup_sec"] == 0
-        assert body["wake_decision"] == WakeDecision.REJECTED_NO_WAKE.value
-        for audio_key in ("pcm24k_b64", "audio_b64", "audio_wav_b64"):
-            assert not body.get(audio_key), f"Silent ignore must attach zero audio ({audio_key})"
-
-    assert eng.devices["living_room_light"]["state"] == before_state
-    assert eng.devices["main_door"]["state"] == "CLOSED"
-
-
-def test_rest_text_command_from_voice_wake_followup_close_lifecycle(
+def test_rest_text_command_from_voice_executes_directly_without_jeb(
     isolated_hw17_env: SmartHomeEngine,
 ) -> None:
     client = TestClient(app)
@@ -569,40 +480,55 @@ def test_rest_text_command_from_voice_wake_followup_close_lifecycle(
     eng = isolated_hw17_env
     hdrs = {"X-Session-Token": sess.session_id}
 
-    # 1. Standalone wake call -> wake_ack & opens 12s window
+    r_light = client.post("/api/text_command", headers=hdrs, json={"text": "bật đèn phòng khách", "from_voice": True})
+    assert r_light.status_code == 200, r_light.text
+    b_light = r_light.json()
+    assert b_light["ok"] is True
+    assert b_light.get("ignored") is not True
+    assert b_light.get("wake_word_required") is not True
+    assert b_light["executed"] is True
+    assert eng.devices["living_room_light"]["state"] == "ON"
+
+    r_door = client.post("/api/text_command", headers=hdrs, json={"text": "mở cửa chính", "input_mode": "voice"})
+    assert r_door.status_code == 200, r_door.text
+    b_door = r_door.json()
+    assert b_door["ok"] is True
+    assert b_door["executed"] is True
+    assert eng.devices["main_door"]["state"] == "OPEN"
+
+
+def test_rest_text_command_from_voice_habitual_jeb_and_standalone_greeting(
+    isolated_hw17_env: SmartHomeEngine,
+) -> None:
+    client = TestClient(app)
+    sess = _create_owner_session()
+    eng = isolated_hw17_env
+    hdrs = {"X-Session-Token": sess.session_id}
+
+    # 1. Standalone habitual 'Jeb ơi' -> polite reply, zero device mutation
     r_ack = client.post("/api/text_command", headers=hdrs, json={"text": "Jeb ơi", "from_voice": True})
     assert r_ack.status_code == 200
     b_ack = r_ack.json()
     assert b_ack["ok"] is True
-    assert b_ack["kind"] == "wake_ack"
-    assert b_ack["exact_spoken_reply"] == "Dạ, Jeb nghe đây ạ."
-    assert b_ack["wake_followup_sec"] == int(WAKE_FOLLOWUP_WINDOW_SEC)
+    assert b_ack["executed"] is False
+    assert b_ack["exact_spoken_reply"]
 
-    # 2. Follow-up without 'Jeb' executes device action
+    # 2. Direct voice command without 'Jeb' executes device action
     r_on = client.post("/api/text_command", headers=hdrs, json={"text": "bật đèn phòng khách", "from_voice": True})
     assert r_on.status_code == 200
-    b_on = r_on.json()
-    assert b_on["ok"] is True
-    assert b_on.get("ignored") is not True
-    assert b_on["wake_decision"] == WakeDecision.ACCEPTED_FOLLOWUP.value
-    assert b_on["wake_followup_sec"] == int(WAKE_FOLLOWUP_WINDOW_SEC)
+    assert r_on.json()["ok"] is True
     assert eng.devices["living_room_light"]["state"] == "ON"
 
-    # 3. Closing phrase closes window immediately
-    r_close = client.post("/api/text_command", headers=hdrs, json={"text": "cảm ơn Jeb", "from_voice": True})
-    assert r_close.status_code == 200
-    b_close = r_close.json()
-    assert b_close["ok"] is True
-    assert b_close["kind"] == "wake_close"
-    assert b_close["wake_closed"] is True
-    assert b_close["wake_followup_sec"] == 0
+    # 3. Saying 'cảm ơn' does NOT lock out subsequent direct commands
+    r_thanks = client.post("/api/text_command", headers=hdrs, json={"text": "cảm ơn", "from_voice": True})
+    assert r_thanks.status_code == 200
+    assert r_thanks.json()["ok"] is True
 
-    # 4. Next voice command without 'Jeb' is silently ignored
-    r_ign = client.post("/api/text_command", headers=hdrs, json={"text": "tắt đèn phòng khách", "from_voice": True})
-    assert r_ign.status_code == 200
-    b_ign = r_ign.json()
-    assert b_ign["ignored"] is True and b_ign["silent"] is True
-    assert eng.devices["living_room_light"]["state"] == "ON"
+    r_off = client.post("/api/text_command", headers=hdrs, json={"text": "tắt đèn phòng khách", "from_voice": True})
+    assert r_off.status_code == 200
+    assert r_off.json()["ok"] is True
+    assert r_off.json().get("ignored") is not True
+    assert eng.devices["living_room_light"]["state"] == "OFF"
 
 
 def test_rest_text_command_typed_text_accepted_without_jeb_and_strips_optional_jeb(
@@ -613,29 +539,22 @@ def test_rest_text_command_typed_text_accepted_without_jeb_and_strips_optional_j
     eng = isolated_hw17_env
     hdrs = {"X-Session-Token": sess.session_id}
 
-    # Typed without 'Jeb' -> executes immediately
     r1 = client.post("/api/text_command", headers=hdrs, json={"text": "bật đèn phòng khách", "from_voice": False})
     assert r1.status_code == 200
-    b1 = r1.json()
-    assert b1["ok"] is True and b1["wake_decision"] == WakeDecision.ACCEPTED_TYPED.value
+    assert r1.json()["ok"] is True
     assert eng.devices["living_room_light"]["state"] == "ON"
 
-    # Typed with 'Jeb,' prefix -> strips prefix and executes cleanly
     r2 = client.post("/api/text_command", headers=hdrs, json={"text": "Jeb, tắt đèn phòng khách", "from_voice": False})
     assert r2.status_code == 200
-    b2 = r2.json()
-    assert b2["ok"] is True and b2["wake_variant"] == "jeb"
+    assert r2.json()["ok"] is True
     assert eng.devices["living_room_light"]["state"] == "OFF"
 
-    # Typed standalone 'Jeb' -> wake_ack with wake_followup_sec == 0 (never opens voice window)
     r3 = client.post("/api/text_command", headers=hdrs, json={"text": "Jeb", "from_voice": False})
     assert r3.status_code == 200
-    b3 = r3.json()
-    assert b3["kind"] == "wake_ack"
-    assert b3["wake_followup_sec"] == 0
+    assert r3.json()["ok"] is True and r3.json()["executed"] is False
 
 
-def test_rest_voice_command_enforces_jeb_wake_gate_by_default(
+def test_rest_voice_command_executes_without_jeb_and_strips_optional_jeb(
     isolated_hw17_env: SmartHomeEngine,
 ) -> None:
     client = TestClient(app)
@@ -643,31 +562,30 @@ def test_rest_voice_command_enforces_jeb_wake_gate_by_default(
     eng = isolated_hw17_env
     hdrs = {"X-Session-Token": sess.session_id}
 
-    # Without 'Jeb' -> silently ignored, zero device mutation
-    r_ign = client.post(
+    # Without 'Jeb' -> executes immediately!
+    r_direct = client.post(
         "/api/voice_command",
         headers=hdrs,
         json={"transcript": "bật đèn phòng khách", "source": "web_voice"},
     )
-    assert r_ign.status_code == 200
-    b_ign = r_ign.json()
-    assert b_ign["ok"] is True
-    assert b_ign["ignored"] is True
-    assert b_ign["silent"] is True
-    assert b_ign["wake_word_required"] is True
-    assert eng.devices["living_room_light"]["state"] == "OFF"
+    assert r_direct.status_code == 200
+    b_direct = r_direct.json()
+    assert b_direct["ok"] is True
+    assert b_direct.get("ignored") is not True
+    assert b_direct.get("wake_word_required") is not True
+    assert eng.devices["living_room_light"]["state"] == "ON"
 
-    # With 'Jeb,' -> accepted and executes action
-    r_ok = client.post(
+    # Habitual 'Jeb,' prefix -> strips prefix and executes action cleanly
+    r_jeb = client.post(
         "/api/voice_command",
         headers=hdrs,
-        json={"transcript": "Jeb, bật đèn phòng khách", "source": "web_voice"},
+        json={"transcript": "Jeb, tắt đèn phòng khách", "source": "web_voice"},
     )
-    assert r_ok.status_code == 200
-    b_ok = r_ok.json()
-    assert b_ok["ok"] is True
-    assert b_ok.get("ignored") is not True
-    assert eng.devices["living_room_light"]["state"] == "ON"
+    assert r_jeb.status_code == 200
+    b_jeb = r_jeb.json()
+    assert b_jeb["ok"] is True
+    assert b_jeb.get("ignored") is not True
+    assert eng.devices["living_room_light"]["state"] == "OFF"
 
 
 def _make_fake_gemini_msg(
@@ -762,7 +680,7 @@ def _run_live_bridge_scripted_turns(
     return sent_ws, fake_session
 
 
-def test_live_bridge_wake_turn_gate_drops_tool_calls_and_audio_on_non_jeb_turn(
+def test_live_bridge_executes_tool_calls_and_audio_directly_without_jeb(
     isolated_hw17_env: SmartHomeEngine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -772,29 +690,24 @@ def test_live_bridge_wake_turn_gate_drops_tool_calls_and_audio_on_non_jeb_turn(
     eng.set_active_user("tuan_anh")
     assert eng.devices["living_room_light"]["state"] == "OFF"
 
-    fc = SimpleNamespace(id="call-non-jeb-1", name="set_device", args={"device_id": "living_room_light", "action": "turn_on"})
+    fc = SimpleNamespace(id="call-direct-1", name="set_device", args={"device_id": "living_room_light", "action": "turn_on"})
     scripted = [
-        _make_fake_gemini_msg(in_tx="Hôm nay trời đẹp quá, bật đèn phòng khách đi"),
+        _make_fake_gemini_msg(in_tx="bật đèn phòng khách đi"),
         _make_fake_gemini_msg(tool_calls=[fc]),
         _make_fake_gemini_msg(out_tx="Đã bật đèn phòng khách.", audio_bytes=b"\x01\x02" * 320),
         _make_fake_gemini_msg(turn_complete=True),
     ]
-    ws_frames, fake_sess = _run_live_bridge_scripted_turns(eng, sess, scripted)
+    ws_frames, _fake_sess = _run_live_bridge_scripted_turns(eng, sess, scripted)
 
-    # ZERO device state change, ZERO tool execution, ZERO audio leaked, ZERO turn_complete
-    assert eng.devices["living_room_light"]["state"] == "OFF"
-    assert not any(f.get("type") == "audio_chunk" for f in ws_frames), f"Audio leaked on non-Jeb turn: {ws_frames}"
-    assert not any(f.get("type") == "tool_call_executed" for f in ws_frames)
-    assert not any(f.get("type") == "output_transcription" for f in ws_frames)
-    assert not any(f.get("type") == "turn_complete" for f in ws_frames)
-    assert any(f.get("type") == "wake_ignored" and f.get("silent") is True for f in ws_frames)
-    assert any(
-        getattr(r, "response", {}).get("result", {}).get("ignored") is True
-        for r in fake_sess.tool_responses
-    )
+    assert eng.devices["living_room_light"]["state"] == "ON"
+    assert any(f.get("type") == "audio_chunk" for f in ws_frames)
+    assert any(f.get("type") == "tool_call_executed" for f in ws_frames)
+    assert any(f.get("type") == "output_transcription" for f in ws_frames)
+    assert any(f.get("type") == "turn_complete" for f in ws_frames)
+    assert not any(f.get("type") in ("wake_ignored", "wake_status") for f in ws_frames)
 
 
-def test_live_bridge_wake_turn_gate_flushes_jeb_turn_and_closes_on_cam_on(
+def test_live_bridge_multi_turn_direct_conversation_without_wake_window_or_mid_turn_reset(
     isolated_hw17_env: SmartHomeEngine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -803,22 +716,19 @@ def test_live_bridge_wake_turn_gate_flushes_jeb_turn_and_closes_on_cam_on(
     eng = SmartHomeEngine(on_event=None, state_backend=InMemoryStateBackend())
     eng.set_active_user("tuan_anh")
 
-    fc1 = SimpleNamespace(id="call-jeb-1", name="set_device", args={"device_id": "living_room_light", "action": "turn_on"})
-    fc2 = SimpleNamespace(id="call-fu-2", name="set_device", args={"device_id": "bedroom_light", "action": "turn_on"})
+    fc1 = SimpleNamespace(id="call-turn-1", name="set_device", args={"device_id": "living_room_light", "action": "turn_on"})
+    fc2 = SimpleNamespace(id="call-turn-2", name="set_device", args={"device_id": "bedroom_light", "action": "turn_on"})
     scripted = [
-        # Turn 1: explicit 'Jeb' call -> flushes tool + audio + opens 12s window
         _make_fake_gemini_msg(in_tx="Jeb, bật đèn phòng khách"),
         _make_fake_gemini_msg(tool_calls=[fc1]),
         _make_fake_gemini_msg(out_tx="Đã bật đèn phòng khách.", audio_bytes=b"\x05\x06" * 160),
         _make_fake_gemini_msg(turn_complete=True),
-        # Turn 2: follow-up without 'Jeb' inside 12s -> accepted
         _make_fake_gemini_msg(in_tx="bật luôn đèn phòng ngủ"),
         _make_fake_gemini_msg(tool_calls=[fc2]),
         _make_fake_gemini_msg(out_tx="Đã bật đèn phòng ngủ.", audio_bytes=b"\x07\x08" * 160),
         _make_fake_gemini_msg(turn_complete=True),
-        # Turn 3: closing phrase -> closes follow-up window
-        _make_fake_gemini_msg(in_tx="Cảm ơn Jeb"),
-        _make_fake_gemini_msg(out_tx="Dạ, khi nào cần bạn cứ gọi Jeb nhé.", audio_bytes=b"\x09\x0a" * 80),
+        _make_fake_gemini_msg(in_tx="Cảm ơn nhé"),
+        _make_fake_gemini_msg(out_tx="Dạ, không có gì ạ.", audio_bytes=b"\x09\x0a" * 80),
         _make_fake_gemini_msg(turn_complete=True),
     ]
     ws_frames, _fake_sess = _run_live_bridge_scripted_turns(eng, sess, scripted)
@@ -828,9 +738,19 @@ def test_live_bridge_wake_turn_gate_flushes_jeb_turn_and_closes_on_cam_on(
     assert len([f for f in ws_frames if f.get("type") == "tool_call_executed"]) == 2
     assert len([f for f in ws_frames if f.get("type") == "audio_chunk"]) == 3
     assert len([f for f in ws_frames if f.get("type") == "turn_complete"]) == 3
-    wake_events = [f for f in ws_frames if f.get("type") == "wake_status"]
-    assert any(w.get("active") is True and w.get("followup_sec") == int(WAKE_FOLLOWUP_WINDOW_SEC) for w in wake_events)
-    assert wake_events[-1]["active"] is False and wake_events[-1]["followup_sec"] == 0
+    assert not any(f.get("type") in ("wake_status", "wake_ignored") for f in ws_frames)
+
+    # RC-2 regression guard: a stray non-barge-in mic frame arriving mid-turn while a tool is executing
+    # must NOT reset turn_in_tx or wipe metrics.
+    bridge = LiveBridgeSession(ws=AsyncMock(), engine=eng, ws_session=sess)
+    bridge._turn_completed_flag = False
+    bridge.speech_end_ts = 10.0
+    bridge.turn_first_tool_ts = 10.2
+    bridge.turn_in_tx.append("mở cửa chính")
+    asyncio.run(bridge.handle_mic_chunk(b"\x10\x00" * 320, is_sp=True, actor=sess, is_barge_in=False))
+    assert bridge.turn_in_tx == ["mở cửa chính"]
+    assert bridge.turn_first_tool_ts == 10.2
+    bridge.close()
 
 
 # ==============================================================================

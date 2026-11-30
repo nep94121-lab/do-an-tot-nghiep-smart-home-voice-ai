@@ -102,7 +102,7 @@ Trợ lý giọng nói chỉ xử lý **khẩu lệnh tiếng Việt** và phả
   1. **Màn hình Đăng nhập / Quét QR:** Bắt buộc xác thực trước khi hiển thị thiết bị (không bỏ qua đăng nhập, không báo thành công giả khi mất mạng).
   2. **Tab Trang chủ:** Hiển thị thẻ cảm biến thời gian thực (Nhiệt độ, Độ ẩm không khí DHT11, Độ ẩm đất, Âm thanh KY-037) và lối tắt điều khiển nhanh.
   3. **Tab Thiết bị:** Hiển thị đúng danh sách thiết bị được phép theo cấp quyền (tối đa 6 thiết bị chuẩn, bao gồm `speaker_amp`, không còn quạt/điều hòa).
-  4. **Tab Giọng nói:** Nhấn nút Micro và gọi từ khóa đánh thức **`"Jeb"`** kèm lệnh tiếng Việt (ví dụ *"Jeb, bật đèn phòng khách"*). Khi đang kết nối máy chủ, giọng nói chỉ thu và phát qua micro/loa của điện thoại hoặc trình duyệt Web (không dùng micro/loa phần cứng). Sau lượt gọi `"Jeb"`, cửa sổ nối tiếp mở trong **`12 giây`** (hiển thị chỉ báo *"Jeb đang lắng nghe"*) và miễn lặp `"Jeb"` khi xác nhận lệnh tùy chỉnh (*"Đồng ý"* / *"Hủy"*). Ô gõ lệnh văn bản không bắt buộc gõ `"Jeb"`.
+  4. **Tab Giọng nói:** Nhấn nút Micro và nói trực tiếp lệnh tiếng Việt (ví dụ *"Bật đèn phòng khách"*, *"Mở cửa chính"*), không bắt buộc gọi từ đánh thức. Khi đang kết nối máy chủ, giọng nói thu và phát trực tiếp qua micro/loa của điện thoại hoặc trình duyệt Web (không dùng micro/loa phần cứng), hỗ trợ hội thoại nhiều lượt liên tục. Nếu quen miệng nói `"Jeb"` ở đầu câu, hệ thống tự bỏ rồi thực hiện bình thường.
   5. **Tab Tài khoản:** Xem thông tin phiên, quản trị danh sách thành viên (Cấp 1), quét QR mời và đăng xuất (tự động thu hồi phiên phía máy chủ qua `POST /api/auth/logout`).
 
 ---

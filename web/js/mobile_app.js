@@ -1609,8 +1609,12 @@
           }
           const src = voiceSheetAudioCtx.createMediaStreamSource(voiceSheetStream);
           voiceSheetProcessor = voiceSheetAudioCtx.createScriptProcessor(2048, 1, 1);
+          let sheetNoiseFloor = 0.003;
+          let sheetWasSpeaking = false;
+          let sheetSilenceStartMs = 0;
+          let sheetStopping = false;
           voiceSheetProcessor.onaudioprocess = (ev) => {
-            if (!voiceSheetStream) return;
+            if (!voiceSheetStream || sheetStopping) return;
             const rawIn = ev.inputBuffer.getChannelData(0);
             const actualSr = voiceSheetAudioCtx ? voiceSheetAudioCtx.sampleRate : 16000;
             let input = rawIn;
@@ -1642,7 +1646,25 @@
               });
               if (!gate.allowSend) return;
             }
-            voiceSheetPcmChunks.push(new Uint8Array(pcm16.buffer.slice(0)));
+            const sheetThreshold = Math.min(0.04, Math.max(0.0045, sheetNoiseFloor * 2.2));
+            const sheetIsSpeech = rms > sheetThreshold;
+            if (!sheetIsSpeech) {
+              sheetNoiseFloor = Math.min(0.006, sheetNoiseFloor * 0.92 + rms * 0.08);
+            }
+            const nowSheetMs = performance.now();
+            if (sheetIsSpeech) {
+              sheetWasSpeaking = true;
+              sheetSilenceStartMs = 0;
+              voiceSheetPcmChunks.push(new Uint8Array(pcm16.buffer.slice(0)));
+            } else if (sheetWasSpeaking) {
+              voiceSheetPcmChunks.push(new Uint8Array(pcm16.buffer.slice(0)));
+              if (sheetSilenceStartMs === 0) {
+                sheetSilenceStartMs = nowSheetMs;
+              } else if (nowSheetMs - sheetSilenceStartMs >= 1350) {
+                sheetStopping = true;
+                stopVoiceRecording();
+              }
+            }
           };
           src.connect(voiceSheetProcessor);
           if (typeof voiceSheetAudioCtx.createGain === 'function') {
@@ -1673,7 +1695,7 @@
         voiceSheetSec++;
         const sStr = String(voiceSheetSec).padStart(2, '0');
         if (timerCur) timerCur.textContent = `00:${sStr}`;
-        if (voiceSheetSec >= 2) {
+        if (voiceSheetSec >= 20) {
           stopVoiceRecording();
         }
       }, 1000);
@@ -1726,11 +1748,6 @@
             is_live_mic: true,
             from_voice: true,
           });
-          if (cmdData && (cmdData.ignored === true || (cmdData.silent === true && cmdData.wake_word_required === true))) {
-            setMobileVoiceButtonsVisualState(false);
-            closeVoiceBottomSheet();
-            return;
-          }
           if (cmdData && cmdData.speaker_name) {
             roleName = cmdData.speaker_name;
           }
@@ -2599,62 +2616,27 @@
       }
     }
 
-    const MOBILE_WAKE_IDLE_BADGE = "Gọi 'Jeb' + lệnh";
-    const MOBILE_WAKE_IDLE_SUB = 'VD: "Jeb, bật đèn phòng khách"';
-    const MOBILE_WAKE_ACTIVE_SUB = "Nói tiếp không cần lặp lại 'Jeb'";
-    let mobileWakeFollowupTimer = null;
-    let mobileWakeFollowupEndMs = 0;
-
-    function renderMobileWakeWordIndicator(active, remainingSec = 0) {
-      const secs = Math.max(0, Math.ceil(Number(remainingSec || 0)));
-      const isOpen = Boolean(active) && secs > 0;
-      const badgeTxt = isOpen ? `Jeb đang lắng nghe (${secs}s)` : MOBILE_WAKE_IDLE_BADGE;
-      const subTxt = isOpen ? MOBILE_WAKE_ACTIVE_SUB : MOBILE_WAKE_IDLE_SUB;
+    function renderMobileDirectVoiceIndicator(listening) {
+      const active = Boolean(listening);
+      const badgeTxt = active ? 'Đang lắng nghe trực tiếp' : 'Nói trực tiếp';
+      const subTxt = active
+        ? 'Hội thoại liên tục nhiều lượt, không cần từ gọi'
+        : 'VD: "Mở cửa chính", "Bật đèn phòng khách"';
       const pairs = [
-        ['mobileWakeWordHint', 'mobileWakeWordBadge', 'mobileWakeWordSub'],
-        ['mobileSheetWakeWordHint', 'mobileSheetWakeWordBadge', 'mobileSheetWakeWordSub'],
+        ['mobileVoiceDirectHint', 'mobileVoiceDirectBadge', 'mobileVoiceDirectSub'],
+        ['mobileSheetVoiceDirectHint', 'mobileSheetVoiceDirectBadge', 'mobileSheetVoiceDirectSub'],
       ];
       for (const [hintId, badgeId, subId] of pairs) {
         const hintEl = document.getElementById(hintId);
         const badgeEl = document.getElementById(badgeId);
         const subEl = document.getElementById(subId);
         if (hintEl) {
-          hintEl.classList.toggle('is-active', isOpen);
-          hintEl.setAttribute('data-wake-active', isOpen ? 'true' : 'false');
+          hintEl.classList.toggle('is-active', active);
+          hintEl.setAttribute('data-listening', active ? 'true' : 'false');
         }
         if (badgeEl) badgeEl.textContent = badgeTxt;
         if (subEl) subEl.textContent = subTxt;
       }
-    }
-
-    function updateMobileWakeWordIndicator(active, followupSec = 0) {
-      if (mobileWakeFollowupTimer) {
-        clearInterval(mobileWakeFollowupTimer);
-        mobileWakeFollowupTimer = null;
-      }
-      const secs = Math.max(0, Math.ceil(Number(followupSec || 0)));
-      if (!active || secs <= 0) {
-        mobileWakeFollowupEndMs = 0;
-        renderMobileWakeWordIndicator(false, 0);
-        return;
-      }
-      mobileWakeFollowupEndMs = Date.now() + secs * 1000;
-      renderMobileWakeWordIndicator(true, secs);
-      mobileWakeFollowupTimer = setInterval(() => {
-        const remMs = mobileWakeFollowupEndMs - Date.now();
-        const remSec = Math.ceil(remMs / 1000);
-        if (remSec <= 0) {
-          clearInterval(mobileWakeFollowupTimer);
-          mobileWakeFollowupTimer = null;
-          mobileWakeFollowupEndMs = 0;
-          renderMobileWakeWordIndicator(false, 0);
-        } else {
-          renderMobileWakeWordIndicator(true, remSec);
-        }
-      }, 1000);
-    }
-    if (typeof window !== 'undefined') {
-      window.updateMobileWakeWordIndicator = updateMobileWakeWordIndicator;
     }
 
     let mobileMicPcmChunks = [];
@@ -2991,15 +2973,6 @@
         }
         if (!res) throw lastFetchErr || new Error('fetch_failed');
         const data = await res.json().catch(() => ({}));
-        if (data.ignored === true || (data.silent === true && data.wake_word_required === true)) {
-          if (badge) badge.textContent = 'Sẵn sàng';
-          return data;
-        }
-        if (typeof data.wake_followup_sec === 'number') {
-          updateMobileWakeWordIndicator(data.wake_followup_sec > 0, data.wake_followup_sec);
-        } else if (data.wake_closed_window === true) {
-          updateMobileWakeWordIndicator(false, 0);
-        }
         const saidText = data.recognized_text || (payload && payload.transcript) || 'Khẩu lệnh giọng nói';
         if (data.cancelled === true) {
           const cancelReply = data.exact_spoken_reply || data.reply || 'Đã hủy.';
@@ -3116,6 +3089,7 @@
       if (!isMobileListening) {
         if (badge) badge.textContent = 'Sẵn sàng';
         if (label) label.textContent = 'Bắt đầu nói';
+        renderMobileDirectVoiceIndicator(false);
         stopMobileSpeechRecognitionVi();
         if (mobileAudioProcessor) {
           mobileAudioProcessor.disconnect();
@@ -3130,7 +3104,7 @@
           mobileAudioContext = null;
         }
         if (isMobileGeminiLiveReady()) {
-          ws.send(JSON.stringify({ type: 'mic_speech_ended' }));
+          ws.send(JSON.stringify({ type: 'mic_speech_ended', stream_end: true }));
         } else {
           const chunks = mobileMicPcmChunks.slice(0);
           mobileMicPcmChunks = [];
@@ -3153,9 +3127,12 @@
       }
 
       if (badge) badge.textContent = 'Đang nghe';
-      if (label) label.textContent = 'Dừng và gửi';
+      if (label) label.textContent = 'Dừng nghe';
+      renderMobileDirectVoiceIndicator(true);
       mobileMicPcmChunks = [];
-      startMobileSpeechRecognitionVi();
+      if (!isMobileGeminiLiveReady()) {
+        startMobileSpeechRecognitionVi();
+      }
 
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -3181,12 +3158,29 @@
             };
         mobileMediaStream = await navigator.mediaDevices.getUserMedia(mobileMicConstraints);
         mobileAudioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+        if (mobileAudioContext.state === 'suspended') {
+          await mobileAudioContext.resume();
+        }
         const source = mobileAudioContext.createMediaStreamSource(mobileMediaStream);
         mobileAudioProcessor = mobileAudioContext.createScriptProcessor(1024, 1, 1);
         let mobileNoiseFloorRms = 0.003;
         let mobileWasSpeaking = false;
         let mobileSpeechStartMs = 0;
         let mobileSilenceStartMs = 0;
+        let mobilePreRollChunks = [];
+        const sendMobileLiveBytes = (bytesArr, isSpFlag, isBargeFlag) => {
+          if (!isMobileGeminiLiveReady() || !bytesArr || !bytesArr.byteLength) return;
+          let binary = '';
+          for (let i = 0; i < bytesArr.byteLength; i++) {
+            binary += String.fromCharCode(bytesArr[i]);
+          }
+          ws.send(JSON.stringify({
+            type: 'mic_chunk',
+            pcm16k_b64: window.btoa(binary),
+            is_speech: Boolean(isSpFlag),
+            barge_in: Boolean(isBargeFlag),
+          }));
+        };
         mobileAudioProcessor.onaudioprocess = (e) => {
           if (!isMobileListening) return;
           const rawInput = e.inputBuffer.getChannelData(0);
@@ -3212,6 +3206,8 @@
               sampleRate: 16000,
             });
             if (!gate.allowSend) {
+              mobileWasSpeaking = false;
+              mobileSilenceStartMs = 0;
               return;
             }
             bargeInTriggered = Boolean(gate.bargeInTriggered);
@@ -3220,6 +3216,8 @@
             mobileNextPlayTime > 0 &&
             mobileOutAudioCtx.currentTime < mobileNextPlayTime + (MOBILE_ECHO_TAIL_HOLD_MS / 1000.0)
           ) {
+            mobileWasSpeaking = false;
+            mobileSilenceStartMs = 0;
             return;
           }
           const mobileSpeechThreshold = Math.min(0.04, Math.max(0.0045, mobileNoiseFloorRms * 2.2));
@@ -3228,12 +3226,30 @@
             mobileNoiseFloorRms = Math.min(0.006, mobileNoiseFloorRms * 0.92 + rms * 0.08);
           }
           const nowMs = performance.now();
+          const bytes = new Uint8Array(pcm16.buffer.slice(0));
+          if (!isMobileSpeech && !mobileWasSpeaking) {
+            mobilePreRollChunks.push(bytes);
+            if (mobilePreRollChunks.length > 4) {
+              mobilePreRollChunks.shift();
+            }
+            return;
+          }
           if (isMobileSpeech) {
             if (!mobileWasSpeaking) {
               mobileSpeechStartMs = nowMs;
+              while (mobilePreRollChunks.length > 0) {
+                const pre = mobilePreRollChunks.shift();
+                mobileMicPcmChunks.push(pre);
+                sendMobileLiveBytes(pre, true, bargeInTriggered);
+              }
             }
             mobileWasSpeaking = true;
             mobileSilenceStartMs = 0;
+            mobileMicPcmChunks.push(bytes);
+            if (mobileMicPcmChunks.length > 320) {
+              mobileMicPcmChunks.shift();
+            }
+            sendMobileLiveBytes(bytes, true, bargeInTriggered);
             if (mobileSpeechStartMs > 0 && nowMs - mobileSpeechStartMs > MOBILE_MAX_UTTERANCE_MS) {
               mobileWasSpeaking = false;
               mobileSpeechStartMs = 0;
@@ -3244,6 +3260,11 @@
               }
             }
           } else if (mobileWasSpeaking) {
+            mobileMicPcmChunks.push(bytes);
+            if (mobileMicPcmChunks.length > 320) {
+              mobileMicPcmChunks.shift();
+            }
+            sendMobileLiveBytes(bytes, false, false);
             if (mobileSilenceStartMs === 0) {
               mobileSilenceStartMs = nowMs - (input.length / 16000.0) * 1000.0;
             }
@@ -3256,23 +3277,6 @@
                 ws.send(JSON.stringify({ type: 'mic_speech_ended' }));
               }
             }
-          }
-          const bytes = new Uint8Array(pcm16.buffer.slice(0));
-          mobileMicPcmChunks.push(bytes);
-          if (mobileMicPcmChunks.length > 320) {
-            mobileMicPcmChunks.shift();
-          }
-          if (isMobileGeminiLiveReady()) {
-            let binary = '';
-            for (let i = 0; i < bytes.byteLength; i++) {
-              binary += String.fromCharCode(bytes[i]);
-            }
-            ws.send(JSON.stringify({
-              type: 'mic_chunk',
-              pcm16k_b64: window.btoa(binary),
-              is_speech: isMobileSpeech,
-              barge_in: bargeInTriggered,
-            }));
           }
         };
         source.connect(mobileAudioProcessor);
@@ -3325,21 +3329,6 @@
           body: JSON.stringify({ text, from_voice: fromVoice }),
         });
         const data = await res.json().catch(() => ({}));
-        if (data.ignored === true || (data.silent === true && data.wake_word_required === true)) {
-          if (!fromVoice) {
-            if (saidEl) saidEl.textContent = prevSaid;
-            if (replyEl) replyEl.textContent = prevReply;
-            if (emptyEl) emptyEl.hidden = prevEmptyHidden;
-            if (resBox) resBox.hidden = prevResHidden;
-          }
-          if (badge) badge.textContent = prevBadgeText || 'Sẵn sàng';
-          return data;
-        }
-        if (typeof data.wake_followup_sec === 'number') {
-          updateMobileWakeWordIndicator(data.wake_followup_sec > 0, data.wake_followup_sec);
-        } else if (data.wake_closed_window === true) {
-          updateMobileWakeWordIndicator(false, 0);
-        }
         if (data.requires_confirmation === true && res.status !== 401 && data.authorized !== false && !data.rbac_blocked) {
           const confirmReply = data.exact_spoken_reply || data.prompt_question || data.reply || 'Bạn xác nhận thực hiện nhé?';
           showPwaVoiceResults(text, confirmReply);
@@ -4137,15 +4126,6 @@
             }
             addLog(`${msg.device_name || devId}: ${nextSt}`, 'device');
           }
-        }
-        if (msg.type === 'wake_status') {
-          const isWakeActive = Boolean(msg.active);
-          const followupSec = Number(msg.followup_sec || 0);
-          updateMobileWakeWordIndicator(isWakeActive && followupSec > 0, followupSec);
-          return;
-        }
-        if (msg.type === 'wake_ignored') {
-          return;
         }
         if (msg.type === 'input_transcription') {
           showPwaVoiceResults(msg.full_text, null);

@@ -957,89 +957,47 @@ async def process_session_voice_command(
             silent_body["stt_ms"] = round(stt_ms, 1)
         return silent_body, 200
 
-    # R3: Deterministic server-side "Jeb" wake-word gate on /api/voice_command
-    require_wake = True
-    if isinstance(payload, dict) and payload.get("require_wake_word") is False:
-        require_wake = False
-    if require_wake:
-        from backend.automation_nlu import _resolve_session_key
-        from backend.voice.wake_word_gate import evaluate_wake_gate
+    # Optional strip of habitual leading/trailing assistant name ('Jeb') — never blocks commands.
+    from backend.voice.wake_word_gate import strip_optional_assistant_name
 
-        skey_v = _resolve_session_key(session, source)
-        uid_v = str(getattr(session, "user_id", "") or "guest").strip()
-        has_pending_v = False
-        try:
-            has_pending_v = _peek_has_active_pending_confirmation(uid_v, skey_v)
-            if not has_pending_v:
-                has_pending_v = _peek_has_active_pending_confirmation(uid_v, _resolve_session_key(session, "text_command"))
-        except Exception:
-            has_pending_v = False
-
-        wake_res = evaluate_wake_gate(
-            transcript,
-            is_voice=True,
-            session_key=skey_v,
-            has_pending_confirmation=has_pending_v,
-        )
-        if not wake_res.allowed:
-            return {
-                "ok": True,
-                "ignored": True,
-                "silent": True,
-                "wake_word_required": True,
-                "executed": False,
-                "should_reply": False,
-                "play_audio": False,
-                "reply_text": "",
-                "exact_spoken_reply": "",
-                "reply": "",
-                "wake_followup_sec": 0,
-                "wake_closed": False,
-                "wake_closed_window": False,
-                "wake_decision": wake_res.decision.value,
-            }, 200
-        if wake_res.cleaned_text == "" and wake_res.matched_variant:
-            ack_v = "Dạ, Jeb nghe đây ạ."
-            return {
-                "ok": True,
-                "kind": "wake_ack",
-                "executed": False,
-                "should_reply": True,
-                "reply_text": ack_v,
-                "exact_spoken_reply": ack_v,
-                "reply": ack_v,
-                "wake_followup_sec": int(round(wake_res.followup_remaining_sec)),
-                "wake_variant": wake_res.matched_variant,
-                "wake_closed": False,
-                "wake_closed_window": False,
-                "wake_decision": wake_res.decision.value,
-            }, 200
-        if wake_res.closed_window and not has_pending_v:
-            close_v = "Dạ, khi nào cần bạn cứ gọi Jeb nhé."
-            return {
-                "ok": True,
-                "kind": "wake_close",
-                "executed": False,
-                "should_reply": True,
-                "reply_text": close_v,
-                "exact_spoken_reply": close_v,
-                "reply": close_v,
-                "wake_followup_sec": 0,
-                "wake_variant": wake_res.matched_variant,
-                "wake_closed": True,
-                "wake_closed_window": True,
-                "wake_decision": wake_res.decision.value,
-            }, 200
-        transcript = wake_res.cleaned_text
-        _wake_meta = {
-            "wake_followup_sec": int(round(wake_res.followup_remaining_sec)),
-            "wake_variant": wake_res.matched_variant,
-            "wake_closed": bool(wake_res.closed_window),
-            "wake_closed_window": bool(wake_res.closed_window),
-            "wake_decision": wake_res.decision.value,
-        }
-    else:
-        _wake_meta = {}
+    matched_name, _matched_var, stripped_text = strip_optional_assistant_name(transcript)
+    if matched_name and not stripped_text:
+        ack_v = "Dạ, tôi nghe, bạn cần gì ạ?"
+        echo_guard = get_session_echo_guard(session)
+        aoede_ack = await _synthesize_voice_reply_fields(ack_v, echo_guard)
+        ack_body = _strip_legacy_repeat_speech({
+            "ok": True,
+            "http_status": 200,
+            "kind": "small_talk",
+            "executed": False,
+            "requires_confirmation": False,
+            "rbac_blocked": False,
+            "authorized": True,
+            "permission": "ALLOWED",
+            "silent": False,
+            "should_reply": True,
+            "ask_repeat": False,
+            "play_audio": bool(aoede_ack.get("pcm24k_b64")),
+            "no_reprompt": True,
+            "recognized_text": transcript,
+            "transcript": transcript,
+            "intents": [],
+            "tier": int(session.tier),
+            "role": session.role,
+            "user_name": session.display_name,
+            "reply": ack_v,
+            "exact_spoken_reply": ack_v,
+            "rejection_speech": "",
+            "reply_text": ack_v,
+            **aoede_ack,
+            "snapshot": engine.get_snapshot(session=session) if hasattr(engine, "get_snapshot") else {},
+        })
+        if stt_engine:
+            ack_body["stt_engine"] = stt_engine
+            ack_body["stt_ms"] = round(stt_ms, 1)
+        return ack_body, 200
+    if matched_name and stripped_text:
+        transcript = stripped_text
 
     body = await execute_session_voice_intents(
         engine=engine,
@@ -1047,8 +1005,6 @@ async def process_session_voice_command(
         transcript=transcript,
         source=source,
     )
-    if _wake_meta and isinstance(body, dict):
-        body.update(_wake_meta)
     if stt_engine:
         body["stt_engine"] = stt_engine
         body["stt_ms"] = round(stt_ms, 1)

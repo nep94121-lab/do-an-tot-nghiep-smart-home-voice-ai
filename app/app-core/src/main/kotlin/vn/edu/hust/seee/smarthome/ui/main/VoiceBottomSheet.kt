@@ -62,9 +62,8 @@ import kotlin.math.sin
  */
 @Composable
 fun VoiceBottomSheet(
-  samplePhrase: String = "Jeb, bật đèn phòng khách.",
+  samplePhrase: String = "Bật đèn phòng khách.",
   roleLabel: String = "Chủ nhà",
-  wakeFollowupSeconds: Int = 0,
   onStopRecording: (String) -> Unit = {},
   onDismiss: () -> Unit = {},
   modifier: Modifier = Modifier,
@@ -163,7 +162,7 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      // Wake-word hint pill
+      // Direct voice hint pill
       Row(
         modifier = Modifier
           .clip(RoundedCornerShape(999.dp))
@@ -177,14 +176,10 @@ fun VoiceBottomSheet(
           modifier = Modifier
             .size(7.dp)
             .clip(CircleShape)
-            .background(if (wakeFollowupSeconds > 0) Color(0xFF15803D) else V1Accent),
+            .background(Color(0xFF15803D)),
         )
         Text(
-          text = if (wakeFollowupSeconds > 0) {
-            "Gọi 'Jeb' + lệnh · Jeb đang lắng nghe (${wakeFollowupSeconds}s)"
-          } else {
-            "Gọi 'Jeb' + lệnh"
-          },
+          text = "Nói trực tiếp, không cần từ gọi",
           color = V1Accent,
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
@@ -257,7 +252,7 @@ fun VoiceBottomSheet(
 
       // Instruction
       Text(
-        text = "Nói bắt đầu bằng 'Jeb' hoặc chỉnh câu nói bên dưới",
+        text = "Nói trực tiếp câu lệnh hoặc chỉnh câu nói bên dưới",
         color = V1Muted,
         fontSize = 12.sp,
         textAlign = TextAlign.Center,
@@ -265,12 +260,12 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      // Customizable spoken phrase field (defaults to "Jeb, bật đèn phòng khách.")
+      // Customizable spoken phrase field (defaults to "Bật đèn phòng khách.")
       OutlinedTextField(
         value = editablePhrase,
         onValueChange = { editablePhrase = it },
         singleLine = true,
-        placeholder = { Text("VD: Jeb, bật đèn phòng khách.", fontSize = 13.sp) },
+        placeholder = { Text("VD: Bật đèn phòng khách.", fontSize = 13.sp) },
         colors = OutlinedTextFieldDefaults.colors(
           focusedTextColor = V1Ink,
           unfocusedTextColor = V1Ink,

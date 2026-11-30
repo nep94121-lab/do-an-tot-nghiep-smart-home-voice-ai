@@ -278,8 +278,6 @@ fun MainScreen(
   var lastSpokenText by remember { mutableStateOf("") }
   var hasVoiceCommandResult by remember { mutableStateOf(false) }
   var micErrorState by remember { mutableStateOf(false) }
-  var wakeFollowupUntilMs by remember { mutableLongStateOf(0L) }
-  var wakeFollowupSeconds by remember { mutableIntStateOf(0) }
   var selectedRoomFilter by remember { mutableStateOf("Tất cả") }
   var accountSubScreen by remember { mutableStateOf("menu") }
   var showTechLogs by remember { mutableStateOf(false) }
@@ -1150,23 +1148,6 @@ fun MainScreen(
     )
   }
 
-  LaunchedEffect(wakeFollowupUntilMs) {
-    if (wakeFollowupUntilMs <= 0L) {
-      wakeFollowupSeconds = 0
-      return@LaunchedEffect
-    }
-    while (true) {
-      val remMs = wakeFollowupUntilMs - System.currentTimeMillis()
-      if (remMs <= 0L) {
-        wakeFollowupSeconds = 0
-        wakeFollowupUntilMs = 0L
-        break
-      }
-      wakeFollowupSeconds = ((remMs + 999L) / 1000L).toInt().coerceAtLeast(1)
-      delay(250L)
-    }
-  }
-
   LaunchedEffect(activeTimers.isNotEmpty(), isOnlineMode) {
     while (activeTimers.isNotEmpty()) {
       delay(1000L)
@@ -1795,10 +1776,7 @@ fun MainScreen(
       val parsedRes = resStr?.let {
         try { JSONObject(it) } catch (_: Exception) { null }
       }
-      val isIgnoredOrSilent = parsedRes != null && (
-        parsedRes.optBoolean("ignored", false) || parsedRes.optBoolean("silent", false)
-      )
-      if (resStr != null && !isIgnoredOrSilent) {
+      if (resStr != null) {
         applyServerSnapshotJson(resStr)
       }
       withContext(Dispatchers.Main) {
@@ -1809,24 +1787,6 @@ fun MainScreen(
             hasVoiceCommandResult = true
             speakerReply = errMsg
             showAutomationFeedback(errMsg, isError = true)
-            return@withContext
-          }
-          if (parsedRes.has("wake_followup_sec")) {
-            val remSec = parsedRes.optDouble("wake_followup_sec", 0.0)
-            if (remSec > 0.0) {
-              wakeFollowupUntilMs = System.currentTimeMillis() + (remSec * 1000.0).toLong()
-              wakeFollowupSeconds = ceil(remSec).toInt().coerceAtLeast(1)
-            } else {
-              wakeFollowupUntilMs = 0L
-              wakeFollowupSeconds = 0
-            }
-          }
-          if (isIgnoredOrSilent) {
-            if (!fromLiveMic) {
-              hasVoiceCommandResult = prevHasResult
-              lastSpokenText = prevSpokenText
-              speakerReply = prevSpeakerReply
-            }
             return@withContext
           }
           if (fromLiveMic) {
@@ -1931,7 +1891,7 @@ fun MainScreen(
     2 -> if (!isOnlineMode || !boardOnline || (isAuthenticated && !serverSynced)) {
       "Điều khiển cục bộ ngoại tuyến qua mạng LAN."
     } else {
-      "Gọi 'Jeb' + lệnh để điều khiển bằng giọng nói."
+      "Nói trực tiếp để điều khiển thiết bị trong nhà."
     }
     else -> when (accountSubScreen) {
       "auth" -> "Email, mật khẩu và OTP bảo mật"
@@ -2238,7 +2198,6 @@ fun MainScreen(
               boardLanHost = newHost
               offlinePrefs.edit().putString("board_lan_host", newHost.trim()).apply()
             },
-            wakeFollowupSeconds = wakeFollowupSeconds,
           )
           else -> AccountScreenTab(
             accountSubScreen = accountSubScreen,
@@ -2323,8 +2282,6 @@ fun MainScreen(
                   hasVoiceCommandResult = false
                   lastSpokenText = ""
                   speakerReply = "Chưa có lệnh"
-                  wakeFollowupUntilMs = 0L
-                  wakeFollowupSeconds = 0
                   authStatusColor = accentCyan
                   authStatusMessage = "Đã đăng xuất tài khoản."
                   addHistoryLog("Đã đăng xuất tài khoản")
@@ -2369,7 +2326,7 @@ fun MainScreen(
     )
 
     if (showVoiceSheet) {
-      val sheetPhrase = "Jeb, bật đèn phòng khách."
+      val sheetPhrase = "Bật đèn phòng khách."
       val sheetRole = when (selectedTier) {
         1 -> "Chủ nhà"
         2 -> "Gia đình"
@@ -2379,7 +2336,6 @@ fun MainScreen(
       VoiceBottomSheet(
         samplePhrase = sheetPhrase,
         roleLabel = sheetRole,
-        wakeFollowupSeconds = wakeFollowupSeconds,
         onStopRecording = { phrase ->
           showVoiceSheet = false
           executeVoiceCommand(phrase, fromLiveMic = true)
