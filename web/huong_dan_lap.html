@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f2448" />
+  <title>Hướng dẫn lắp mô hình 3D (v6) · Nhà thông minh</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/huong_dan_lap.css" />
+</head>
+<body>
+  <header class="manual-topbar" id="manualTopbar">
+    <div class="topbar-left">
+      <a class="brand-back" href="/" aria-label="Về trang chủ Nhà thông minh">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Nhà thông minh</span>
+      </a>
+      <div class="title-block">
+        <h1>Hướng dẫn lắp mô hình 3D <span class="ver-pill">v6</span></h1>
+        <p class="subtitle" id="manualSubtitle">76 trang · 64 bước kiểu Lego · Chương 6 Cửa + Servo SG90</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-outline" id="btnToggleChapters" aria-expanded="false" aria-controls="chapterDrawer">
+        Mục lục
+      </button>
+      <a class="btn btn-primary" id="btnDownloadPdf" href="/huong-dan-lap/download.pdf" download="HUONG_DAN_LAP_MO_HINH_3D_LEGO_v6.pdf">
+        <span id="pdfBtnLabel">Tải PDF</span>
+      </a>
+    </div>
+  </header>
+
+  <nav class="chapter-strip-wrap" aria-label="Nhảy nhanh theo chương">
+    <div class="chapter-strip" id="chapterStrip" role="tablist"></div>
+  </nav>
+
+  <main class="manual-main" id="manualMain">
+    <div class="stage-meta-bar">
+      <span class="chapter-badge" id="currentChapterBadge">Bìa sách · Trang 01 / 76</span>
+      <span class="gesture-hint" id="gestureHint">Chạm ảnh để phóng to · Vuốt trái/phải đổi trang</span>
+    </div>
+
+    <section class="viewer-stage" id="manualStage" aria-label="Khung xem trang hướng dẫn">
+      <button type="button" class="stage-exit-fs" id="btnExitFullscreen" hidden aria-label="Thoát toàn màn hình">
+        Thoát toàn màn hình (Esc)
+      </button>
+
+      <div class="viewer-viewport" id="viewerViewport" tabindex="0" aria-live="polite">
+        <div class="page-loading" id="pageLoading" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Đang tải trang...</span>
+        </div>
+        <div class="page-error" id="pageError" hidden role="alert">
+          <p id="pageErrorText">Không tải được ảnh trang này.</p>
+          <button type="button" class="btn btn-primary" id="btnRetryPage">Thử tải lại</button>
+        </div>
+        <div class="page-canvas" id="pageCanvas">
+          <img
+            id="manualPageImg"
+            class="manual-page-img"
+            src="/manual-v6/pages/page_01.webp"
+            alt="Hướng dẫn lắp mô hình 3D v6 - Trang 1 trên 76"
+            width="1600"
+            height="1131"
+            decoding="async"
+            draggable="false"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="controls-bar" id="viewerControls" aria-label="Điều khiển trang và phóng to">
+      <div class="nav-group">
+        <button type="button" class="btn btn-nav" id="btnPrevPage" aria-label="Trang trước">
+          ← Trước
+        </button>
+
+        <form class="page-jump-form" id="pageJumpForm" novalidate>
+          <label class="sr-only" for="pageInput">Số trang</label>
+          <input
+            type="number"
+            id="pageInput"
+            class="page-input"
+            min="1"
+            max="76"
+            value="1"
+            inputmode="numeric"
+            aria-label="Nhập số trang từ 1 đến 76"
+          />
+          <span class="page-total" id="pageTotalLabel">/ 76</span>
+        </form>
+
+        <button type="button" class="btn btn-nav" id="btnNextPage" aria-label="Trang sau">
+          Sau →
+        </button>
+      </div>
+
+      <div class="tool-group">
+        <button type="button" class="btn btn-tool" id="btnZoomOut" aria-label="Thu nhỏ">−</button>
+        <button type="button" class="btn btn-tool btn-zoom-label" id="btnZoomReset" aria-label="Đặt lại mức phóng 100%">100%</button>
+        <button type="button" class="btn btn-tool" id="btnZoomIn" aria-label="Phóng to">+</button>
+        <button type="button" class="btn btn-tool btn-fs" id="btnFullscreen" aria-pressed="false" aria-label="Toàn màn hình">
+          Toàn màn hình
+        </button>
+      </div>
+    </section>
+
+    <div class="progress-wrap" aria-label="Tiến độ đọc sách">
+      <input
+        type="range"
+        id="pageRangeSlider"
+        class="page-slider"
+        min="1"
+        max="76"
+        value="1"
+        aria-label="Thanh trượt chọn trang 1 đến 76"
+      />
+    </div>
+
+    <footer class="manual-footer" aria-label="Liên kết nhanh hệ thống">
+      <div class="footer-links">
+        <a href="/">Tổng quan</a>
+        <a href="/wokwi">Phần cứng &amp; Sơ đồ dây</a>
+        <a href="/app">Ứng dụng di động</a>
+        <a href="/guest_guide">Hướng dẫn Khách</a>
+        <a href="/archify">Tài liệu kiến trúc</a>
+      </div>
+      <p class="footer-note">Trang công khai · Sách v6 gồm 76 trang (64 bước lắp khớp mộng, 51 loại / 83 chi tiết in 3D).</p>
+    </footer>
+  </main>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="chapter-drawer" id="chapterDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+    <div class="drawer-head">
+      <div>
+        <h2 id="drawerTitle">Mục lục sách lắp 3D (v6)</h2>
+        <p class="drawer-sub">Chọn chương để nhảy thẳng tới đúng trang</p>
+      </div>
+      <button type="button" class="btn btn-tool" id="btnCloseChapters" aria-label="Đóng mục lục">Đóng</button>
+    </div>
+    <div class="drawer-list" id="chapterDrawerList"></div>
+  </aside>
+
+  <script src="/static/js/huong_dan_lap.js"></script>
+</body>
+</html>

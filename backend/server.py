@@ -27,6 +27,7 @@ from email.utils import formatdate
 from logging.handlers import RotatingFileHandler
 import os
 import pathlib
+import re
 import subprocess
 from typing import Any
 from urllib.parse import quote
@@ -85,6 +86,21 @@ STATIC_DIR = ROOT / "web"
 AUDIO_DIR = ROOT / "test_audio"
 MOBILE_APP_DIR = ROOT / "web" / "mobile"
 DOCS_ARCH_DIR = ROOT / "docs" / "kien_truc"
+DEFAULT_EXTERNAL_MANUAL_V6_DIR = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\manual_v6")
+MANUAL_V6_PAGE_RE = re.compile(r"^page_(0[1-9]|[1-6][0-9]|7[0-6])\.(webp|jpg)$")
+MANUAL_V6_PDF_FILENAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v6_web.pdf"
+MANUAL_V6_DOWNLOAD_NAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v6.pdf"
+
+
+def _resolve_manual_v6_dir() -> pathlib.Path:
+    """Resolve static directory for optimized v6 3D assembly manual assets (outside git by default)."""
+    env_dir = os.environ.get("SMARTHOME_MANUAL_V6_DIR", "").strip()
+    if env_dir:
+        return pathlib.Path(env_dir)
+    repo_candidate = STATIC_DIR / "assets" / "manual_v6"
+    if repo_candidate.is_dir():
+        return repo_candidate
+    return DEFAULT_EXTERNAL_MANUAL_V6_DIR
 
 
 def _configure_rotating_file_logging() -> None:
@@ -398,6 +414,75 @@ async def automation_page(request: Request) -> Response:
 @app.get("/guest_guide/")
 async def guest_guide_page(request: Request) -> Response:
     return _serve_cached_html(request, STATIC_DIR / "guest_guide.html")
+
+
+@app.get("/huong-dan-lap")
+@app.get("/huong-dan-lap/")
+@app.get("/huong_dan_lap")
+@app.get("/huong_dan_lap/")
+async def assembly_manual_v6_page(request: Request) -> Response:
+    """Trang công khai xem sách hướng dẫn lắp mô hình 3D v6 (76 trang, không cần đăng nhập)."""
+    return _serve_cached_html(request, STATIC_DIR / "huong_dan_lap.html")
+
+
+@app.get("/manual-v6/pages/{filename}")
+async def manual_v6_page_image(request: Request, filename: str) -> Response:
+    """Phục vụ ảnh trang sách v6 tối ưu WebP/JPEG (~1600px) với whitelist tên tệp chặt chẽ."""
+    match = MANUAL_V6_PAGE_RE.fullmatch(filename)
+    if not match:
+        return JSONResponse({"ok": False, "error": "Invalid manual page filename"}, status_code=404)
+    img_path = _resolve_manual_v6_dir() / "pages" / filename
+    if not img_path.is_file():
+        return JSONResponse({"ok": False, "error": "Manual page asset not found"}, status_code=404)
+    stat_result = os.stat(img_path)
+    etag = _compute_file_etag(stat_result)
+    headers = {
+        "Cache-Control": "public, max-age=86400",
+        "ETag": etag,
+        "Last-Modified": formatdate(stat_result.st_mtime, usegmt=True),
+    }
+    if request.method in ("GET", "HEAD") and _etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    ext = match.group(2).lower()
+    media_type = "image/webp" if ext == "webp" else "image/jpeg"
+    return FileResponse(img_path, media_type=media_type, stat_result=stat_result, headers=headers)
+
+
+@app.get("/huong-dan-lap/download.pdf")
+@app.get("/manual-v6/HUONG_DAN_LAP_MO_HINH_3D_LEGO_v6_web.pdf")
+async def manual_v6_compressed_pdf() -> Response:
+    """Tải bản PDF nén (< 30 MB) của sách hướng dẫn lắp mô hình 3D v6."""
+    pdf_path = _resolve_manual_v6_dir() / MANUAL_V6_PDF_FILENAME
+    if not pdf_path.is_file():
+        return JSONResponse({"ok": False, "error": "Compressed v6 manual PDF not found"}, status_code=404)
+    return FileResponse(
+        pdf_path,
+        media_type="application/pdf",
+        filename=MANUAL_V6_DOWNLOAD_NAME,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/api/manual-v6/manifest")
+async def manual_v6_manifest() -> JSONResponse:
+    """Trả metadata sách hướng dẫn lắp 3D v6 (76 trang, mục lục chương, dung lượng PDF)."""
+    manifest_path = _resolve_manual_v6_dir() / "manifest.json"
+    if manifest_path.is_file():
+        try:
+            payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+            return JSONResponse(payload, status_code=200, headers={"Cache-Control": "public, max-age=300"})
+        except Exception:
+            pass
+    return JSONResponse(
+        {
+            "ok": True,
+            "version": "v6",
+            "total_pages": 76,
+            "assets_ready": False,
+        },
+        status_code=200,
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/guest_legacy_removed")
