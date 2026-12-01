@@ -1,0 +1,156 @@
+{
+  "schema": "small23_solid_fea_lite_strength_report_v1",
+  "all_passed": true,
+  "passed_count": 5,
+  "total_count": 5,
+  "checks": {
+    "a_solid_no_honeycomb": {
+      "passed": true,
+      "solid_mode": true,
+      "total_hex_cutouts": 0,
+      "required_hex_cutouts": 0,
+      "min_web_thickness_mm": 3.0,
+      "required_web_thickness_mm": 3.0,
+      "relay_psu_closed_ok": true,
+      "per_panel_summary": {
+        "P01A_BASE_TECH": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P01B_BASE_HOUSE": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P02_WALL_BACK": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P03_WALL_LEFT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P04_WALL_RIGHT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P05_WALL_FRONT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P06_WALL_MID": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P07_SERVO_SHELF": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P08_DOOR_LEAF": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P09_GARDEN_LEFT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P10_WATER_DIVIDER": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P11_GARDEN_RIGHT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P12_GARDEN_FRONT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P13_GARDEN_BACK": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P14_SOIL_BRIDGE": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P15_TECH_FASCIA": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P16_PCB_PLATE": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P17_BASE_JOINER": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        }
+      }
+    },
+    "b_base_plate_3p0mm_deflection": {
+      "passed": true,
+      "web_thickness_mm": 3.0,
+      "skin_thickness_each_mm": 0.8,
+      "core_thickness_mm": 1.4,
+      "infill_pct": 20.0,
+      "flexural_rigidity_d_eff_n_mm": 6479.02,
+      "max_unsupported_base_span_mm": 114.0,
+      "worst_case_load_g": 250.0,
+      "max_deflection_mm": 0.0571,
+      "required_max_deflection_mm": 0.5,
+      "span_over_deflection": 1997.7
+    },
+    "c_sg90_door_torque_path": {
+      "passed": true,
+      "p08_solid_mass_g": 17.55,
+      "door_torque_margin": {
+        "mechanism": "coaxial_direct_drive_top_jamb",
+        "door_mass_g": 17.55,
+        "door_width_mm": 56.0,
+        "sg90_stall_torque_kg_cm": 1.8,
+        "dynamic_torque_kg_cm": 0.0094,
+        "friction_torque_kg_cm": 0.00355,
+        "external_disturbance_torque_kg_cm": 0.11417,
+        "nominal_required_torque_kg_cm": 0.01295,
+        "worst_case_required_torque_kg_cm": 0.1271,
+        "nominal_safety_margin_x": 139.0,
+        "worst_case_safety_margin_x": 14.16,
+        "passes_min_5x_margin": true
+      },
+      "p07_fos_yield": 17.44,
+      "p07_tip_deflection_mm": 0.1487,
+      "sup10_fos_shear": 131.79,
+      "sup11_fos_shear": 203.97,
+      "sup10b_fos_shear": 12.46
+    },
+    "d_dovetail_comb_joints": {
+      "passed": true,
+      "dovetail_fos_shear": 30.0,
+      "p17_joiner_fos_shear": 76.0
+    },
+    "e_pcb_tray_p16_sup05_sup06": {
+      "passed": true,
+      "sup05_fos_shear": 160.0,
+      "p16_fos_yield": 15.4,
+      "p16_center_deflection_mm": 0.3614
+    }
+  }
+}

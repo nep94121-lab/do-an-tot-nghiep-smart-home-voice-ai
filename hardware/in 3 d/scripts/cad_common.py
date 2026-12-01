@@ -199,11 +199,17 @@ def fits_bed_rotatable(bbox_mm: list[float], cfg: pd_mod.PrintConfig) -> bool:
     return (lo <= cfg.usable_x + 0.05) and (hi <= cfg.usable_y + 0.05) and (bbox_mm[2] <= cfg.usable_z + 0.05)
 
 
-def export_part_step_stl(shape: Any, part_id: str, linear_deflection: float = 0.05) -> tuple[pathlib.Path, pathlib.Path, int]:
-    """Export exact BRep STEP and watertight binary STL into `hardware/in 3 d/parts/`."""
-    PARTS_DIR.mkdir(parents=True, exist_ok=True)
-    step_path = PARTS_DIR / f"{part_id}.step"
-    stl_path = PARTS_DIR / f"{part_id}.stl"
+def export_part_step_stl(
+    shape: Any,
+    part_id: str,
+    linear_deflection: float = 0.05,
+    parts_dir: pathlib.Path | None = None,
+) -> tuple[pathlib.Path, pathlib.Path, int]:
+    """Export exact BRep STEP and watertight binary STL into parts_dir (default: hardware/in 3 d/parts/)."""
+    out_dir = parts_dir if parts_dir is not None else PARTS_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    step_path = out_dir / f"{part_id}.step"
+    stl_path = out_dir / f"{part_id}.stl"
 
     shape.exportStep(str(step_path))
     mesh_obj = MeshPart.meshFromShape(
@@ -216,9 +222,14 @@ def export_part_step_stl(shape: Any, part_id: str, linear_deflection: float = 0.
     return step_path, stl_path, int(mesh_obj.CountFacets)
 
 
-def save_part_meta(part_id: str, meta: dict[str, Any]) -> pathlib.Path:
-    META_DIR.mkdir(parents=True, exist_ok=True)
-    out = META_DIR / f"{part_id}.json"
+def save_part_meta(
+    part_id: str,
+    meta: dict[str, Any],
+    meta_dir: pathlib.Path | None = None,
+) -> pathlib.Path:
+    out_dir = meta_dir if meta_dir is not None else META_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"{part_id}.json"
     with out.open("w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     return out

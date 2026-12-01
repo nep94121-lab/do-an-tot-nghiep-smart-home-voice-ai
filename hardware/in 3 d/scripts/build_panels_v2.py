@@ -298,10 +298,34 @@ def build_flat_panel_solid(
     pspec: md.PanelSpec,
     cfg: pd_mod.PrintConfig,
     mortise_map: dict[str, list[pd_mod.MortiseSlotSpec]],
+    solid_no_honeycomb: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
     """Build exact screwless flat panel solid on Z in [0, T_mm] with bottom-left at (0, 0)."""
     p = md.default_param_values(T_mm=cfg.T_mm, tab_clr=cfg.tab_clr)
     ev = pd_mod.evaluate_screwless_panel_2d(pspec, cfg)
+    if mortise_map is not None:
+        # Allow caller-supplied mortise_map (e.g., small_demo profile) to override default v2 mortises
+        ev_raw = md.evaluate_panel_2d(pspec, T_mm=cfg.T_mm, tab_clr=cfg.tab_clr)
+        kept_circles = [c for c in ev_raw["circles"] if c.get("kind", "") not in pd_mod.STRIPPED_FASTENER_KINDS]
+        stripped_names = [c["name"] for c in ev_raw["circles"] if c.get("kind", "") in pd_mod.STRIPPED_FASTENER_KINDS]
+        mortises = mortise_map.get(pspec.panel_id, [])
+        inner_rects = list(ev_raw["inner_rects"])
+        for mt in mortises:
+            inner_rects.append({
+                "name": mt.name,
+                "u0": mt.cx - mt.du / 2.0,
+                "v0": mt.cy - mt.dv / 2.0,
+                "du": mt.du,
+                "dv": mt.dv,
+                "kind": "mortise",
+                "note": mt.purpose,
+            })
+        ev = dict(ev_raw)
+        ev["circles"] = kept_circles
+        ev["inner_rects"] = inner_rects
+        ev["mortises"] = mortises
+        ev["stripped_fastener_holes"] = stripped_names
+        ev["kept_functional_holes"] = [c["name"] for c in kept_circles]
     su = ev["shift_u"]
     sv = ev["shift_v"]
     T = cfg.T_mm
@@ -374,7 +398,7 @@ def build_flat_panel_solid(
             body = body.fuse(tenon)
         body = body.removeSplitter()
 
-    if pspec.panel_id in lp.THINNED_AND_CUTOUT_PANELS or pspec.panel_id in pd_mod.CONFORMAL_CUTOUT_PANELS:
+    if (not solid_no_honeycomb) and (pspec.panel_id in lp.THINNED_AND_CUTOUT_PANELS or pspec.panel_id in pd_mod.CONFORMAL_CUTOUT_PANELS):
         body, lw_plan = _apply_lightweight_pockets_and_hexes(body, pspec, ev, cfg)
         ev["lightweight_plan"] = lw_plan
     else:
@@ -438,10 +462,13 @@ def build_panel_piece_solid(
     cfg: pd_mod.PrintConfig,
     mortise_map: dict[str, list[pd_mod.MortiseSlotSpec]],
     base_solid_cache: dict[str, tuple[Any, dict[str, Any]]],
+    solid_no_honeycomb: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
     """Build one print-ready screwless panel or dovetail split piece with engraved ID + bbox."""
     if piece.source_panel_id not in base_solid_cache:
-        base_solid_cache[piece.source_panel_id] = build_flat_panel_solid(pspec, cfg, mortise_map)
+        base_solid_cache[piece.source_panel_id] = build_flat_panel_solid(
+            pspec, cfg, mortise_map, solid_no_honeycomb=solid_no_honeycomb
+        )
     full_solid, ev = base_solid_cache[piece.source_panel_id]
 
     if piece.piece_count == 1:
