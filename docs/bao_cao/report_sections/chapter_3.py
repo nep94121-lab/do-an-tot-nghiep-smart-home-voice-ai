@@ -18,7 +18,7 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     rb.add_para(
         "Trong chương này, em trình bày chi tiết thiết kế mạch điện tử làm trung tâm của hệ thống nhà thông minh, "
         "từ vi điều khiển NodeMCU ESP8266 v2 Amica, các cảm biến, thiết bị chấp hành, khối nguồn và mạch bảo vệ "
-        "hàn trực tiếp trên bo PCB Hub DIY v3, đến lưu đồ hoạt động firmware và các công nghệ phần mềm cốt lõi. "
+        "hàn trực tiếp trên bo PCB Hub DIY v3.1, đến lưu đồ hoạt động firmware và các công nghệ phần mềm cốt lõi. "
         "Toàn bộ sơ đồ chân, danh mục linh kiện và bảng 40 dây đấu nối được đồng bộ nhất quán giữa bản thiết kế KiCad "
         "và mã nguồn firmware để hạn chế tối đa sai sót khi thi công mạch thực tế."
     )
@@ -29,7 +29,7 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
         "Để đảm bảo an toàn điện tuyệt đối trong môi trường học tập và trình diễn mô hình, em thiết kế toàn bộ hệ thống "
         "vận hành ở mức điện áp một chiều thấp 5V DC và 3,3V DC, không dùng tải xoay chiều 220V AC. "
         "Thay vì cắm dây rải rác trên bảng thử nghiệm breadboard trắng dễ lỏng tiếp xúc, em xây dựng một bo mạch tập trung "
-        "PCB Hub DIY v3 cắm trực tiếp vi điều khiển và toàn bộ 15 cổng kết nối ngoại vi."
+        "PCB Hub DIY v3.1 cắm trực tiếp vi điều khiển và toàn bộ 15 cổng kết nối ngoại vi."
     )
     rb.add_para(
         "Vi điều khiển trung tâm em lựa chọn là NodeMCU ESP8266 v2 Amica dùng mô-đun ESP-12E/F. "
@@ -41,7 +41,7 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
 
     rb.add_figure(
         diagrams_dir / "diag_hw_block.png",
-        "Sơ đồ khối phần cứng mạch điện tử tổng thể trên bo mạch PCB Hub DIY v3",
+        "Sơ đồ khối phần cứng mạch điện tử tổng thể trên bo mạch PCB Hub DIY v3.1",
         max_width_cm=13.8,
         max_height_cm=6.6,
         kind="diagram",
@@ -85,9 +85,9 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
 
     rb.add_figure(
         demo_dir / "components_shopee_grid.png",
-        "Tổng hợp các linh kiện điện tử thực tế sử dụng trong hệ thống nhà thông minh",
-        max_width_cm=10.8,
-        max_height_cm=6.4,
+        "Bảng 16 nhóm linh kiện và module thực tế sử dụng trên hệ thống PCB Hub DIY v3.1 (53 footprints, kèm LED trạng thái D4 STS và R11)",
+        max_width_cm=13.6,
+        max_height_cm=9.2,
         kind="hardware_photo",
     )
 
@@ -141,8 +141,8 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
         font_pt=9.2,
     )
 
-    # ===== 3.3. THIẾT KẾ SƠ ĐỒ NGUYÊN LÝ VÀ BO MẠCH PCB HUB DIY v3 =====
-    rb.add_h2("3.3. Thiết kế sơ đồ nguyên lý và bo mạch PCB Hub DIY v3 (KiCad)")
+    # ===== 3.3. THIẾT KẾ SƠ ĐỒ NGUYÊN LÝ VÀ BO MẠCH PCB HUB DIY v3.1 =====
+    rb.add_h2("3.3. Thiết kế sơ đồ nguyên lý và bo mạch PCB Hub DIY v3.1 (KiCad)")
     rb.add_para(
         "Toàn bộ mạch điện tử tập trung được em vẽ sơ đồ nguyên lý và thiết kế mạch in trên phần mềm KiCad 10.0. "
         "Để phù hợp với phương pháp gia công mạch thủ công một mặt đồng tại xưởng thực hành nhưng vẫn đảm bảo độ tin cậy cơ – điện, "
@@ -230,7 +230,7 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     )
 
     rb.add_table(
-        "Bảng đấu nối chuẩn hóa 40 dây vật lý (W01–W40) giữa PCB Hub DIY v3 và các module (tổng 654,99 cm)",
+        "Bảng đấu nối chuẩn hóa 40 dây vật lý (W01–W40) giữa PCB Hub DIY v3.1 và các module (tổng 654,99 cm)",
         ["Mã", "Đầu nguồn / PCB", "Module đích (Chân)", "Chân MCU / Lưới KiCad", "Màu dây", "Dài (cm)"],
         [
             ("W01", "J1.1 (PWR_5V_IN)", "Nguồn 5V–2A (+5V)", "VIN (+5V)", "Đỏ", "9,58"),
@@ -364,7 +364,7 @@ def build_chapter_3(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
             ("Giao diện Web 3D", "HTML5 / CSS3 / JavaScript / Three.js", "ES2022+ / Three.js nội bộ", "Hiển thị bảng điều khiển đa trang và mô hình nhà 3D đồng bộ thời gian thực."),
             ("Ứng dụng di động", "Kotlin / Android Jetpack Compose", "Kotlin 2.3.20 / minSdk 26", "Xây dựng ứng dụng Android Material 3 hỗ trợ giọng nói, quét QR và điều khiển thiết bị."),
             ("Firmware nhúng", "PlatformIO Core / Espressif8266", "PlatformIO 6.2.0 / nodemcuv2", "Biên dịch, quản lý thư viện (PubSubClient, ArduinoJson, DHT) và nạp firmware ESP8266."),
-            ("Thiết kế mạch", "KiCad EDA", "KiCad 10.0", "Vẽ sơ đồ nguyên lý, đi dây mạch in 1 lớp PCB Hub DIY v3 và kiểm tra 0 ERC / 0 DRC."),
+            ("Thiết kế mạch", "KiCad EDA", "KiCad 10.0", "Vẽ sơ đồ nguyên lý, đi dây mạch in 1 lớp PCB Hub DIY v3.1 và kiểm tra 0 ERC / 0 DRC."),
         ],
         col_widths_cm=[2.4, 3.8, 3.2, 6.1],
         font_pt=9.5,

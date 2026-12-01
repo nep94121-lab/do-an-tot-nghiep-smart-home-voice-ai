@@ -882,7 +882,7 @@ def build_clean_wiring_diagram() -> VectorScene:
     s.rect(16, 16, 6, 36, fill="#0EA5E9", rx=1.5)
     s.text(
         30, 27.5,
-        "SMART HOME VOICE AI — PCB-DIRECT 2D WIRING DIAGRAM (HUB DIY v3 PCB + ALL PLUG-IN MODULES · ZERO BREADBOARD)",
+        "SMART HOME VOICE AI — PCB-DIRECT 2D WIRING DIAGRAM (HUB DIY v3.1 PCB + ALL PLUG-IN MODULES · ZERO BREADBOARD)",
         size=10.1, color="#FFFFFF", bold=True, align="left",
     )
     s.text(
@@ -892,7 +892,7 @@ def build_clean_wiring_diagram() -> VectorScene:
     )
     s.rect(1002, 22, 174, 24, fill="#1E293B", stroke="#38BDF8", stroke_width=0.8, rx=3.0)
     s.text(1089, 30.0, "SSOT: hardware/wiring_contract.py", size=6.1, color="#38BDF8", bold=True, mono=True, align="center")
-    s.text(1089, 39.5, "KiCad 100×80mm v3  |  NodeMCU v2", size=5.6, color="#E2E8F0", align="center")
+    s.text(1089, 39.5, "KiCad 100×80mm v3.1  |  NodeMCU v2", size=5.6, color="#E2E8F0", align="center")
 
     # ------------------------------------------------------------------
     # 1. CENTRAL HUB PCB (100.0 × 80.0 mm 1-Layer DIY)

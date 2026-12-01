@@ -5,7 +5,7 @@
   ],
   "views": {
     "overview_lightweight": {
-      "raw_png": "C:\\Users\\LENOVO\\datn-wt\\hw14\\hardware\\blender\\_raw_hw14\\raw_overview_lightweight.png",
+      "raw_png": "C:\\Users\\LENOVO\\datn-wt\\agyviz18_20261129\\t2_renders\\raw_hw14\\raw_overview_lightweight.png",
       "points": {
         "SG90_DoorServo": [
           539.7,
@@ -66,6 +66,16 @@
           534.2,
           603.6,
           15.192
+        ],
+        "status_led_d4": [
+          485.9,
+          572.8,
+          15.232
+        ],
+        "resistor_r11": [
+          503.6,
+          577.6,
+          15.572
         ],
         "nodemcu_esp8266": [
           539.9,
@@ -175,7 +185,7 @@
       }
     },
     "cutaway_14modules": {
-      "raw_png": "C:\\Users\\LENOVO\\datn-wt\\hw14\\hardware\\blender\\_raw_hw14\\raw_cutaway_14modules.png",
+      "raw_png": "C:\\Users\\LENOVO\\datn-wt\\agyviz18_20261129\\t2_renders\\raw_hw14\\raw_cutaway_14modules.png",
       "points": {
         "SG90_DoorServo": [
           422.7,
@@ -236,6 +246,16 @@
           618.9,
           702.0,
           14.973
+        ],
+        "status_led_d4": [
+          566.7,
+          708.4,
+          14.73
+        ],
+        "resistor_r11": [
+          566.8,
+          683.1,
+          15.014
         ],
         "nodemcu_esp8266": [
           609.6,

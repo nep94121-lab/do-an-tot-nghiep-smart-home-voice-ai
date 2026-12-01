@@ -4,7 +4,7 @@ Builds a coherent 1:1 physical tabletop cutaway house (406x390 mm base, 386x190x
 synchronized 100% with:
   - `hardware/component_dimensions_ssot.py` (canonical 26-item datasheet SSOT; NodeMCU v2 Amica 48.26x25.40 mm)
   - `hardware/mica/mica_design.py` (exact relocated mount coordinates so all 40 wires <= 30.0 cm)
-  - `hardware/kicad/smarthome_hub/3d/smarthome_hub.glb` (51 footprints incl. on-board C8 100nF & C9 100uF 16V)
+  - `hardware/kicad/smarthome_hub/3d/smarthome_hub.glb` (v3.1: 53 footprints / 49 soldered incl. C8/C9, R11 220R & D4 Red 5mm status LED)
   - `hardware/wire_lengths.json` (all 40 routed 3D wire polylines `smooth_waypoints_house_mm`, exact `color_hex`)
 
 Coordinate contract (matches `scripts/compute_wire_lengths.py` `house_mm_to_three_mm` & `waypoints_threejs` to 0.00 mm):
@@ -495,6 +495,7 @@ def build_materials() -> dict[str, bpy.types.Material]:
         "led_lr_halo": make_mat("LED_LivingHalo",   (1.00, 0.90, 0.55, 0.24), roughness=0.10, emission=(1.0, 0.86, 0.42), emission_strength=3.5, alpha=0.24),
         "led_br_halo": make_mat("LED_BedroomHalo",  (1.00, 0.78, 0.40, 0.24), roughness=0.10, emission=(1.0, 0.74, 0.30), emission_strength=3.2, alpha=0.24),
         "led_red":     make_mat("LED_StatusRed",    (0.95, 0.14, 0.12, 1.0), roughness=0.18, emission=(0.95, 0.12, 0.10), emission_strength=1.4),
+        "led_d4_halo": make_mat("LED_StatusD4Halo", (1.00, 0.14, 0.12, 0.18), roughness=0.10, emission=(1.00, 0.12, 0.10), emission_strength=2.6, alpha=0.18),
         "led_grn":     make_mat("LED_StatusGreen",  (0.12, 0.88, 0.28, 1.0), roughness=0.18, emission=(0.12, 0.88, 0.28), emission_strength=1.8),
         "jumper_yel":  make_mat("JumperYellow",     (0.95, 0.76, 0.04, 1.0), roughness=0.34),
         "callout_j1":  make_mat("Callout_J1_In",    (0.95, 0.16, 0.14, 1.0), roughness=0.28, emission=(0.95, 0.20, 0.12), emission_strength=1.2),
@@ -734,7 +735,7 @@ def import_kicad_pcb_and_nodemcu(mats: dict[str, bpy.types.Material]) -> tuple[b
             mat=mats["brass"], parent=pcb_hub,
         )
 
-    # Import the actual KiCad-exported 3D PCB GLB (51 footprints incl. on-board C8 100nF & C9 100uF 16V)
+    # Import the actual KiCad-exported 3D PCB GLB (v3.1: 53 footprints / 49 soldered incl. C8/C9, R11 220R & D4 Red 5mm status LED)
     before_objs = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=str(KICAD_PCB_GLB))
     imported = [o for o in bpy.data.objects if o not in before_objs]
@@ -779,6 +780,62 @@ def import_kicad_pcb_and_nodemcu(mats: dict[str, bpy.types.Material]) -> tuple[b
             (r.location.y - cy_m) * SCENE_SCALE,
             (r.location.z - z_align_m) * SCENE_SCALE,
         ))
+
+    # PCB Hub DIY v3.1 named anchor nodes for D4 (Red 5mm offline status LED, SD3/GPIO10) & R11 (220 Ohm)
+    # Analytical KiCad coordinates (board Edge.Cuts X=[50..150], Y=[45..125], center (100,85)):
+    #   D4 body center (80.0, 86.32) -> local PCB (-20.0, +1.32) mm -> dome top ~10.2 mm above PCB bottom
+    #   R11 body center (79.5, 74.88) -> local PCB (-20.5, -10.12) mm -> body center ~4.1 mm above PCB bottom
+    bpy.context.view_layer.update()
+    d4_lx, d4_ty, d4_lz = -20.0, 1.6 + 8.6, +1.32
+    r11_lx, r11_ty, r11_lz = -20.5, 1.6 + 2.5, -10.12
+
+    def _imported_subtree_center_three_mm(node_name: str) -> tuple[float, float, float] | None:
+        root_o = bpy.data.objects.get(node_name)
+        if root_o is None:
+            return None
+        stack = [root_o]
+        pts = []
+        while stack:
+            cur = stack.pop()
+            if cur.type == "MESH":
+                for c in cur.bound_box:
+                    pts.append(cur.matrix_world @ Vector(c))
+            stack.extend(cur.children)
+        if not pts:
+            w = root_o.matrix_world.translation
+            return (w.x / MM, w.z / MM, -w.y / MM)
+        min_x = min(p.x for p in pts); max_x = max(p.x for p in pts)
+        min_y = min(p.y for p in pts); max_y = max(p.y for p in pts)
+        min_z = min(p.z for p in pts); max_z = max(p.z for p in pts)
+        # Three.js mm: (x, z, -y); use top-quarter Z for LED dome / center for resistor
+        return (0.5 * (min_x + max_x) / MM, max_z / MM, -0.5 * (min_y + max_y) / MM)
+
+    kicad_d4_mm = _imported_subtree_center_three_mm("D4")
+    kicad_r11_mm = _imported_subtree_center_three_mm("R11")
+    if kicad_d4_mm is not None:
+        print(
+            f"[KICAD D4 CHECK] imported_top_three_mm=({kicad_d4_mm[0]:.2f}, {kicad_d4_mm[1]:.2f}, {kicad_d4_mm[2]:.2f}) "
+            f"analytical_three_mm=({PCB_CX_MM + d4_lx:.2f}, {PCB_BOT_Y_MM + d4_ty:.2f}, {PCB_CZ_MM + d4_lz:.2f})"
+        )
+        # Snap anchor to exact imported KiCad D4 dome top if within 3mm sanity tolerance
+        if math.hypot(kicad_d4_mm[0] - (PCB_CX_MM + d4_lx), kicad_d4_mm[2] - (PCB_CZ_MM + d4_lz)) <= 3.0:
+            d4_lx = kicad_d4_mm[0] - PCB_CX_MM
+            d4_ty = max(6.0, kicad_d4_mm[1] - PCB_BOT_Y_MM)
+            d4_lz = kicad_d4_mm[2] - PCB_CZ_MM
+    if kicad_r11_mm is not None:
+        print(
+            f"[KICAD R11 CHECK] imported_top_three_mm=({kicad_r11_mm[0]:.2f}, {kicad_r11_mm[1]:.2f}, {kicad_r11_mm[2]:.2f}) "
+            f"analytical_three_mm=({PCB_CX_MM + r11_lx:.2f}, {PCB_BOT_Y_MM + r11_ty:.2f}, {PCB_CZ_MM + r11_lz:.2f})"
+        )
+        if math.hypot(kicad_r11_mm[0] - (PCB_CX_MM + r11_lx), kicad_r11_mm[2] - (PCB_CZ_MM + r11_lz)) <= 3.0:
+            r11_lx = kicad_r11_mm[0] - PCB_CX_MM
+            r11_ty = max(2.5, kicad_r11_mm[1] - PCB_BOT_Y_MM)
+            r11_lz = kicad_r11_mm[2] - PCB_CZ_MM
+
+    status_d4 = make_group("status_led_d4", d4_lx, d4_ty, d4_lz, parent=pcb_hub)
+    # Subtle translucent red glow shell around KiCad D4 dome (does NOT hide KiCad red LED dome)
+    add_sphere("StatusLED_D4_GlowHalo", 0.0, -2.0, 0.0, 3.6, mats["led_d4_halo"], parent=status_d4, segs=16)
+    make_group("resistor_r11", r11_lx, r11_ty, r11_lz, parent=pcb_hub)
 
     # 7 physical top-side 22AWG insulated wire jumpers (JP1..JP7)
     for jref, (x1, y1), (x2, y2), mkey in DIY_TOP_JUMPERS:
@@ -1275,8 +1332,21 @@ def write_scene_spec(wire_count: int, honeycomb_count: int = 0) -> None:
                 "physical_mm": [round(w.x / MM, 2), round(w.z / MM, 2), round(-w.y / MM, 2)],
             }
 
+    onboard_status_nodes = {}
+    for nname in ("status_led_d4", "resistor_r11"):
+        obj = bpy.data.objects.get(nname)
+        if obj is not None:
+            w = obj.matrix_world.translation
+            onboard_status_nodes[nname] = {
+                "gltf_xyz": [round(w.x, 4), round(w.z, 4), round(-w.y, 4)],
+                "physical_mm": [round(w.x / MM, 2), round(w.z / MM, 2), round(-w.y / MM, 2)],
+            }
+
     spec = {
         "schema_version": "3.2",
+        "pcb_version": "3.1-DIY",
+        "pcb_footprint_count": 53,
+        "pcb_soldered_components": 49,
         "architecture": "pcb_direct_no_breadboard",
         "breadboard_used": False,
         "furniture_removed": True,
@@ -1336,6 +1406,7 @@ def write_scene_spec(wire_count: int, honeycomb_count: int = 0) -> None:
             "board":    spherical_from_eye_target((-60.0, 175.0, 305.0), (-55.0, 25.0, 131.0)),
         },
         "contract_nodes": node_positions,
+        "onboard_status_led_nodes": onboard_status_nodes,
         "removed_devices": [
             "fan",
             "ac",
@@ -1410,6 +1481,8 @@ def _collect_callout_anchors_blender() -> dict[str, Vector]:
         "main_door_leaf":     ("main_door_leaf", Vector((0.0, 0.0, 0.0))),
         "psu_5v_dc_jack":     ("DC022_ExtPlug_Barrel", Vector((0.0, 0.0, 0.0))),
         "kicad_pcb_hub":      ("kicad_pcb_hub", Vector((0.0, 0.0, 4.0 * MM))),
+        "status_led_d4":      ("status_led_d4", Vector((0.0, 0.0, 0.0))),
+        "resistor_r11":       ("resistor_r11", Vector((0.0, 0.0, 0.0))),
         "nodemcu_esp8266":    ("NodeMCU_ESP12_Shield", Vector((0.0, 0.0, 0.0))),
         "led_living_room":    ("LED_LR_Dome", Vector((0.0, 0.0, 0.0))),
         "led_bedroom":        ("LED_BR_Dome", Vector((0.0, 0.0, 0.0))),
@@ -1561,10 +1634,33 @@ def render_hw13_views(raw_dir: pathlib.Path, proj_json: pathlib.Path) -> None:
     print(f"[HW13 PROJ] Saved exact 2D label projections to {proj_json}")
 
 
+def render_pcb_closeup(out_png: pathlib.Path) -> None:
+    """Render a tight top-3/4 close-up of the KiCad Hub PCB v3.1 inside the house to verify D4 + R11 placement."""
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = 1100
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    vt_items = [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items]
+    scene.view_settings.view_transform = "AgX" if "AgX" in vt_items else "Filmic"
+    scene.view_settings.exposure = -0.10
+
+    # Target left-center of PCB where C1, C2, D4 (red 5mm LED), R11 (220R), J8 and NodeMCU left edge are all clearly visible
+    cam = create_camera("Cam_PCB_Closeup_Verify", (-112.0, 128.0, 205.0), (-92.0, 23.0, 130.0), lens_mm=56.0)
+    scene.camera = cam
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    scene.render.filepath = str(out_png)
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    print(f"[PCB CLOSEUP] Saved {out_png} ({out_png.stat().st_size} bytes)")
+
+
 def main() -> None:
     render_dir = None
     overview_png = None
     interior_png = None
+    pcb_closeup_png = None
     hw13_raw_dir = None
     hw14_raw_dir = None
     render_only = False
@@ -1582,6 +1678,10 @@ def main() -> None:
             idx = args.index("--interior-png")
             if idx + 1 < len(args):
                 interior_png = pathlib.Path(args[idx + 1])
+        if "--pcb-closeup-png" in args:
+            idx = args.index("--pcb-closeup-png")
+            if idx + 1 < len(args):
+                pcb_closeup_png = pathlib.Path(args[idx + 1])
         if "--hw13-raw-dir" in args:
             idx = args.index("--hw13-raw-dir")
             if idx + 1 < len(args):
@@ -1660,6 +1760,9 @@ def main() -> None:
             raw_dir=hw14_raw_dir,
             proj_json=REPO_ROOT / "hardware" / "blender" / "render_projections_hw14.json",
         )
+
+    if pcb_closeup_png is not None:
+        render_pcb_closeup(pcb_closeup_png)
 
 
 if __name__ == "__main__":

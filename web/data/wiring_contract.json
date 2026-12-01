@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "source": "hardware/wiring_contract.py",
-  "contract_sha256": "1462118796c9dfbe6a4196b888b60d6785302fa120d047d2caaee6eec2954ed1",
+  "contract_sha256": "a6760548a11c696dfbdcdd2d5c027ba192cde7c3e17e361265fae505f777e138",
   "counts": {
     "wires": 40,
     "hub_wires": 36,
@@ -12,7 +12,7 @@
     "authoritative_core_boards": 2,
     "firmware_pins": 11,
     "protection_components": 11,
-    "onboard_passives": 23,
+    "onboard_passives": 25,
     "component_dimensions": 26
   },
   "default_view": "pcb_direct",
@@ -6038,6 +6038,16 @@
       "pcb_status_vi": "Hàn trực tiếp trên PCB Hub"
     },
     {
+      "ref": "R11",
+      "kind": "resistor",
+      "value": "220 Ω",
+      "package": "1/4W Axial (DIN0207)",
+      "nets": "SD3_STATUS_LED ↔ STATUS_LED_A",
+      "role_vi": "Điện trở hạn dòng LED đỏ 5mm báo mất kết nối D4 trên chân SD3 (GPIO10 · U1.4, Active-HIGH, flash DIO).",
+      "pcb_status": "onboard_pcb",
+      "pcb_status_vi": "Hàn trực tiếp trên PCB Hub"
+    },
+    {
       "ref": "Q1",
       "kind": "transistor",
       "value": "S8050",
@@ -6164,6 +6174,16 @@
       "package": "3mm Green LED (T-1)",
       "nets": "A=PWR_LED_A, K=GND",
       "role_vi": "Đèn LED xanh báo có nguồn +5V trên mạch PCB Hub (nối tiếp R8 1kΩ).",
+      "pcb_status": "onboard_pcb",
+      "pcb_status_vi": "Hàn trực tiếp trên PCB Hub"
+    },
+    {
+      "ref": "D4",
+      "kind": "indicator_led",
+      "value": "LED Đỏ 5mm THT",
+      "package": "5mm Red LED THT (silk D4 STS)",
+      "nets": "A=STATUS_LED_A, K=GND",
+      "role_vi": "Đèn LED đỏ 5mm báo mất kết nối Wi-Fi/Server trên PCB Hub (Active-HIGH qua R11 220Ω từ SD3/GPIO10, flash DIO, sáng khi mất Wi-Fi/Server; khác hoàn toàn chân D4/GPIO2 của đèn phòng ngủ J5).",
       "pcb_status": "onboard_pcb",
       "pcb_status_vi": "Hàn trực tiếp trên PCB Hub"
     }

@@ -721,10 +721,10 @@ def sync_schematic(comps: list[ComponentSpec]) -> tuple[dict[str, str], dict[str
     # Update title block revision/date
     raw = raw.replace(
         '(title "SmartHome Hub PCB (Type 1 - ESP8266 NodeMCU v2)")',
-        '(title "SmartHome Hub DIY Single-Layer PCB v3.0 (100x80mm, B.Cu Only)")',
+        '(title "SmartHome Hub DIY Single-Layer PCB v3.1 (100x80mm, B.Cu Only)")',
     )
     raw = raw.replace('(date "2026-11-20")', '(date "2026-11-21")')
-    raw = raw.replace('(rev "2.0")', '(rev "3.0-DIY")')
+    raw = raw.replace('(rev "2.0")', '(rev "3.1-DIY")')
 
     # Rewire J6.1 & D2.1 from D8_BUZZER to +5V_RLY2 (low-side NPN driver puts buzzer & flyback across +5V_RLY2 <-> BUZZ_K)
     raw = raw.replace(
@@ -1597,7 +1597,7 @@ def build_scale_bar() -> list[str]:
     items.append(f'\t(gr_text "50.0 mm" (at {fmt(sx1)} {fmt(sy - 5.0)} 0) (layer "Dwgs.User") (uuid "{duuid("sb:t50l")}") (effects (font (size 1.6 1.6) (thickness 0.25))))')
     # Mirror-check label on Dwgs.User inside bottom-right margin (reads backwards on mirrored toner PDF, forward on check PDF!)
     items.append(
-        f'\t(gr_text "SMARTHOME HUB DIY v3.0 - B.Cu (100x80mm)"\n'
+        f'\t(gr_text "SMARTHOME HUB DIY v3.1 - B.Cu (100x80mm)"\n'
         f'\t\t(at {fmt(BX0 + BOARD_W / 2.0)} {fmt(BY0 - 6.0)} 0)\n'
         f'\t\t(layer "Dwgs.User")\n'
         f'\t\t(uuid "{duuid("sb:hdr")}")\n'
@@ -1618,7 +1618,7 @@ def build_scale_bar() -> list[str]:
 def build_silkscreen_and_fab(comps: list[ComponentSpec]) -> list[str]:
     """Big readable F.SilkS labels (>= 1.5 mm height, >= 0.25 mm thickness) + F.Fab ref/val assembly labels."""
     labels: list[tuple[str, float, float, float, float, float]] = [
-        ("HUB DIY v3", 48.5, 41.5, 0.0, 1.8, 0.30),
+        ("HUB DIY v3.1", 48.5, 41.5, 0.0, 1.8, 0.30),
         ("1L B.Cu", 48.5, 37.5, 0.0, 1.5, 0.25),
         ("100x80mm", 48.5, 34.0, 0.0, 1.5, 0.25),
         ("NODEMCU", 48.5, 29.5, 0.0, 1.5, 0.25),
@@ -1782,7 +1782,7 @@ def build_all() -> None:
         '\t(title_block',
         '\t\t(title "SmartHome Hub DIY Single-Layer PCB (100x80mm)")',
         '\t\t(date "2026-11-21")',
-        '\t\t(rev "3.0-DIY")',
+        '\t\t(rev "3.1-DIY")',
         '\t\t(company "DATN Smart Home Voice AI - SEEE HUST")',
         '\t)',
         '\t(layers',

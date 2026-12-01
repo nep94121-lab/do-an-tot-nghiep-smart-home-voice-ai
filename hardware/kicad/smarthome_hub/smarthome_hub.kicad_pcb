@@ -7,7 +7,7 @@
 	(title_block
 		(title "SmartHome Hub DIY Single-Layer PCB (100x80mm)")
 		(date "2026-11-21")
-		(rev "3.0-DIY")
+		(rev "3.1-DIY")
 		(company "DATN Smart Home Voice AI - SEEE HUST")
 	)
 	(layers
@@ -3428,7 +3428,7 @@
 	)
 	(gr_text "0 mm" (at 75 132 0) (layer "Dwgs.User") (uuid "1b46e2b1-d583-5c4e-bb1c-e9f03f89e136") (effects (font (size 1.6 1.6) (thickness 0.25))))
 	(gr_text "50.0 mm" (at 125 132 0) (layer "Dwgs.User") (uuid "2cd87b69-30db-51d3-91a5-f9eb48b0f5e9") (effects (font (size 1.6 1.6) (thickness 0.25))))
-	(gr_text "SMARTHOME HUB DIY v3.0 - B.Cu (100x80mm)"
+	(gr_text "SMARTHOME HUB DIY v3.1 - B.Cu (100x80mm)"
 		(at 100 39 0)
 		(layer "Dwgs.User")
 		(uuid "dabb0834-0162-5f95-a90f-ccc898a8396f")
@@ -3442,7 +3442,7 @@
 	(gr_line (start 50 126.2) (end 50 129) (stroke (width 0.20) (type solid)) (layer "Dwgs.User") (uuid "9c498a3c-44b1-5dae-907d-7dcf3a62d864"))
 	(gr_line (start 151.2 125) (end 154 125) (stroke (width 0.20) (type solid)) (layer "Dwgs.User") (uuid "53ed8cee-ebb3-55cc-9e5c-f45492edc713"))
 	(gr_line (start 150 126.2) (end 150 129) (stroke (width 0.20) (type solid)) (layer "Dwgs.User") (uuid "35a02e7d-f4f9-5d3d-ac21-8044adfc551e"))
-	(gr_text "HUB DIY v3" (at 98.5 83.5 0) (layer "F.SilkS") (uuid "2513ba95-b330-5563-aaba-1e8984478401")
+	(gr_text "HUB DIY v3.1" (at 98.5 83.5 0) (layer "F.SilkS") (uuid "2513ba95-b330-5563-aaba-1e8984478401")
 		(effects (font (size 1.8 1.8) (thickness 0.3))))
 	(gr_text "1L B.Cu" (at 98.5 87.5 0) (layer "F.SilkS") (uuid "031ce948-fe47-58dc-b76c-853d1fc904da")
 		(effects (font (size 1.5 1.5) (thickness 0.25))))

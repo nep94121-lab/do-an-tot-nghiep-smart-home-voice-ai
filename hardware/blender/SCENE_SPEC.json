@@ -1,5 +1,8 @@
 {
   "schema_version": "3.2",
+  "pcb_version": "3.1-DIY",
+  "pcb_footprint_count": 53,
+  "pcb_soldered_components": 49,
   "architecture": "pcb_direct_no_breadboard",
   "breadboard_used": false,
   "furniture_removed": true,
@@ -495,6 +498,32 @@
         -82.57,
         29.1,
         129.78
+      ]
+    }
+  },
+  "onboard_status_led_nodes": {
+    "status_led_d4": {
+      "gltf_xyz": [
+        -2.525,
+        0.8049,
+        3.303
+      ],
+      "physical_mm": [
+        -101.0,
+        32.2,
+        132.12
+      ]
+    },
+    "resistor_r11": {
+      "gltf_xyz": [
+        -2.5375,
+        0.5774,
+        3.022
+      ],
+      "physical_mm": [
+        -101.5,
+        23.09,
+        120.88
       ]
     }
   },

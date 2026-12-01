@@ -173,11 +173,11 @@ def build_chapter_5(
     # ===== 5.1 KẾT QUẢ THIẾT KẾ MẠCH ĐIỆN TỬ VÀ MÔ HÌNH TỔNG THỂ =====
     rb.add_h2("5.1. Kết quả thiết kế mạch điện tử và mô hình tổng thể")
     rb.add_para(
-        "Về phần cứng, bo mạch trung tâm PCB Hub DIY v3 có kích thước 100 × 80 mm (độ dày 1,6 mm, 51 chân linh kiện) "
+        "Về phần cứng, bo mạch trung tâm PCB Hub DIY v3.1 có kích thước 100 × 80 mm (độ dày 1,6 mm, 53 footprints / 49 linh kiện hàn) "
         "được thiết kế hoàn chỉnh trên KiCad 10.0 và kiểm tra đạt 0 lỗi quy tắc điện (0 ERC), 0 lỗi quy tắc mạch in "
-        "(0 DRC). Mạch áp dụng hợp đồng 10 chân an toàn khởi động trên NodeMCU ESP8266 v2 Amica, tích hợp đầy đủ "
+        "(0 DRC). Mạch áp dụng hợp đồng chân an toàn khởi động trên NodeMCU ESP8266 v2 Amica (10 chân thiết bị/cảm biến + 1 chân LED trạng thái D4 trên SD3/GPIO10), tích hợp đầy đủ "
         "linh kiện bảo vệ ngay trên bo gồm các tụ lọc nguồn, diode dập xung 1N4007 cho bơm nước và còi báo động, "
-        "tầng đệm transistor S8050 cho còi 5V và điện trở định mức khởi động. Hệ thống dây kết nối từ bo mạch trung "
+        "đèn LED đỏ D4 kèm R11 220 Ω báo mất kết nối, tầng đệm transistor S8050 cho còi 5V và điện trở định mức khởi động. Hệ thống dây kết nối từ bo mạch trung "
         "tâm tới các module ngoại vi được kiểm tra hình học đạt 40/40 dây có chiều dài không quá 30 cm "
         "(từ 3,84 cm đến 27,48 cm), giúp bố trí gọn gàng và loại bỏ hoàn toàn bảng cắm thí nghiệm."
     )
@@ -191,9 +191,9 @@ def build_chapter_5(
 
     _add_photo_placeholder(
         rb,
-        label="[ẢNH THỰC TẾ: Bo mạch PCB Hub DIY v3 sau khi hàn linh kiện và cắm NodeMCU ESP8266]",
+        label="[ẢNH THỰC TẾ: Bo mạch PCB Hub DIY v3.1 sau khi hàn linh kiện và cắm NodeMCU ESP8266]",
         sublabel="Bổ sung ảnh chụp thực tế bo mạch sau khi gia công và hàn đủ linh kiện",
-        caption="Bo mạch PCB Hub DIY v3 sau khi hàn linh kiện và cắm NodeMCU ESP8266",
+        caption="Bo mạch PCB Hub DIY v3.1 sau khi hàn linh kiện và cắm NodeMCU ESP8266",
         height_cm=2.8,
     )
     _add_photo_placeholder(
@@ -333,9 +333,9 @@ def build_chapter_5(
         ["Hạng mục", "Mục tiêu đề ra", "Kết quả đạt được", "Trạng thái"],
         [
             (
-                "Mạch điện tử và PCB Hub DIY v3",
-                "Bo mạch gọn, 10 chân an toàn khởi động, không breadboard, đủ mạch bảo vệ tải",
-                "PCB 100×80 mm đạt 0 ERC / 0 DRC, 40/40 dây <= 30 cm, đủ linh kiện bảo vệ trên bo",
+                "Mạch điện tử và PCB Hub DIY v3.1",
+                "Bo mạch gọn, 11 chân an toàn khởi động (gồm SD3 LED báo mạng), không breadboard, đủ mạch bảo vệ tải",
+                "PCB 100×80 mm (53 footprints / 49 LK hàn) đạt 0 ERC / 0 DRC, 40/40 dây <= 30 cm, đủ linh kiện bảo vệ và LED D4",
                 "Hoàn thành thiết kế",
             ),
             (
@@ -388,8 +388,8 @@ def build_chapter_6(rb: ReportBuilder) -> None:
     rb.add_para(
         "Trong khuôn khổ Đồ án Tốt nghiệp, em đã hoàn thành việc nghiên cứu, thiết kế và xây dựng hệ thống nhà thông "
         "minh điều khiển bằng giọng nói tiếng Việt tích hợp mô hình 3D và ứng dụng di động Android. Về phần cứng, "
-        "đồ án đã xây dựng hoàn chỉnh sơ đồ nguyên lý và bo mạch trung tâm PCB Hub DIY v3 kích thước 100 × 80 mm "
-        "(đạt 0 ERC và 0 DRC) cho vi điều khiển NodeMCU ESP8266 v2 Amica theo hợp đồng 10 chân an toàn khởi động, "
+        "đồ án đã xây dựng hoàn chỉnh sơ đồ nguyên lý và bo mạch trung tâm PCB Hub DIY v3.1 kích thước 100 × 80 mm "
+        "(53 footprints / 49 linh kiện hàn, đạt 0 ERC và 0 DRC) cho vi điều khiển NodeMCU ESP8266 v2 Amica theo hợp đồng chân an toàn khởi động kèm LED đỏ D4 báo mất kết nối trên SD3/GPIO10, "
         "tích hợp sẵn các linh kiện bảo vệ nguồn, diode dập xung và tầng đệm transistor, đồng thời hoàn thiện bộ vỏ "
         "mô hình nhà in 3D dạng khớp mộng để bố trí gọn 14 module điện tử và 40 dây nối có chiều dài không quá 30 cm."
     )

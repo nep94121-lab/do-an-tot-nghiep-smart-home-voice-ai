@@ -260,6 +260,7 @@
 
     let wokwiWiringController = null;
     let wokwiActiveDiagramMode = 'pcb2d';
+    let wokwiActiveStepKey = 'all';
     let pcb2dSvgLoaded = false;
     let pcb2dSvgLoadingPromise = null;
     let breadboardViewport = null;
@@ -364,6 +365,10 @@
           wirePath([H('bn20'), { x: H('bn20').x, y: 645 }, { x: 906, y: 645 }, { x: 906, y: 575 }], '#64748b', ['W34'], ['soil_lm393']),
           wirePath([{ x: 947, y: 530 }, { x: 1005, y: 505 }, { x: 1050, y: 523 }], '#eab308', ['W36'], ['soil_probe']),
           wirePath([{ x: 947, y: 550 }, { x: 1005, y: 525 }, { x: 1080, y: 523 }], '#ea580c', ['W37'], ['soil_probe'])
+        ],
+        sd3_status_led: [
+          wirePath([P('SD3'), { x: 22, y: P('SD3').y }, { x: 22, y: 382 }, { x: 338, y: 382 }, { x: 338, y: 636 }, { x: 355, y: 636 }], '#ef4444', ['ONBOARD_SD3_D4'], ['sd3_status_led']),
+          wirePath([{ x: 540, y: 636 }, { x: 556, y: 636 }, { x: 556, y: 342 }, { x: H('bn15').x, y: 342 }, H('bn15')], '#64748b', ['ONBOARD_SD3_D4'], ['sd3_status_led'])
         ]
       };
 
@@ -383,15 +388,26 @@
     function renderSsotTechGuides(stepKey, contract) {
       const guideEl = document.getElementById('guideItems');
       if (!guideEl || !contract || !Array.isArray(contract.wires)) return;
-      const matched =
-        !stepKey || stepKey === 'all'
-          ? contract.wires
-          : contract.wires.filter((w) => w.wokwi_group === stepKey);
       const esc = (s) =>
         String(s == null ? '' : s)
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;');
+      if (stepKey === 'sd3_status_led') {
+        const onboard = Array.isArray(contract.onboard_passives) ? contract.onboard_passives : [];
+        const r11 = onboard.find((item) => item.ref === 'R11');
+        const d4 = onboard.find((item) => item.ref === 'D4');
+        guideEl.innerHTML = [
+          `<li><strong>Mạch trên PCB Hub DIY v3.1 (U1.4 SD3/GPIO10 → R11 220 Ω → D4 Đỏ 5 mm → GND):</strong> Toàn bộ nhánh LED trạng thái ngoại tuyến được hàn trực tiếp trên PCB, không cần dây Dupont ngoài. <em>Active-HIGH · Chế độ nạp flash DIO · Sáng khi mất Wi-Fi/Server hoặc phát SoftAP, tắt khi Wi-Fi và máy chủ cùng ổn định.</em></li>`,
+          `<li><strong>R11 (${esc(r11 ? r11.value : '220 Ω')} · ${esc(r11 ? r11.package : '1/4W Axial DIN0207')}):</strong> Mạng <code>${esc(r11 ? r11.nets : 'SD3_STATUS_LED ↔ STATUS_LED_A')}</code>. <em>${esc(r11 ? r11.role_vi : 'Điện trở hạn dòng LED đỏ 5mm báo mất kết nối D4 trên SD3/GPIO10.')}</em></li>`,
+          `<li><strong>D4 (${esc(d4 ? d4.value : 'LED Đỏ 5mm THT')} · Silk <code>D4 STS</code>):</strong> Mạng <code>${esc(d4 ? d4.nets : 'A=STATUS_LED_A, K=GND')}</code>. <em>${esc(d4 ? d4.role_vi : 'Đèn LED đỏ 5mm báo mất kết nối Wi-Fi/Server; khác hoàn toàn chân NodeMCU D4/GPIO2 của đèn phòng ngủ J5.')}</em></li>`,
+        ].join('');
+        return;
+      }
+      const matched =
+        !stepKey || stepKey === 'all'
+          ? contract.wires
+          : contract.wires.filter((w) => w.wokwi_group === stepKey);
       guideEl.innerHTML = matched
         .map(
           (w) =>
@@ -613,16 +629,62 @@
       });
     }
 
+    function renderSd3StatusStepCard(card) {
+      if (!card) return;
+      const svgHtml =
+        window.SmartHomeWiringGuide && typeof window.SmartHomeWiringGuide.renderStatusLedCircuitSvg === 'function'
+          ? window.SmartHomeWiringGuide.renderStatusLedCircuitSvg({ compact: true })
+          : '';
+      const statusLedOn = window._wokwiServerConnected === false;
+      card.hidden = false;
+      card.innerHTML = `
+        <div class="pcb-step-card-top">
+          <div class="pcb-step-badges">
+            <span class="wg-step-counter">Mạch trên PCB v3.1</span>
+            <span class="wg-wire-badge">D4 + R11</span>
+            <span class="wg-color-chip">
+              <span class="wg-color-dot" style="background:#ef4444;"></span>
+              <span><strong>LED Đỏ 5 mm · Silk D4 STS</strong></span>
+            </span>
+            <span class="wg-type-chip">Hàn trực tiếp trên PCB Hub DIY v3.1</span>
+            <span class="wg-std-pill">Active-HIGH · Flash DIO</span>
+            <span class="wg-pass-pill">${statusLedOn ? 'ĐANG SÁNG (Mất kết nối)' : 'ĐANG TẮT (Ổn định)'}</span>
+          </div>
+        </div>
+        <div class="pcb-step-card-grid">
+          <div class="pcb-step-cell">
+            <span class="wg-endpoint-tag">Chân điều khiển trên NodeMCU</span>
+            <strong>U1.4 · SD3 (GPIO10)</strong>
+            <div class="wire-tbl-sub">Mạng 1: <code>SD3_STATUS_LED</code> → <code>R11 (220 Ω · 1/4W Axial)</code></div>
+            <div class="wire-tbl-sub">Chế độ nạp: <code>DIO</code> (giải phóng GPIO10/SD3)</div>
+          </div>
+          <div class="pcb-step-cell">
+            <span class="wg-endpoint-tag">Linh kiện hiển thị trên PCB Hub v3.1</span>
+            <strong>D4 (LED Đỏ 5 mm THT · silk D4 STS)</strong>
+            <div class="wire-tbl-sub">Mạng 2: <code>STATUS_LED_A</code> → <code>D4 Anode (+)</code> → <code>Cathode (−)</code> → <code>GND</code></div>
+            <div class="wire-tbl-sub"><strong>Phân biệt:</strong> Khác hoàn toàn chân NodeMCU <code>D4 (GPIO2)</code> của Đèn phòng ngủ (<code>J5</code>, Active-LOW).</div>
+          </div>
+        </div>
+        <div class="pcb-step-card-guide">
+          <p><strong>Chuỗi kết nối trên PCB:</strong> <code>U1.4 SD3/GPIO10</code> → <code>R11 (220 Ω)</code> → <code>D4 Anode (+) [LED Đỏ 5 mm · D4 STS]</code> → <code>Cathode (−)</code> → <code>GND</code>.</p>
+          <p class="pcb-step-card-note"><strong>Quy tắc hoạt động:</strong> Sáng liên tục khi boot, mất Wi-Fi/Server hoặc phát SoftAP; tắt khi Wi-Fi và máy chủ cùng ổn định.</p>
+          ${svgHtml ? `<div style="margin-top:8px;">${svgHtml}</div>` : ''}
+        </div>
+      `;
+    }
+
     function renderStepDetailCard(snap) {
       const btnMode = document.getElementById('btnStepMode');
       const btnPrev = document.getElementById('btnStepPrev');
       const btnNext = document.getElementById('btnStepNext');
       const btnAll = document.getElementById('btnStepAll');
+      const btnSd3 = document.getElementById('btnStepSd3StatusLed');
       const counter = document.getElementById('stepModeCounter');
       const card = document.getElementById('pcbStepDetailCard');
 
       const total = snap && snap.totalSteps ? snap.totalSteps : 40;
       const isStep = Boolean(snap && snap.guideOpen && snap.activeWire);
+      const isSd3Focus = !isStep && wokwiActiveStepKey === 'sd3_status_led';
       const wire = isStep ? snap.activeWire : null;
 
       if (btnMode) {
@@ -630,13 +692,21 @@
         btnMode.setAttribute('aria-pressed', isStep ? 'true' : 'false');
       }
       if (btnAll) {
-        btnAll.classList.toggle('is-active', !isStep);
-        btnAll.setAttribute('aria-pressed', !isStep ? 'true' : 'false');
+        btnAll.classList.toggle('is-active', !isStep && !isSd3Focus);
+        btnAll.setAttribute('aria-pressed', !isStep && !isSd3Focus ? 'true' : 'false');
+      }
+      if (btnSd3) {
+        btnSd3.classList.toggle('is-active', isSd3Focus);
+        btnSd3.setAttribute('aria-pressed', isSd3Focus ? 'true' : 'false');
       }
       if (btnPrev) btnPrev.disabled = isStep && snap.stepIndex <= 0;
       if (btnNext) btnNext.disabled = isStep && snap.stepIndex >= total - 1;
       if (counter) {
-        counter.textContent = isStep ? `Bước ${snap.stepIndex + 1}/${total}` : `Tất cả ${total} dây`;
+        counter.textContent = isStep
+          ? `Bước ${snap.stepIndex + 1}/${total}`
+          : isSd3Focus
+            ? 'Mạch trên PCB · D4 + R11 (SD3)'
+            : `Tất cả ${total} dây`;
       }
 
       wireTableState.activeWireId = wire ? wire.wire_id : (snap && snap.inspectedWireId) || null;
@@ -648,6 +718,10 @@
       }
 
       if (!card) return;
+      if (isSd3Focus) {
+        renderSd3StatusStepCard(card);
+        return;
+      }
       if (!wire) {
         card.hidden = true;
         card.innerHTML = '';
@@ -714,11 +788,13 @@
       const btnPrev = document.getElementById('btnStepPrev');
       const btnNext = document.getElementById('btnStepNext');
       const btnAll = document.getElementById('btnStepAll');
+      const btnSd3 = document.getElementById('btnStepSd3StatusLed');
 
       if (btnMode && !btnMode.dataset.bound) {
         btnMode.dataset.bound = '1';
         btnMode.addEventListener('click', () => {
           if (!wokwiWiringController) return;
+          wokwiActiveStepKey = 'all';
           const snap = wokwiWiringController.getSnapshot();
           if (!snap.guideOpen) {
             if (wokwiActiveDiagramMode !== 'pcb2d') setWokwiDiagramMode('pcb2d');
@@ -726,12 +802,14 @@
           } else {
             wokwiWiringController.setGuideOpen(false);
           }
+          syncPcb2dSd3StatusOverlay();
         });
       }
       if (btnPrev && !btnPrev.dataset.bound) {
         btnPrev.dataset.bound = '1';
         btnPrev.addEventListener('click', () => {
           if (!wokwiWiringController) return;
+          wokwiActiveStepKey = 'all';
           const snap = wokwiWiringController.getSnapshot();
           if (!snap.guideOpen) {
             if (wokwiActiveDiagramMode !== 'pcb2d') setWokwiDiagramMode('pcb2d');
@@ -740,12 +818,14 @@
           } else {
             wokwiWiringController.stepBy(-1);
           }
+          syncPcb2dSd3StatusOverlay();
         });
       }
       if (btnNext && !btnNext.dataset.bound) {
         btnNext.dataset.bound = '1';
         btnNext.addEventListener('click', () => {
           if (!wokwiWiringController) return;
+          wokwiActiveStepKey = 'all';
           const snap = wokwiWiringController.getSnapshot();
           if (!snap.guideOpen) {
             if (wokwiActiveDiagramMode !== 'pcb2d') setWokwiDiagramMode('pcb2d');
@@ -754,11 +834,13 @@
           } else {
             wokwiWiringController.stepBy(1);
           }
+          syncPcb2dSd3StatusOverlay();
         });
       }
       if (btnAll && !btnAll.dataset.bound) {
         btnAll.dataset.bound = '1';
         btnAll.addEventListener('click', () => {
+          filterStep('all');
           if (!wokwiWiringController) return;
           wokwiWiringController.setGuideOpen(false);
           if (typeof wokwiWiringController.clearInspect === 'function') {
@@ -766,16 +848,167 @@
           }
         });
       }
+      if (btnSd3 && !btnSd3.dataset.bound) {
+        btnSd3.dataset.bound = '1';
+        btnSd3.addEventListener('click', () => {
+          filterStep(wokwiActiveStepKey === 'sd3_status_led' ? 'all' : 'sd3_status_led');
+        });
+      }
+    }
+
+    function syncStatusLedVisuals(statusLedOn) {
+      const on = Boolean(statusLedOn);
+      const bbLed = document.getElementById('bb_status_led_d4');
+      const bbGlow = document.getElementById('bb_status_led_d4_glow');
+      if (bbLed) {
+        bbLed.setAttribute('fill', on ? '#ef4444' : '#450a0a');
+        bbLed.setAttribute('stroke', on ? '#fecaca' : '#fca5a5');
+      }
+      if (bbGlow) {
+        bbGlow.setAttribute('fill', on ? 'rgba(239,68,68,0.42)' : 'rgba(239,68,68,0.10)');
+      }
+      const pcbLed = document.getElementById('pcb2d_status_led_d4');
+      const pcbGlow = document.getElementById('pcb2d_status_led_d4_glow');
+      if (pcbLed) {
+        pcbLed.setAttribute('fill', on ? '#ef4444' : '#7f1d1d');
+      }
+      if (pcbGlow) {
+        pcbGlow.setAttribute('fill', on ? 'rgba(239,68,68,0.45)' : 'rgba(239,68,68,0.12)');
+      }
+    }
+
+    function buildPcb2dSd3StatusOverlay(svgEl) {
+      if (!svgEl) return;
+      const existing = svgEl.querySelector('#pcb2dSd3StatusOverlay');
+      if (existing) existing.remove();
+      const ns = 'http://www.w3.org/2000/svg';
+      const g = document.createElementNS(ns, 'g');
+      g.setAttribute('id', 'pcb2dSd3StatusOverlay');
+      g.setAttribute('data-step-group', 'sd3_status_led');
+      g.innerHTML = `
+        <g data-sd3-hotspot="1" style="cursor:pointer;">
+          <title>Bấm để làm nổi bật mạch LED đỏ báo mất kết nối D4 + R11 (220 Ω) trên SD3/GPIO10 (PCB Hub DIY v3.1)</title>
+          <path id="pcb2dSd3TraceSig" d="M 486.0 383.0 L 478.0 383.0 L 478.0 444.0 L 475.0 444.0" fill="none" stroke="#ef4444" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.82"/>
+          <path id="pcb2dSd3TraceGnd" d="M 475.0 456.0 L 478.0 456.0 L 478.0 481.0 L 486.0 481.0" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+          <rect id="pcb2dSd3BoxFrame" x="414.0" y="435.0" width="62.0" height="30.0" rx="3.5" fill="rgba(239,68,68,0.06)" stroke="#dc2626" stroke-width="1.2"/>
+          <circle id="pcb2d_status_led_d4_glow" cx="422.5" cy="445.5" r="5.5" fill="rgba(239,68,68,0.12)"/>
+          <circle id="pcb2d_status_led_d4" cx="422.5" cy="445.5" r="3.2" fill="#7f1d1d" stroke="#fecaca" stroke-width="0.9"/>
+        </g>
+        <g id="pcb2dSd3Callout" style="display:none;pointer-events:none;">
+          <path d="M 445.0 465.0 L 445.0 588.0" fill="none" stroke="#ef4444" stroke-width="2.2" stroke-dasharray="5 3"/>
+          <polygon points="445.0,464.0 440.5,472.5 449.5,472.5" fill="#ef4444"/>
+          <rect x="336.0" y="588.0" width="480.0" height="86.0" rx="8.0" fill="#0f172a" stroke="#ef4444" stroke-width="2.0"/>
+          <text x="350.0" y="604.5" font-family="ui-sans-serif,system-ui,sans-serif" font-size="9.5" font-weight="700" fill="#fecaca">MẠCH TRÊN PCB v3.1 · LED TRẠNG THÁI NGOẠI TUYẾN D4 + R11 (SD3/GPIO10)</text>
+          <rect x="710.0" y="593.0" width="96.0" height="15.0" rx="7.5" fill="#7f1d1d" stroke="#ef4444" stroke-width="0.9"/>
+          <text x="758.0" y="603.5" font-family="ui-monospace,Consolas,monospace" font-size="8.0" font-weight="700" fill="#fee2e2" text-anchor="middle">Active-HIGH · DIO</text>
+
+          <rect x="350.0" y="614.0" width="96.0" height="28.0" rx="5.0" fill="#1e293b" stroke="#ef4444" stroke-width="1.3"/>
+          <text x="398.0" y="626.0" font-family="ui-monospace,Consolas,monospace" font-size="8.5" font-weight="700" fill="#fecaca" text-anchor="middle">U1.4 SD3/GPIO10</text>
+          <text x="398.0" y="637.0" font-family="ui-monospace,Consolas,monospace" font-size="7.2" fill="#f87171" text-anchor="middle">SD3_STATUS_LED</text>
+
+          <line x1="446.0" y1="628.0" x2="472.0" y2="628.0" stroke="#ef4444" stroke-width="2.2"/>
+          <rect x="472.0" y="616.0" width="84.0" height="24.0" rx="4.0" fill="#1e293b" stroke="#f59e0b" stroke-width="1.3"/>
+          <text x="514.0" y="631.0" font-family="ui-monospace,Consolas,monospace" font-size="8.5" font-weight="700" fill="#fde68a" text-anchor="middle">R11 · 220 Ω</text>
+
+          <line x1="556.0" y1="628.0" x2="584.0" y2="628.0" stroke="#fb923c" stroke-width="2.2"/>
+          <rect x="584.0" y="614.0" width="140.0" height="28.0" rx="5.0" fill="#1e293b" stroke="#ef4444" stroke-width="1.3"/>
+          <circle cx="600.0" cy="628.0" r="6.5" fill="#dc2626" stroke="#fecaca" stroke-width="1.2"/>
+          <text x="662.0" y="625.5" font-family="ui-monospace,Consolas,monospace" font-size="8.2" font-weight="700" fill="#fecaca" text-anchor="middle">D4 Đỏ 5mm (D4 STS)</text>
+          <text x="662.0" y="636.5" font-family="ui-monospace,Consolas,monospace" font-size="7.2" fill="#fed7aa" text-anchor="middle">A(+) STATUS_LED_A → K(−)</text>
+
+          <line x1="724.0" y1="628.0" x2="754.0" y2="628.0" stroke="#94a3b8" stroke-width="2.2"/>
+          <rect x="754.0" y="616.0" width="50.0" height="24.0" rx="4.0" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+          <text x="779.0" y="631.0" font-family="ui-monospace,Consolas,monospace" font-size="8.8" font-weight="700" fill="#e2e8f0" text-anchor="middle">GND</text>
+
+          <text x="350.0" y="661.0" font-family="ui-sans-serif,system-ui,sans-serif" font-size="8.1" font-weight="600" fill="#fde68a">Lưu ý: Khác hoàn toàn chân NodeMCU D4 (GPIO2 · U2.5) điều khiển Đèn phòng ngủ (J5, Active-LOW).</text>
+        </g>
+      `;
+      const hotspot = g.querySelector('[data-sd3-hotspot="1"]');
+      if (hotspot) {
+        hotspot.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          filterStep(wokwiActiveStepKey === 'sd3_status_led' ? 'all' : 'sd3_status_led');
+        });
+      }
+      const endpointOv = svgEl.querySelector('#pcb2dEndpointOverlay');
+      if (endpointOv) {
+        svgEl.insertBefore(g, endpointOv);
+      } else {
+        svgEl.appendChild(g);
+      }
+      syncStatusLedVisuals(window._wokwiServerConnected === false);
+      syncPcb2dSd3StatusOverlay();
+    }
+
+    function syncPcb2dSd3StatusOverlay() {
+      const isSd3Active = wokwiActiveStepKey === 'sd3_status_led';
+      const pcbHost = document.getElementById('pcb2dSvgHost');
+      const pcbOverlay = document.getElementById('pcb2dEndpointOverlay');
+      const sd3BoxBb = document.getElementById('box_sd3_status_led');
+      if (sd3BoxBb) {
+        sd3BoxBb.style.filter = isSd3Active ? 'drop-shadow(0 0 10px rgba(239, 68, 68, 0.95))' : '';
+      }
+      if (!pcbHost) return;
+      const callout = pcbHost.querySelector('#pcb2dSd3Callout');
+      const frame = pcbHost.querySelector('#pcb2dSd3BoxFrame');
+      const traceSig = pcbHost.querySelector('#pcb2dSd3TraceSig');
+      const traceGnd = pcbHost.querySelector('#pcb2dSd3TraceGnd');
+      if (callout) callout.style.display = isSd3Active ? 'block' : 'none';
+      if (frame) {
+        frame.setAttribute('stroke-width', isSd3Active ? '2.8' : '1.2');
+        frame.setAttribute('fill', isSd3Active ? 'rgba(239,68,68,0.22)' : 'rgba(239,68,68,0.06)');
+      }
+      if (traceSig) {
+        traceSig.setAttribute('stroke-width', isSd3Active ? '3.8' : '2.0');
+        traceSig.setAttribute('opacity', isSd3Active ? '1' : '0.82');
+      }
+      if (traceGnd) {
+        traceGnd.setAttribute('stroke-width', isSd3Active ? '3.0' : '1.8');
+        traceGnd.setAttribute('opacity', isSd3Active ? '1' : '0.72');
+      }
+
+      if (isSd3Active) {
+        pcbHost.querySelectorAll('.pcb-wire').forEach((item) => {
+          item.classList.remove('wg-wire-highlighted');
+          item.classList.add('wg-wire-dimmed');
+        });
+        pcbHost.querySelectorAll('.pcb-pin').forEach((pinEl) => {
+          pinEl.classList.remove('wg-pin-highlighted');
+        });
+        renderEndpointRings(pcbOverlay, [
+          [486.0, 383.0],
+          [445.0, 450.0],
+        ]);
+      } else {
+        const snap = wokwiWiringController && wokwiWiringController.getSnapshot();
+        const hasActiveWire = Boolean(snap && ((snap.guideOpen && snap.activeWire) || snap.inspectedWireId));
+        if (!hasActiveWire) {
+          pcbHost.querySelectorAll('.pcb-wire').forEach((item) => {
+            item.classList.remove('wg-wire-highlighted', 'wg-wire-dimmed');
+          });
+          renderEndpointRings(pcbOverlay, []);
+        }
+      }
     }
 
     function filterStep(stepKey, btnEl) {
-      document.querySelectorAll('.step-btn').forEach(b => b.classList.remove('active'));
-      if (btnEl) btnEl.classList.add('active');
+      const nextKey = stepKey || 'all';
+      wokwiActiveStepKey = nextKey;
+      document.querySelectorAll('.step-btn').forEach((b) => {
+        const keyAttr = b.getAttribute('data-step-key');
+        const onclickAttr = b.getAttribute('onclick') || '';
+        const matches = btnEl
+          ? b === btnEl
+          : keyAttr
+            ? keyAttr === nextKey
+            : onclickAttr.includes(`'${nextKey}'`) || onclickAttr.includes(`"${nextKey}"`);
+        b.classList.toggle('active', matches);
+      });
 
       document.querySelectorAll('.w-group').forEach(g => {
-        if (stepKey === 'all') {
+        if (nextKey === 'all') {
           g.classList.remove('dimmed', 'active-step');
-        } else if (g.id === 'wg_' + stepKey) {
+        } else if (g.id === 'wg_' + nextKey) {
           g.classList.remove('dimmed');
           g.classList.add('active-step');
         } else {
@@ -784,17 +1017,43 @@
         }
       });
 
+      if (nextKey === 'sd3_status_led' && wokwiWiringController) {
+        const snap = wokwiWiringController.getSnapshot();
+        if (snap.guideOpen) {
+          wokwiWiringController.setGuideOpen(false);
+        }
+        if (typeof wokwiWiringController.clearInspect === 'function' && snap.inspectedWireId) {
+          wokwiWiringController.clearInspect();
+        }
+      }
+
+      syncPcb2dSd3StatusOverlay();
+
+      const snapAfter = wokwiWiringController && wokwiWiringController.getSnapshot();
+      renderStepDetailCard(snapAfter || { totalSteps: 40, guideOpen: false, activeWire: null });
+
       const contract = wokwiWiringController && wokwiWiringController.getContract();
       if (contract) {
-        renderSsotTechGuides(stepKey, contract);
+        renderSsotTechGuides(nextKey, contract);
+      }
+
+      if (nextKey === 'sd3_status_led') {
+        const stage = document.getElementById('pcbStepBar') || document.getElementById('pcb2dScroll');
+        if (stage && typeof stage.scrollIntoView === 'function') {
+          stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       }
     }
 
     function onNodeMcuPinClick(pinKey) {
+      const token = String(pinKey || '').replace(/_[LR]\d?$/, '');
+      if (token.toUpperCase() === 'SD3') {
+        filterStep('sd3_status_led');
+        return;
+      }
       if (!wokwiWiringController) return;
       const contract = wokwiWiringController.getContract();
       if (!contract || !Array.isArray(contract.wires)) return;
-      const token = String(pinKey || '').replace(/_[LR]\d?$/, '');
       const match = contract.wires.find((w) => {
         const np = String(w.nodemcu_pin || '').toUpperCase();
         if (token === 'V33') return np.includes('3V3');
@@ -811,7 +1070,7 @@
       if (pcb2dSvgLoadingPromise) return pcb2dSvgLoadingPromise;
       const host = document.getElementById('pcb2dSvgHost');
       if (!host) return Promise.resolve();
-      pcb2dSvgLoadingPromise = fetch('/docs/phan_cung/wiring_diagram_2d.svg', { cache: 'no-cache' })
+      pcb2dSvgLoadingPromise = fetch('/docs/phan_cung/wiring_diagram_2d.svg?v=3.1', { cache: 'no-cache' })
         .then((res) => {
           if (!res || !res.ok) throw new Error('Không tải được sơ đồ PCB 2D.');
           return res.text();
@@ -830,11 +1089,15 @@
             const ov = document.createElementNS(ns, 'g');
             ov.setAttribute('id', 'pcb2dEndpointOverlay');
             svgEl.appendChild(ov);
+            buildPcb2dSd3StatusOverlay(svgEl);
             svgEl.addEventListener('click', (ev) => {
               const target = ev.target && ev.target.closest ? ev.target.closest('[data-wire-id]') : null;
               if (target && wokwiWiringController) {
                 const wid = target.getAttribute('data-wire-id');
-                if (wid) wokwiWiringController.inspectWire(wid);
+                if (wid) {
+                  wokwiActiveStepKey = 'all';
+                  wokwiWiringController.inspectWire(wid);
+                }
               }
             });
           }
@@ -975,6 +1238,7 @@
     }
 
     function clearLegacyWireGroupFilter() {
+      wokwiActiveStepKey = 'all';
       document.querySelectorAll('#wireLayer .w-group').forEach((g) => {
         g.classList.remove('dimmed', 'active-step');
       });
@@ -983,6 +1247,7 @@
         const isAll = onclickAttr.includes("'all'") || onclickAttr.includes('"all"');
         b.classList.toggle('active', isAll);
       });
+      syncPcb2dSd3StatusOverlay();
     }
 
     function initWokwiWiringGuide() {
@@ -1038,6 +1303,10 @@
                 const item = ev.target && ev.target.closest ? ev.target.closest('.wg-wire-item') : null;
                 if (!item) return;
                 const wid = item.getAttribute('data-primary-wire-id');
+                if (wid === 'ONBOARD_SD3_D4') {
+                  filterStep('sd3_status_led');
+                  return;
+                }
                 if (wid) onSelectWire(wid);
               });
             }
@@ -1128,6 +1397,9 @@
                 }
               });
               renderEndpointRings(pcbOverlay, activeWire ? pinCoords : []);
+              if (!activeWire && wokwiActiveStepKey === 'sd3_status_led') {
+                syncPcb2dSd3StatusOverlay();
+              }
             }
           }
         }
@@ -1327,6 +1599,11 @@
         statusLedState.textContent = statusLedOn
           ? 'LED đỏ D4 đang sáng liên tục (mất Wi-Fi/Server).'
           : 'LED đỏ D4 đang tắt (Wi-Fi và máy chủ ổn định).';
+      }
+      syncStatusLedVisuals(statusLedOn);
+      if (wokwiActiveStepKey === 'sd3_status_led') {
+        const snapCur = wokwiWiringController && wokwiWiringController.getSnapshot();
+        renderStepDetailCard(snapCur || { totalSteps: 40, guideOpen: false, activeWire: null });
       }
 
       const btnSrv = document.getElementById('btnWokwiServerMode');

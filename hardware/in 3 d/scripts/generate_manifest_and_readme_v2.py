@@ -225,7 +225,7 @@ def build_readme_vi(
         "",
         f"## 5. Bảng Kiểm Tra Lắp Khít PCB & 14 Module Điện Tử (Fit Table — `{n_fit}/{n_fit} PASS`)",
         "",
-        "Mọi giá đỡ mạch đều được đối chiếu kích thước trực tiếp với tệp KiCad PCB thực (`smarthome_hub.kicad_pcb`: `100.0 × 80.0 × 1.6 mm`, 4 lỗ định vị `Ø3.2 mm` bước `90.0 × 70.0 mm`, kiểm tra khoảng hở tới toàn bộ `47` footprint linh kiện bao gồm `C8`/`C9` trên tổng `51` footprint) và datasheet từng module:",
+        "Mọi giá đỡ mạch đều được đối chiếu kích thước trực tiếp với tệp KiCad PCB thực v3.1 (`smarthome_hub.kicad_pcb`: `100.0 × 80.0 × 1.6 mm`, 4 lỗ định vị `Ø3.2 mm` bước `90.0 × 70.0 mm`, kiểm tra khoảng hở tới toàn bộ `49` linh kiện hàn bao gồm `C8`/`C9`, LED trạng thái `D4` & điện trở `R11` trên tổng `53` footprint) và datasheet từng module:",
         "",
         "| Linh kiện / Bo mạch | Nguồn kích thước | Kích thước bo / linh kiện (mm) | Kích thước lòng giá đỡ (mm) | Khe hở (mm) | Cơ chế giữ (lắp mộng) | Kết quả |",
         "| :--- | :--- | :--- | :--- | :--- | :--- | :---: |",

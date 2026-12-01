@@ -1077,14 +1077,14 @@ def draw_pcb_module_fit(cfg: pd_mod.PrintConfig) -> tuple[pathlib.Path, pathlib.
     ax_hdr.add_patch(MplRect((0, 0), 1, 1, facecolor="#145a32", edgecolor="none"))
     ax_hdr.text(
         0.018, 0.65,
-        "BAN VE KIEM TRA DO KHIT PCB & MODULE DIEN TU (REAL KICAD PCB & MODULE FIT — v2)",
+        "BAN VE KIEM TRA DO KHIT PCB HUB v3.1 & MODULE DIEN TU (REAL KICAD PCB v3.1 & MODULE FIT — v2)",
         fontsize=14.0, fontweight="bold", color="white", va="center", ha="left",
     )
     ax_hdr.text(
         0.018, 0.25,
-        f"Nguon PCB thuc te: {pcb.source_file} ({pcb.width_mm:.1f}x{pcb.height_mm:.1f}x{pcb.thickness_mm:.1f} mm, "
-        f"4x Ø{pcb.hole_dia_mm:.1f} @ {pcb.hole_pitch_x_mm:.1f}x{pcb.hole_pitch_y_mm:.1f} mm) | fit_table.json: {len(fit_rows)}/{len(fit_rows)} PASS",
-        fontsize=9.0, color="#d4efdf", va="center", ha="left",
+        f"Nguon PCB thuc te v3.1: {pcb.source_file} ({pcb.width_mm:.1f}x{pcb.height_mm:.1f}x{pcb.thickness_mm:.1f} mm, "
+        f"{len(pcb.mounting_holes) + len(pcb.keepouts)} footprints / {len(pcb.keepouts)} linh kien han: C8/C9, D4 STS & R11) | fit_table: {len(fit_rows)}/{len(fit_rows)} PASS",
+        fontsize=8.6, color="#d4efdf", va="center", ha="left",
     )
     ax_hdr.text(
         0.985, 0.50,
@@ -1116,10 +1116,26 @@ def draw_pcb_module_fit(cfg: pd_mod.PrintConfig) -> tuple[pathlib.Path, pathlib.
     ax1.add_patch(MplPolygon(pcb_pts, closed=True, facecolor="#2e8b57", edgecolor="#0e3b22", lw=1.4, alpha=0.30, zorder=3))
     ax1.add_patch(MplPolygon(pcb_pts, closed=True, fill=False, edgecolor="#145a32", lw=1.6, zorder=6))
 
-    # Plot real KiCad component keepout dots (NodeMCU headers, screw terminals, etc.)
+    # Plot real KiCad component keepout dots (NodeMCU headers, screw terminals, etc.) + highlight v3.1 D4 & R11
+    d4_xy = None
+    r11_xy = None
     for kp in pcb.keepouts:
         kx, ky = 2.0 + kp.x_mm, 2.0 + kp.y_mm
-        if 2.0 <= kx <= 102.0 and 2.0 <= ky <= 82.0:
+        if kp.ref == "D4":
+            rad = math.radians(kp.rot_deg)
+            bx = kx + 2.54 * math.cos(rad)
+            by = ky + 2.54 * math.sin(rad)
+            d4_xy = (bx, by)
+            ax1.add_patch(MplCircle((bx, by), 2.5, facecolor="#e74c3c", edgecolor="#7b241c", lw=1.1, zorder=8))
+            ax1.text(bx, by - 4.2, "D4", fontsize=6.4, fontweight="bold", color="#922b21", ha="center", va="top", zorder=9)
+        elif kp.ref == "R11":
+            rad = math.radians(kp.rot_deg)
+            bx = kx + 5.08 * math.cos(rad)
+            by = ky + 5.08 * math.sin(rad)
+            r11_xy = (bx, by)
+            ax1.add_patch(MplRect((bx - 1.35, by - 3.15), 2.7, 6.3, facecolor="#e5c07b", edgecolor="#8e5a16", lw=0.95, zorder=8))
+            ax1.text(bx + 2.3, by, "R11", fontsize=6.2, fontweight="bold", color="#7e5109", ha="left", va="center", zorder=9)
+        elif 2.0 <= kx <= 102.0 and 2.0 <= ky <= 82.0:
             ax1.plot(kx, ky, marker="s", markersize=2.6, color="#1b4f72", alpha=0.65, zorder=5)
 
     # Real 4x KiCad mounting holes (Ø3.20) & SUP06 standoff bosses (OD 7.40) + split pegs (OD 3.00)
@@ -1129,9 +1145,9 @@ def draw_pcb_module_fit(cfg: pd_mod.PrintConfig) -> tuple[pathlib.Path, pathlib.
         ax1.add_patch(MplCircle((hx, hy), h.drill_dia_mm / 2.0, facecolor="white", edgecolor="#145a32", lw=1.1, zorder=7))
         ax1.add_patch(MplCircle((hx, hy), 1.50, facecolor="#2ecc71", edgecolor="#0b5345", lw=0.9, zorder=8))
 
-    ax1.text(52.0, 42.0, "Khoet giua 72 x 52 mm\n(Thoat chan han NodeMCU)", fontsize=7.4, fontweight="bold",
+    ax1.text(64.0, 40.0, "Khoet giua 72 x 52 mm\n(Thoat chan han NodeMCU)", fontsize=7.0, fontweight="bold",
              color="#7e5109", ha="center", va="center",
-             bbox=dict(boxstyle="round,pad=0.20", facecolor="white", edgecolor="#935116", lw=0.6, alpha=0.90), zorder=9)
+             bbox=dict(boxstyle="round,pad=0.18", facecolor="white", edgecolor="#935116", lw=0.6, alpha=0.90), zorder=9)
 
     # Outer dims: Frame 104x84, PCB 100x80, Pitch 90x70
     _draw_dim_arrow(ax1, 0, -10.5, 104, -10.5, "Khung SUP06 = 104.0", fontsize=7.3, color="#935116")
@@ -1145,11 +1161,17 @@ def draw_pcb_module_fit(cfg: pd_mod.PrintConfig) -> tuple[pathlib.Path, pathlib.
         text="4x Chot OD 3.00 / Lo Ø3.20\n(Khe 0.20 mm dia | 0 vit)",
         color="#c0392b", fontsize=7.1, ha="center", va="center", fc="#fff8f7",
     )
+    if d4_xy is not None:
+        _draw_callout(
+            ax1, xy=d4_xy, xytext=(28.0, 23.0),
+            text="D4 STS (Do 5mm) + R11 (220R)\nSD3/GPIO10 (v3.1 · 53 FP)",
+            color="#c0392b", fontsize=6.7, ha="center", va="center", fc="#fff8f7",
+        )
     ax1.set_xlim(-19.0, 119.0)
     ax1.set_ylim(-18.5, 100.0)
     ax1.set_aspect("equal", adjustable="box")
     ax1.grid(True, linestyle=":", color="#dde", lw=0.5)
-    ax1.set_title("1. KiCad Hub PCB 100x80 tren SUP06", fontsize=9.3, fontweight="bold", color="#145a32", pad=6)
+    ax1.set_title("1. KiCad Hub PCB v3.1 (53 FP / 49 LK) tren SUP06", fontsize=9.1, fontweight="bold", color="#145a32", pad=6)
 
     # -------------------------------------------------------------------------
     # PANEL 2: 5V 1-Ch Relay (50x26) on SUP07_RELAY_SNAP_CADDY (54.4x30.4)
@@ -1334,7 +1356,7 @@ def draw_pcb_module_fit(cfg: pd_mod.PrintConfig) -> tuple[pathlib.Path, pathlib.
         bg = "#ffffff" if idx % 2 == 0 else "#f2f6fa"
         ax6.add_patch(MplRect((0.0, y_top - row_h), 1.0, row_h, facecolor=bg, edgecolor="#dce4ec", lw=0.4))
 
-        part_short = row["part"][:21]
+        part_short = row["part"].replace("Hub PCB DIY v3 (", "Hub PCB v3.1 (")[:21]
         bsz = row["board_size_mm"].split("(")[0].split(",")[0].split(";")[0].strip()
         bsz = bsz.replace("Body ", "").replace("Door ", "")[:18]
         mnt = (
@@ -1399,10 +1421,18 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Export all 57 v2 part drawings + 2 special technical sheets (PNG + PDF)")
     ap.add_argument("--parts", type=str, default="", help="Comma-separated subset of part_ids (skips clean & specials unless --with-special)")
     ap.add_argument("--only-special", action="store_true", help="Only regenerate _joint_closeup_mong and _pcb_module_fit")
+    ap.add_argument("--only-pcb-fit", action="store_true", help="Only regenerate _pcb_module_fit (.png and .pdf)")
     ap.add_argument("--no-clean", action="store_true", help="Do not clean drawings/ before full export")
     args = ap.parse_args()
 
     cfg = pd_mod.PrintConfig()
+    if args.only_pcb_fit:
+        m_png, m_pdf = draw_pcb_module_fit(cfg)
+        print(
+            f"[OK] {'_pcb_module_fit':28s} png={m_png.stat().st_size // 1024:3d}KB pdf={m_pdf.stat().st_size // 1024:3d}KB",
+            flush=True,
+        )
+        return 0
     pieces, _ = pd_mod.build_panel_piece_specs(cfg)
     piece_map = {pc.part_id: pc for pc in pieces}
     panels_raw, _ = md.build_design()
