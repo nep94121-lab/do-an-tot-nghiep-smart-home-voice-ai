@@ -1,0 +1,51 @@
+{
+  "part_id": "SUP03_SEAM_U_CLIP",
+  "kind": "support",
+  "category": "seam_clip",
+  "qty": 2,
+  "vi_name": "Kep mong chu U khoa moi noi duoi en",
+  "mating_source": "Split seams of P01A/P01B/P02/P05/P15 (T=3.0 mm + 0.20 mm clearance)",
+  "params": {
+    "length": 26.0,
+    "slot_w": 3.2,
+    "wall_t": 2.2,
+    "height": 8.2
+  },
+  "assembly_placements": [
+    {
+      "x": 127.0,
+      "y": 205.7,
+      "z": 129.0,
+      "rot_z": 0.0
+    },
+    {
+      "x": 209.0,
+      "y": 108.7,
+      "z": 28.0,
+      "rot_z": 0.0
+    }
+  ],
+  "print_bbox_mm": [
+    26.0,
+    7.6,
+    8.2
+  ],
+  "print_z_min": 0.0,
+  "volume_mm3": 1118.969,
+  "solids": 1,
+  "expected_solids": 1,
+  "valid": true,
+  "bed_fit": true,
+  "color_rgb": [
+    0.24,
+    0.68,
+    0.86
+  ],
+  "notes": "Kep chu U ranh 3.20 mm truot khoa mep moi noi chia manh, chong cong venh khong can vit/keo.",
+  "engraved_ok": true,
+  "engrave_text": "SUP03",
+  "print_rotation_for_world": "rot_x_180",
+  "step_file": "parts/SUP03_SEAM_U_CLIP.step",
+  "stl_file": "parts/SUP03_SEAM_U_CLIP.stl",
+  "stl_facets": 2586
+}

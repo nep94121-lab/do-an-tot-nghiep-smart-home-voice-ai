@@ -1,0 +1,76 @@
+{
+  "part_id": "P07_SERVO_SHELF",
+  "kind": "panel",
+  "source_panel_id": "P07_SERVO_SHELF",
+  "piece_index": 1,
+  "piece_count": 1,
+  "qty": 1,
+  "vi_name": "Ke gan Servo SG90 cua chinh (mong cai)",
+  "plane": "XY",
+  "origin_xyz": [
+    43.0,
+    114.125,
+    108.5
+  ],
+  "extra_origins_xyz": [],
+  "explode_xyz": [
+    -60.0,
+    35.0,
+    60.0
+  ],
+  "shift_u": -0.0,
+  "shift_v": 3.125,
+  "local_bbox_min": [
+    0.0,
+    0.0,
+    -10.0
+  ],
+  "local_bbox_max": [
+    49.0,
+    29.125,
+    3.0
+  ],
+  "print_flipped_x180": true,
+  "print_bbox_mm": [
+    49.0,
+    29.125,
+    13.0
+  ],
+  "print_z_min": 0.0,
+  "volume_mm3": 3182.724,
+  "solids": 1,
+  "valid": true,
+  "engraved_ok": true,
+  "engrave_text": "P07 | 49x29x13",
+  "dovetail_count": 0,
+  "mortise_count": 2,
+  "stripped_fastener_holes": [
+    "SG90_M2_Left",
+    "SG90_M2_Right"
+  ],
+  "kept_functional_holes": [],
+  "bed_fit": true,
+  "color_rgb": [
+    0.66,
+    0.86,
+    0.99
+  ],
+  "lightweight": {
+    "enabled": false,
+    "web_thickness_mm": 3.0,
+    "rim_thickness_mm": 3.0,
+    "pocket_depth_mm": 0.0,
+    "max_unsupported_span_mm": 0.0,
+    "cutout_count": 0,
+    "cutout_area_mm2": 0.0,
+    "conformal_clipped": false,
+    "hex_flat_to_flat_mm": null,
+    "min_rib_mm": null,
+    "min_edge_margin_mm": null,
+    "relay_psu_closed": true,
+    "cutout_centers_local_uv": []
+  },
+  "step_file": "parts/P07_SERVO_SHELF.step",
+  "stl_file": "parts/P07_SERVO_SHELF.stl",
+  "stl_facets": 3754
+}

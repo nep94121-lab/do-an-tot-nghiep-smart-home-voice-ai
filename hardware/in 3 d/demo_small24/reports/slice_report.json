@@ -1,0 +1,936 @@
+{
+  "all_passed": true,
+  "bed_mm": [
+    220.0,
+    220.0,
+    250.0
+  ],
+  "usable_mm": [
+    210.0,
+    210.0,
+    245.0
+  ],
+  "elapsed_sec": 83.97,
+  "parts_total": 34,
+  "parts_passed": 34,
+  "plates_total": 7,
+  "plates_passed": 7,
+  "totals": {
+    "total_print_time_sec": 198336,
+    "total_print_time_str": "55h 5m 36s",
+    "total_print_time_hours": 55.09,
+    "total_filament_g": 501.19,
+    "total_filament_m": 168.05,
+    "any_plate_needs_supports": false
+  },
+  "parts": [
+    {
+      "part_id": "P01A_BASE_TECH_piece1of2",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        148.95,
+        102.875,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 6028,
+      "volume_mm3": 44922.25,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P01A_BASE_TECH_piece2of2",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        135.0,
+        102.875,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 6740,
+      "volume_mm3": 39538.94,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P01B_BASE_HOUSE_piece1of2",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        141.95,
+        118.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 6054,
+      "volume_mm3": 47224.69,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P01B_BASE_HOUSE_piece2of2",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        144.0,
+        118.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 6098,
+      "volume_mm3": 46272.6,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P02_WALL_BACK_piece1of2",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        133.95,
+        138.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 6840,
+      "volume_mm3": 53059.92,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P02_WALL_BACK_piece2of2",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        140.0,
+        138.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 7162,
+      "volume_mm3": 46792.88,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P03_WALL_LEFT",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        100.0,
+        138.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 6782,
+      "volume_mm3": 27228.18,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P04_WALL_RIGHT",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        100.0,
+        138.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 5968,
+      "volume_mm3": 27688.33,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P05_WALL_FRONT_piece1of2",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        206.95,
+        138.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 7868,
+      "volume_mm3": 37354.43,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P05_WALL_FRONT_piece2of2",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        65.0,
+        37.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 6300,
+      "volume_mm3": 5829.2,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P06_WALL_MID",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        100.0,
+        138.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 7356,
+      "volume_mm3": 25991.66,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P07_SERVO_SHELF",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        49.0,
+        29.125,
+        13.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 3754,
+      "volume_mm3": 3182.56,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P08_DOOR_LEAF",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        56.0,
+        100.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 6206,
+      "volume_mm3": 14150.83,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "P15_TECH_FASCIA",
+      "kind": "panel",
+      "qty": 1,
+      "size_mm": [
+        206.0,
+        47.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 8826,
+      "volume_mm3": 15868.16,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP01_CORNER_CLIP_WALL",
+      "kind": "support",
+      "qty": 2,
+      "size_mm": [
+        24.0,
+        24.0,
+        12.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 1996,
+      "volume_mm3": 2711.06,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP01B_T_CLIP_WALL",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        28.0,
+        22.0,
+        12.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 2608,
+      "volume_mm3": 2302.44,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP02_CORNER_CLIP_LOW",
+      "kind": "support",
+      "qty": 2,
+      "size_mm": [
+        18.0,
+        18.0,
+        8.5
+      ],
+      "min_z_mm": 0.0,
+      "facets": 2280,
+      "volume_mm3": 1303.47,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP03_SEAM_U_CLIP",
+      "kind": "support",
+      "qty": 2,
+      "size_mm": [
+        26.0,
+        7.6,
+        8.2
+      ],
+      "min_z_mm": 0.0,
+      "facets": 2586,
+      "volume_mm3": 1118.98,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP05B_CARRIER_TENON_PEG",
+      "kind": "support",
+      "qty": 15,
+      "size_mm": [
+        6.0,
+        6.0,
+        3.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 48,
+      "volume_mm3": 106.69,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP06_HUB_PCB_SNAP_CARRIER",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        104.0,
+        84.0,
+        13.6
+      ],
+      "min_z_mm": 0.0,
+      "facets": 10840,
+      "volume_mm3": 16654.04,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP07_DUAL_RELAY_CADDY",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        54.4,
+        58.8,
+        11.4
+      ],
+      "min_z_mm": 0.0,
+      "facets": 9284,
+      "volume_mm3": 12665.8,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP08_PAM8403_SNAP_TRAY",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        36.0,
+        23.0,
+        8.8
+      ],
+      "min_z_mm": 0.0,
+      "facets": 5936,
+      "volume_mm3": 4404.38,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP09_SPEAKER_SNAP_RETAINER",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        44.0,
+        14.0,
+        12.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 2840,
+      "volume_mm3": 3366.14,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP10_DOOR_MORTISE_HINGE",
+      "kind": "support",
+      "qty": 2,
+      "size_mm": [
+        27.2,
+        12.7,
+        6.2
+      ],
+      "min_z_mm": 0.0,
+      "facets": 2962,
+      "volume_mm3": 634.32,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP10B_DOOR_HORN_COUPLER",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        9.0,
+        13.55,
+        11.5
+      ],
+      "min_z_mm": 0.0,
+      "facets": 1292,
+      "volume_mm3": 482.03,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP11_SG90_SNAP_SADDLE",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        45.0,
+        16.6,
+        8.6
+      ],
+      "min_z_mm": 0.0,
+      "facets": 1494,
+      "volume_mm3": 1963.1,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP12_DHT11_SNAP_CRADLE",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        28.0,
+        32.4,
+        11.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 1784,
+      "volume_mm3": 4383.08,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP13_KY037_SNAP_CRADLE",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        46.0,
+        19.4,
+        11.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 2112,
+      "volume_mm3": 3301.71,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP14B_LM393_BASE_TRAY",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        36.4,
+        18.4,
+        10.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 3562,
+      "volume_mm3": 3932.07,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP15B_PUMP_CRADLE",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        51.0,
+        30.0,
+        22.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 2818,
+      "volume_mm3": 13635.5,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP16_DC022_STRAIN_RELIEF",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        32.0,
+        16.4,
+        16.5
+      ],
+      "min_z_mm": 0.0,
+      "facets": 1872,
+      "volume_mm3": 4820.39,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP17_LED5MM_RETAINING_COLLAR",
+      "kind": "support",
+      "qty": 2,
+      "size_mm": [
+        22.0,
+        11.0,
+        8.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 1202,
+      "volume_mm3": 1190.56,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP18_BUZZER_SNAP_COLLAR",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        17.0,
+        26.0,
+        12.5
+      ],
+      "min_z_mm": 0.0,
+      "facets": 2480,
+      "volume_mm3": 2236.9,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    },
+    {
+      "part_id": "SUP19_SOIL_PROBE_CLIP",
+      "kind": "support",
+      "qty": 1,
+      "size_mm": [
+        12.0,
+        26.0,
+        18.0
+      ],
+      "min_z_mm": 0.0,
+      "facets": 1338,
+      "volume_mm3": 4535.56,
+      "manifold": true,
+      "trimesh_watertight": true,
+      "flat_z0": true,
+      "fits_210x210": true,
+      "passed": true
+    }
+  ],
+  "plates": [
+    {
+      "plate_index": 1,
+      "plate_id": "PLATE01_base",
+      "expected_part_count": 2,
+      "stl_manifold": true,
+      "all_objects_manifold": true,
+      "threemf_count_matches": true,
+      "slice_ok": true,
+      "gcode_config_errors": [],
+      "bed_bounds_ok": true,
+      "outside_volume_warning": false,
+      "needs_supports": false,
+      "low_bed_adhesion_advisory": false,
+      "elapsed_sec": 7.01,
+      "gcode_metrics": {
+        "estimated_time_str": "8h 8m 47s",
+        "estimated_time_sec": 29327,
+        "filament_mm": 24209.44,
+        "filament_m": 24.21,
+        "filament_cm3": 58.23,
+        "filament_g": 72.21,
+        "layer_count": 15,
+        "extrusion_moves": 67593,
+        "extrusion_bounds_mm": {
+          "x_min": 33.346,
+          "x_max": 186.654,
+          "y_min": 2.883,
+          "y_max": 217.116,
+          "z_min": 0.2,
+          "z_max": 3.0
+        },
+        "part_extrusion_bounds_mm": {
+          "x_min": 35.75,
+          "x_max": 184.25,
+          "y_min": 5.287,
+          "y_max": 214.712,
+          "z_min": 0.2,
+          "z_max": 3.0
+        }
+      },
+      "passed": true
+    },
+    {
+      "plate_index": 2,
+      "plate_id": "PLATE02_base_tech",
+      "expected_part_count": 2,
+      "stl_manifold": true,
+      "all_objects_manifold": true,
+      "threemf_count_matches": true,
+      "slice_ok": true,
+      "gcode_config_errors": [],
+      "bed_bounds_ok": true,
+      "outside_volume_warning": false,
+      "needs_supports": false,
+      "low_bed_adhesion_advisory": false,
+      "elapsed_sec": 6.56,
+      "gcode_metrics": {
+        "estimated_time_str": "6h 15m 10s",
+        "estimated_time_sec": 22510,
+        "filament_mm": 18549.11,
+        "filament_m": 18.55,
+        "filament_cm3": 44.62,
+        "filament_g": 55.32,
+        "layer_count": 15,
+        "extrusion_moves": 91871,
+        "extrusion_bounds_mm": {
+          "x_min": 11.321,
+          "x_max": 208.679,
+          "y_min": 2.821,
+          "y_max": 217.179,
+          "z_min": 0.2,
+          "z_max": 3.0
+        },
+        "part_extrusion_bounds_mm": {
+          "x_min": 13.725,
+          "x_max": 206.275,
+          "y_min": 5.225,
+          "y_max": 214.775,
+          "z_min": 0.2,
+          "z_max": 3.0
+        }
+      },
+      "passed": true
+    },
+    {
+      "plate_index": 3,
+      "plate_id": "PLATE03_base_mounts",
+      "expected_part_count": 2,
+      "stl_manifold": true,
+      "all_objects_manifold": true,
+      "threemf_count_matches": true,
+      "slice_ok": true,
+      "gcode_config_errors": [],
+      "bed_bounds_ok": true,
+      "outside_volume_warning": false,
+      "needs_supports": false,
+      "low_bed_adhesion_advisory": false,
+      "elapsed_sec": 9.78,
+      "gcode_metrics": {
+        "estimated_time_str": "6h 36m 32s",
+        "estimated_time_sec": 23792,
+        "filament_mm": 20305.72,
+        "filament_m": 20.31,
+        "filament_cm3": 48.84,
+        "filament_g": 60.56,
+        "layer_count": 68,
+        "extrusion_moves": 83671,
+        "extrusion_bounds_mm": {
+          "x_min": 2.821,
+          "x_max": 217.179,
+          "y_min": 2.821,
+          "y_max": 217.179,
+          "z_min": 0.2,
+          "z_max": 13.6
+        },
+        "part_extrusion_bounds_mm": {
+          "x_min": 5.225,
+          "x_max": 214.775,
+          "y_min": 5.225,
+          "y_max": 214.775,
+          "z_min": 0.2,
+          "z_max": 13.6
+        }
+      },
+      "passed": true
+    },
+    {
+      "plate_index": 4,
+      "plate_id": "PLATE04_walls_mounts",
+      "expected_part_count": 22,
+      "stl_manifold": true,
+      "all_objects_manifold": true,
+      "threemf_count_matches": true,
+      "slice_ok": true,
+      "gcode_config_errors": [],
+      "bed_bounds_ok": true,
+      "outside_volume_warning": false,
+      "needs_supports": false,
+      "low_bed_adhesion_advisory": true,
+      "elapsed_sec": 44.11,
+      "gcode_metrics": {
+        "estimated_time_str": "14h 44m 23s",
+        "estimated_time_sec": 53063,
+        "filament_mm": 46552.39,
+        "filament_m": 46.55,
+        "filament_cm3": 111.97,
+        "filament_g": 138.84,
+        "layer_count": 110,
+        "extrusion_moves": 358639,
+        "extrusion_bounds_mm": {
+          "x_min": 2.821,
+          "x_max": 217.179,
+          "y_min": 2.846,
+          "y_max": 217.154,
+          "z_min": 0.2,
+          "z_max": 22.0
+        },
+        "part_extrusion_bounds_mm": {
+          "x_min": 5.225,
+          "x_max": 214.775,
+          "y_min": 5.25,
+          "y_max": 214.75,
+          "z_min": 0.2,
+          "z_max": 22.0
+        }
+      },
+      "passed": true
+    },
+    {
+      "plate_index": 5,
+      "plate_id": "PLATE05_walls_mounts",
+      "expected_part_count": 16,
+      "stl_manifold": true,
+      "all_objects_manifold": true,
+      "threemf_count_matches": true,
+      "slice_ok": true,
+      "gcode_config_errors": [],
+      "bed_bounds_ok": true,
+      "outside_volume_warning": false,
+      "needs_supports": false,
+      "low_bed_adhesion_advisory": true,
+      "elapsed_sec": 27.7,
+      "gcode_metrics": {
+        "estimated_time_str": "9h 2m 46s",
+        "estimated_time_sec": 32566,
+        "filament_mm": 27453.46,
+        "filament_m": 27.45,
+        "filament_cm3": 66.03,
+        "filament_g": 81.88,
+        "layer_count": 83,
+        "extrusion_moves": 135631,
+        "extrusion_bounds_mm": {
+          "x_min": 5.821,
+          "x_max": 214.179,
+          "y_min": 2.821,
+          "y_max": 217.179,
+          "z_min": 0.2,
+          "z_max": 16.6
+        },
+        "part_extrusion_bounds_mm": {
+          "x_min": 8.225,
+          "x_max": 211.775,
+          "y_min": 5.225,
+          "y_max": 214.775,
+          "z_min": 0.2,
+          "z_max": 16.6
+        }
+      },
+      "passed": true
+    },
+    {
+      "plate_index": 6,
+      "plate_id": "PLATE06_walls",
+      "expected_part_count": 2,
+      "stl_manifold": true,
+      "all_objects_manifold": true,
+      "threemf_count_matches": true,
+      "slice_ok": true,
+      "gcode_config_errors": [],
+      "bed_bounds_ok": true,
+      "outside_volume_warning": false,
+      "needs_supports": false,
+      "low_bed_adhesion_advisory": false,
+      "elapsed_sec": 4.19,
+      "gcode_metrics": {
+        "estimated_time_str": "7h 31m 42s",
+        "estimated_time_sec": 27102,
+        "filament_mm": 22898.06,
+        "filament_m": 22.9,
+        "filament_cm3": 55.08,
+        "filament_g": 68.29,
+        "layer_count": 15,
+        "extrusion_moves": 47005,
+        "extrusion_bounds_mm": {
+          "x_min": 17.821,
+          "x_max": 202.179,
+          "y_min": 8.821,
+          "y_max": 211.179,
+          "z_min": 0.2,
+          "z_max": 3.0
+        },
+        "part_extrusion_bounds_mm": {
+          "x_min": 20.225,
+          "x_max": 199.775,
+          "y_min": 11.225,
+          "y_max": 208.775,
+          "z_min": 0.2,
+          "z_max": 3.0
+        }
+      },
+      "passed": true
+    },
+    {
+      "plate_index": 7,
+      "plate_id": "PLATE07_walls_mounts",
+      "expected_part_count": 7,
+      "stl_manifold": true,
+      "all_objects_manifold": true,
+      "threemf_count_matches": true,
+      "slice_ok": true,
+      "gcode_config_errors": [],
+      "bed_bounds_ok": true,
+      "outside_volume_warning": false,
+      "needs_supports": false,
+      "low_bed_adhesion_advisory": false,
+      "elapsed_sec": 2.41,
+      "gcode_metrics": {
+        "estimated_time_str": "2h 46m 16s",
+        "estimated_time_sec": 9976,
+        "filament_mm": 8077.94,
+        "filament_m": 8.08,
+        "filament_cm3": 19.43,
+        "filament_g": 24.09,
+        "layer_count": 15,
+        "extrusion_moves": 45096,
+        "extrusion_bounds_mm": {
+          "x_min": 38.821,
+          "x_max": 181.179,
+          "y_min": 2.821,
+          "y_max": 217.179,
+          "z_min": 0.2,
+          "z_max": 3.0
+        },
+        "part_extrusion_bounds_mm": {
+          "x_min": 41.225,
+          "x_max": 178.775,
+          "y_min": 5.225,
+          "y_max": 214.775,
+          "z_min": 0.2,
+          "z_max": 3.0
+        }
+      },
+      "passed": true
+    }
+  ]
+}
