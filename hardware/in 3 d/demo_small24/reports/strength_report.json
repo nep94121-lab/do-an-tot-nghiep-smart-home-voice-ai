@@ -1,0 +1,112 @@
+{
+  "schema": "small24_demo2_solid_fea_lite_strength_report_v1",
+  "all_passed": true,
+  "passed_count": 5,
+  "total_count": 5,
+  "checks": {
+    "a_solid_no_honeycomb": {
+      "passed": true,
+      "solid_mode": true,
+      "total_hex_cutouts": 0,
+      "required_hex_cutouts": 0,
+      "min_web_thickness_mm": 3.0,
+      "required_web_thickness_mm": 3.0,
+      "relay_psu_closed_ok": true,
+      "per_panel_summary": {
+        "P01A_BASE_TECH": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P01B_BASE_HOUSE": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P02_WALL_BACK": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P03_WALL_LEFT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P04_WALL_RIGHT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P05_WALL_FRONT": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P06_WALL_MID": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P07_SERVO_SHELF": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P08_DOOR_LEAF": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        },
+        "P15_TECH_FASCIA": {
+          "cutout_count": 0,
+          "web_thickness_mm": 3.0,
+          "relay_psu_closed": true
+        }
+      }
+    },
+    "b_base_plate_3p0mm_flat_deflection": {
+      "passed": true,
+      "web_thickness_mm": 3.0,
+      "infill_pct": 20.0,
+      "max_unsupported_base_span_mm": 94.0,
+      "max_deflection_mm": 0.0388,
+      "required_max_deflection_mm": 0.5,
+      "span_over_deflection": 2422.8,
+      "flat_bottom_supported_on_table": true
+    },
+    "c_sg90_door_1to1_torque_path": {
+      "passed": true,
+      "p08_solid_mass_g": 17.55,
+      "door_torque_margin": {
+        "mechanism": "coaxial_direct_drive_top_jamb",
+        "door_mass_g": 17.55,
+        "door_width_mm": 56.0,
+        "sg90_stall_torque_kg_cm": 1.8,
+        "dynamic_torque_kg_cm": 0.0094,
+        "friction_torque_kg_cm": 0.00355,
+        "external_disturbance_torque_kg_cm": 0.11417,
+        "nominal_required_torque_kg_cm": 0.01295,
+        "worst_case_required_torque_kg_cm": 0.1271,
+        "nominal_safety_margin_x": 139.0,
+        "worst_case_safety_margin_x": 14.16,
+        "passes_min_5x_margin": true
+      },
+      "p07_fos_yield": 17.44,
+      "p07_tip_deflection_mm": 0.1487,
+      "sup10_fos_shear": 131.79,
+      "sup11_fos_shear": 203.97,
+      "sup10b_fos_shear": 12.46
+    },
+    "d_coplanar_y_seam_and_split_dovetails": {
+      "passed": true,
+      "standard_dovetail_fos_shear": 30.0,
+      "y_seam_3x_coplanar_dovetails_fos_shear": 49.5
+    },
+    "e_direct_sup06_hub_pcb_mount": {
+      "passed": true,
+      "direct_sup06_4x_sup05b_fos_shear": 114.0,
+      "p16_subplate_removed": true
+    }
+  }
+}

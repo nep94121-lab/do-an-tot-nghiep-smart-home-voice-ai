@@ -1,0 +1,73 @@
+{
+  "part_id": "P01A_BASE_TECH_piece2of2",
+  "kind": "panel",
+  "source_panel_id": "P01A_BASE_TECH",
+  "piece_index": 2,
+  "piece_count": 2,
+  "qty": 1,
+  "vi_name": "Tam day truoc (Khoang ky thuat & Vuon)",
+  "plane": "XY",
+  "origin_xyz": [
+    0.0,
+    0.0,
+    -3.0
+  ],
+  "extra_origins_xyz": [],
+  "explode_xyz": [
+    0.0,
+    -28.0,
+    -45.0
+  ],
+  "shift_u": -0.0,
+  "shift_v": -0.0,
+  "local_bbox_min": [
+    145.0,
+    0.0,
+    0.0
+  ],
+  "local_bbox_max": [
+    280.0,
+    102.875,
+    3.0
+  ],
+  "print_flipped_x180": false,
+  "print_bbox_mm": [
+    135.0,
+    102.875,
+    3.0
+  ],
+  "print_z_min": 0.0,
+  "volume_mm3": 39538.877,
+  "solids": 1,
+  "valid": true,
+  "engraved_ok": true,
+  "engrave_text": "P01A p2/2 | 135x103x3mm",
+  "dovetail_count": 2,
+  "mortise_count": 11,
+  "stripped_fastener_holes": [],
+  "kept_functional_holes": [],
+  "bed_fit": true,
+  "color_rgb": [
+    0.66,
+    0.83,
+    0.94
+  ],
+  "lightweight": {
+    "enabled": false,
+    "web_thickness_mm": 3.0,
+    "rim_thickness_mm": 3.0,
+    "pocket_depth_mm": 0.0,
+    "max_unsupported_span_mm": 0.0,
+    "cutout_count": 0,
+    "cutout_area_mm2": 0.0,
+    "conformal_clipped": false,
+    "hex_flat_to_flat_mm": null,
+    "min_rib_mm": null,
+    "min_edge_margin_mm": null,
+    "relay_psu_closed": true,
+    "cutout_centers_local_uv": []
+  },
+  "step_file": "parts/P01A_BASE_TECH_piece2of2.step",
+  "stl_file": "parts/P01A_BASE_TECH_piece2of2.stl",
+  "stl_facets": 6740
+}
