@@ -48,8 +48,8 @@ EXCERPT_SPECS: dict[str, ExcerptSpec] = {
     "be_wake_word_gate": ExcerptSpec(
         key="be_wake_word_gate",
         rel_path="backend/voice/wake_word_gate.py",
-        start_line=396,
-        end_line=440,
+        start_line=415,
+        end_line=442,
         caption="Bộ chuẩn hóa câu nói trên máy chủ: tiếp nhận trực tiếp không cần từ gọi và lược bỏ tiền tố tên trợ lý tùy chọn",
     ),
     "be_rbac_permissions": ExcerptSpec(

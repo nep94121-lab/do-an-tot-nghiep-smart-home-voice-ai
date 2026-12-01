@@ -441,8 +441,8 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
         "Điểm nhấn trực quan của ứng dụng Web là mô hình song sinh số 3D (Web 3D Digital Twin) xây dựng bằng "
         "Three.js, mô phỏng đồng bộ hình học ngôi nhà và đủ 6 thiết bị chấp hành: khi bật đèn phòng khách hoặc "
         "phòng ngủ, nguồn sáng điểm phát sáng ngay đúng vị trí đèn trên vách ngăn; khi mở cửa chính, cánh cửa xoay "
-        "mượt quanh bản lề từ 0° đến 90° đồng bộ với góc quay Servo SG90; khi bật máy bơm tưới cây, hiệu ứng dòng "
-        "nước hoạt động tại khu vực chậu đất; đồng thời các thẻ thông số nhiệt độ, độ ẩm không khí, độ ẩm đất và "
+        "mượt quanh bản lề từ 0° đến 90° đồng bộ với góc quay Servo SG90; khi bật máy bơm tưới cây, trạng thái bơm 5V "
+        "và hiệu ứng dòng nước hiển thị trực quan tại cụm tưới cây; đồng thời các thẻ thông số nhiệt độ, độ ẩm không khí, độ ẩm đất và "
         "trạng thái âm thanh cập nhật theo thời gian thực qua luồng SSE."
     )
     rb.add_para(
@@ -460,12 +460,12 @@ def build_chapter_4(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     rb.add_h3("4.3.2. Thiết kế vỏ mô hình nhà in 3D")
     rb.add_para(
         "Để trình diễn trực quan hệ thống trong không gian gọn gàng, sạch sẽ và an toàn khi vận chuyển bảo vệ đồ án, "
-        "em thiết kế vỏ mô hình ngôi nhà vật liệu nhựa PLA theo nguyên tắc cơ khí lắp mộng tự khóa (mortise-and-tenon) "
-        "hoàn toàn không dùng ốc vít kim loại hay keo dán. Toàn bộ 14 mô-đun điện tử cùng bo mạch PCB Hub trung tâm "
-        "100 × 80 mm được bố trí cố định vào các ngàm gài và khay trượt riêng biệt: khoang kỹ thuật đặt PCB Hub, hai "
-        "mô-đun rơ-le và mạch khuếch đại loa được vây kín tách biệt hoàn toàn với bể nước liền khối của khu vườn tưới "
-        "cây, còn cửa chính sử dụng cơ cấu dẫn động đồng trục trực tiếp với Servo SG90 ở đỉnh khung cửa. Hình 4.5 và "
-        "Hình 4.6 lần lượt thể hiện tổng thể vỏ mô hình nhà lắp mộng và mặt cắt bố trí 14 mô-đun điện tử bên trong."
+        "em thiết kế vỏ mô hình ngôi nhà vật liệu nhựa PLA (nền đế phẳng 280 × 217 mm, không chân kê, 34 mã chi tiết khắc chìm / "
+        "53 mảnh in trên 7 bàn in 220 × 220 mm, tiêu thụ khoảng 499 g PLA) theo nguyên tắc cơ khí lắp mộng tự khóa hoàn toàn "
+        "không dùng ốc vít kim loại hay keo dán. Toàn bộ 14 mô-đun điện tử cùng bo mạch PCB Hub trung tâm 100 × 80 mm được bố trí "
+        "gọn vào các ngàm gài và khay trượt trong đế kỹ thuật, loại bỏ hộp vườn/bể nước in 3D để thay bằng giá bơm 5V và kẹp đầu dò "
+        "YL-69 cắm trực tiếp sang chậu cây ngoài, còn cửa chính dùng cơ cấu dẫn động trực tiếp với Servo SG90 ở đỉnh khung cửa. "
+        "Hình 4.5 và Hình 4.6 lần lượt thể hiện tổng thể vỏ mô hình nhà lắp mộng và mặt cắt bố trí 14 mô-đun điện tử bên trong."
     )
     rb.add_figure(
         diag_dir / "house_3d_assembled_clean.png",

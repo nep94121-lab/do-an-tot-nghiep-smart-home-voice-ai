@@ -179,7 +179,7 @@ def build_chapter_5(
         "linh kiện bảo vệ ngay trên bo gồm các tụ lọc nguồn, diode dập xung 1N4007 cho bơm nước và còi báo động, "
         "đèn LED đỏ D4 kèm R11 220 Ω báo mất kết nối, tầng đệm transistor S8050 cho còi 5V và điện trở định mức khởi động. Hệ thống dây kết nối từ bo mạch trung "
         "tâm tới các module ngoại vi được kiểm tra hình học đạt 40/40 dây có chiều dài không quá 30 cm "
-        "(từ 3,84 cm đến 27,48 cm), giúp bố trí gọn gàng và loại bỏ hoàn toàn bảng cắm thí nghiệm."
+        "(từ 4,00 cm đến 25,26 cm), giúp bố trí gọn gàng và loại bỏ hoàn toàn bảng cắm thí nghiệm."
     )
     rb.add_para(
         "Đi kèm với phần mạch điện tử, bộ vỏ mô hình nhà in 3D bằng nhựa PLA dạng khớp mộng lắp ghép đã được hoàn "
