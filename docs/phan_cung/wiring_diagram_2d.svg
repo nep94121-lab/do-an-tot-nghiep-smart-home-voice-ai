@@ -11,11 +11,11 @@
 <rect x="14.00" y="14.00" width="1172.00" height="797.00" rx="2.0" ry="2.0" fill="none" stroke="#CBD5E1" stroke-width="0.6"/>
 <rect x="16.00" y="16.00" width="1168.00" height="36.00" rx="3.0" ry="3.0" fill="#0F172A" stroke="none" stroke-width="1.0"/>
 <rect x="16.00" y="16.00" width="6.00" height="36.00" rx="1.5" ry="1.5" fill="#0EA5E9" stroke="none" stroke-width="1.0"/>
-<text x="30.00" y="30.93" class="sans" font-size="10.10" font-weight="700" fill="#FFFFFF" text-anchor="start">SMART HOME VOICE AI — PCB-DIRECT 2D WIRING DIAGRAM (HUB DIY v3.1 PCB + ALL PLUG-IN MODULES · ZERO BREADBOARD)</text>
-<text x="30.00" y="44.73" class="sans" font-size="6.55" font-weight="400" fill="#CBD5E1" text-anchor="start">40 Physical Wires (36 Hub J1–J15 + 4 Inter-Module · 40/40 &lt;=30cm: 3.8–27.5cm)  |  On-Board C1–C9 &amp; D1–D2  |  5V/3.3V DC — NO Breadboard · NO Fan · NO AC · NO IR</text>
-<rect x="1002.00" y="22.00" width="174.00" height="24.00" rx="3.0" ry="3.0" fill="#1E293B" stroke="#38BDF8" stroke-width="0.8"/>
-<text x="1089.00" y="32.07" class="mono" font-size="6.10" font-weight="700" fill="#38BDF8" text-anchor="middle">SSOT: hardware/wiring_contract.py</text>
-<text x="1089.00" y="41.40" class="sans" font-size="5.60" font-weight="400" fill="#E2E8F0" text-anchor="middle">KiCad 100×80mm v3.1  |  NodeMCU v2</text>
+<text x="30.00" y="30.80" class="sans" font-size="9.70" font-weight="700" fill="#FFFFFF" text-anchor="start">SMART HOME VOICE AI — DEMO 2 (SMALL24) 2D WIRING DIAGRAM (PCB HUB DIY v3.1 + D4/R11 · ZERO BREADBOARD)</text>
+<text x="30.00" y="44.66" class="sans" font-size="6.35" font-weight="400" fill="#CBD5E1" text-anchor="start">40 Wires (36 Hub J1–J15 + 4 Inter-Module · 4.00–25.26 cm, Total 568.50 cm, 40/40 &lt;=30cm) | Flat Base 280×217mm · 0 Garden Box · NO Fan/AC/IR</text>
+<rect x="998.00" y="22.00" width="178.00" height="24.00" rx="3.0" ry="3.0" fill="#1E293B" stroke="#38BDF8" stroke-width="0.8"/>
+<text x="1087.00" y="32.04" class="mono" font-size="6.00" font-weight="700" fill="#38BDF8" text-anchor="middle">Demo 2: 280×217mm · 0 Feet</text>
+<text x="1087.00" y="41.40" class="sans" font-size="5.60" font-weight="400" fill="#E2E8F0" text-anchor="middle">KiCad 100×80mm v3.1 | 53 FP</text>
 <rect x="339.00" y="231.00" width="480.00" height="354.00" rx="7.0" ry="7.0" fill="#CBD5E1" stroke="none" stroke-width="1.0"/>
 <rect x="336.00" y="228.00" width="480.00" height="354.00" rx="7.0" ry="7.0" fill="#ECFDF5" stroke="#065F46" stroke-width="2.0"/>
 <rect x="340.00" y="232.00" width="472.00" height="346.00" rx="5.0" ry="5.0" fill="none" stroke="#A7F3D0" stroke-width="0.7"/>
@@ -268,8 +268,8 @@
 <rect x="24.70" y="80.00" width="146.60" height="6.00" fill="#CCFBF1" stroke="none" stroke-width="1.0"/>
 <line x1="24.00" y1="86.00" x2="172.00" y2="86.00" stroke="#0F766E" stroke-width="0.9" stroke-linecap="round"/>
 <text x="31.00" y="73.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">YL-69 Soil Fork Probe</text>
-<text x="31.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">Resistive 2-Prong  ·  60×20×1.6 mm</text>
-<text x="31.00" y="97.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">2-Wire Pair → LM393</text>
+<text x="31.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">SUP19 Vertical Clip · Right  ·  60×20×1.6 mm</text>
+<text x="31.00" y="97.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">0 Garden Box · 2W → LM393</text>
 <rect x="34.00" y="107.00" width="46.00" height="7.50" rx="2.0" ry="2.0" fill="#0D9488" stroke="#115E59" stroke-width="0.7"/>
 <rect x="34.00" y="122.00" width="46.00" height="7.50" rx="2.0" ry="2.0" fill="#0D9488" stroke="#115E59" stroke-width="0.7"/>
 <rect x="76.00" y="105.00" width="13.00" height="27.00" rx="2.0" ry="2.0" fill="#115E59" stroke="none" stroke-width="1.0"/>
@@ -283,7 +283,7 @@
 <rect x="206.70" y="80.00" width="226.60" height="6.00" fill="#DCFCE7" stroke="none" stroke-width="1.0"/>
 <line x1="206.00" y1="86.00" x2="434.00" y2="86.00" stroke="#15803D" stroke-width="0.9" stroke-linecap="round"/>
 <text x="213.00" y="73.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">LM393 Soil Comparator</text>
-<text x="213.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">Analog Soil Breakout  ·  32×14×12.1 mm</text>
+<text x="213.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">SUP14B Floor Tray · Right Base  ·  32×14×12.0 mm</text>
 <rect x="380.50" y="90.00" width="48.50" height="12.00" rx="3.0" ry="3.0" fill="#FEE2E2" stroke="#B91C1C" stroke-width="0.6"/>
 <text x="404.75" y="97.84" class="sans" font-size="5.40" font-weight="700" fill="#B91C1C" text-anchor="middle">3.3V ONLY!</text>
 <text x="213.00" y="97.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">AO: &lt;40% ON / &gt;=70% OFF</text>
@@ -310,7 +310,7 @@
 <rect x="446.70" y="80.00" width="150.60" height="6.00" fill="#DBEAFE" stroke="none" stroke-width="1.0"/>
 <line x1="446.00" y1="86.00" x2="598.00" y2="86.00" stroke="#2563EB" stroke-width="0.9" stroke-linecap="round"/>
 <text x="453.00" y="73.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">DHT11 Temp &amp; Humidity</text>
-<text x="453.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">3-Pin Breakout · 3.3V  ·  28×14×7.1 mm</text>
+<text x="453.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">House P06 (SUP12) · 3.3V  ·  28×14×7.1 mm</text>
 <text x="453.00" y="97.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">R3 10kΩ Pull-Up on Hub</text>
 <circle cx="482.00" cy="164.00" r="3.60" fill="#DC2626" stroke="#0F172A" stroke-width="0.9"/>
 <text x="482.00" y="155.27" class="mono" font-size="5.20" font-weight="700" fill="#0F172A" text-anchor="middle">VCC(+)</text>
@@ -327,8 +327,8 @@
 <rect x="610.70" y="80.00" width="146.60" height="6.00" fill="#FEF9C3" stroke="none" stroke-width="1.0"/>
 <line x1="610.00" y1="86.00" x2="758.00" y2="86.00" stroke="#CA8A04" stroke-width="0.9" stroke-linecap="round"/>
 <text x="617.00" y="73.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">5mm LED — Living Room</text>
-<text x="617.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">Active-HIGH · R1 220Ω  ·  Ø5.8×8.6 mm</text>
-<text x="617.00" y="97.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">D0 (GPIO16) · Living Light</text>
+<text x="617.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">House P06 (SUP17) · R1 220Ω  ·  Ø5.8×8.6 mm</text>
+<text x="617.00" y="97.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">D0 (GPIO16) · Active-HIGH</text>
 <circle cx="652.00" cy="164.00" r="3.60" fill="#EAB308" stroke="#854D0E" stroke-width="0.9"/>
 <text x="652.00" y="155.27" class="mono" font-size="5.20" font-weight="700" fill="#0F172A" text-anchor="middle">Anode(+)</text>
 <text x="652.00" y="147.13" class="mono" font-size="4.80" font-weight="400" fill="#475569" text-anchor="middle">W06</text>
@@ -341,7 +341,7 @@
 <rect x="770.70" y="80.00" width="172.60" height="6.00" fill="#F3E8FF" stroke="none" stroke-width="1.0"/>
 <line x1="770.00" y1="86.00" x2="944.00" y2="86.00" stroke="#9333EA" stroke-width="0.9" stroke-linecap="round"/>
 <text x="777.00" y="73.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">5mm LED — Bedroom</text>
-<text x="777.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">Active-LOW (Boot-Safe)  ·  Ø5.8×8.6 mm</text>
+<text x="777.00" y="82.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">House P06 (SUP17) · Boot-Safe  ·  Ø5.8×8.6 mm</text>
 <rect x="890.50" y="90.00" width="48.50" height="12.00" rx="3.0" ry="3.0" fill="#F3E8FF" stroke="#6B21A8" stroke-width="0.6"/>
 <text x="914.75" y="97.84" class="sans" font-size="5.40" font-weight="700" fill="#6B21A8" text-anchor="middle">ACTIVE-LOW</text>
 <text x="777.00" y="97.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">R2 220Ω + R7 10kΩ Hub</text>
@@ -355,28 +355,28 @@
 <rect x="956.00" y="62.00" width="220.00" height="20.00" rx="6.0" ry="6.0" fill="#FEF3C7" stroke="#D97706" stroke-width="1.1"/>
 <rect x="957.00" y="76.00" width="218.00" height="6.00" fill="#FEF3C7" stroke="none" stroke-width="1.0"/>
 <line x1="956.00" y1="82.00" x2="1176.00" y2="82.00" stroke="#D97706" stroke-width="0.9" stroke-linecap="round"/>
-<text x="1066.00" y="74.24" class="sans" font-size="6.60" font-weight="700" fill="#92400E" text-anchor="middle">BOOT-SAFETY &amp; PROTECTION NOTES</text>
-<text x="963.00" y="91.78" class="sans" font-size="5.25" font-weight="400" fill="#1E293B" text-anchor="start">• SD3 (GPIO10): D4 Red LED + R11 220Ω (DIO)</text>
-<text x="963.00" y="101.98" class="sans" font-size="5.25" font-weight="400" fill="#1E293B" text-anchor="start">• D3 (GPIO0): R4 10k PU; firmware strictly INPUT</text>
-<text x="963.00" y="112.19" class="sans" font-size="5.25" font-weight="400" fill="#1E293B" text-anchor="start">• D4 (GPIO2): Active-LOW + R7 10k pull-up</text>
-<text x="963.00" y="122.38" class="sans" font-size="5.25" font-weight="400" fill="#1E293B" text-anchor="start">• D8 (GPIO15): R10 1k→Q1 S8050 + R9 10k PD</text>
-<text x="963.00" y="132.59" class="sans" font-size="5.25" font-weight="700" fill="#B91C1C" text-anchor="start">• LM393 (J14) &amp; KY-037 (J15): 3.3V ONLY!</text>
-<text x="963.00" y="142.78" class="sans" font-size="5.25" font-weight="700" fill="#B91C1C" text-anchor="start">• PAM8403 BTL: NEVER tie L_OUT- to GND!</text>
-<text x="963.00" y="152.98" class="sans" font-size="5.25" font-weight="400" fill="#1E293B" text-anchor="start">• Pump/Buzz: D1/D2 1N4007 + C1/C2 470µF</text>
-<text x="963.00" y="163.18" class="sans" font-size="5.25" font-weight="400" fill="#1E293B" text-anchor="start">• On-Board: C8 100nF(+3V3), C9 100µF(AMP)</text>
-<text x="963.00" y="173.38" class="sans" font-size="5.25" font-weight="700" fill="#B91C1C" text-anchor="start">• PCB-Direct: NO Breadboard · NO Fan/AC/IR</text>
+<text x="1066.00" y="74.21" class="sans" font-size="6.50" font-weight="700" fill="#92400E" text-anchor="middle">DEMO 2 &amp; BOOT-SAFETY NOTES</text>
+<text x="962.00" y="91.72" class="sans" font-size="5.05" font-weight="400" fill="#1E293B" text-anchor="start">• Demo 2: 280×217 flat base (0 feet, 0 garden box)</text>
+<text x="962.00" y="101.92" class="sans" font-size="5.05" font-weight="400" fill="#1E293B" text-anchor="start">• House top (268×100×135) · Packed Tech Base bot</text>
+<text x="962.00" y="112.12" class="sans" font-size="5.05" font-weight="400" fill="#1E293B" text-anchor="start">• SD3 (GPIO10): D4 Red LED + R11 220Ω (DIO)</text>
+<text x="962.00" y="122.32" class="sans" font-size="5.05" font-weight="400" fill="#1E293B" text-anchor="start">• D3 (GPIO0): R4 10k PU; D4 (G2): Act-LO + R7 10k</text>
+<text x="962.00" y="132.52" class="sans" font-size="5.05" font-weight="400" fill="#1E293B" text-anchor="start">• D8 (GPIO15): R10 1k→Q1 S8050 + R9 10k PD</text>
+<text x="962.00" y="142.72" class="sans" font-size="5.05" font-weight="700" fill="#B91C1C" text-anchor="start">• LM393 (J14) &amp; KY-037 (J15): 3.3V ONLY!</text>
+<text x="962.00" y="152.92" class="sans" font-size="5.05" font-weight="700" fill="#B91C1C" text-anchor="start">• PAM8403 BTL: NEVER tie L_OUT- to GND!</text>
+<text x="962.00" y="163.12" class="sans" font-size="5.05" font-weight="400" fill="#1E293B" text-anchor="start">• On-Board: C1–C9 (incl. C8/C9), D1/D2 1N4007</text>
+<text x="962.00" y="173.32" class="sans" font-size="5.05" font-weight="700" fill="#B91C1C" text-anchor="start">• 40 wires 4.00–25.26cm (568.5cm) · NO Fan/AC/IR</text>
 <rect x="26.00" y="216.20" width="228.00" height="122.00" rx="6.0" ry="6.0" fill="#E2E8F0" stroke="none" stroke-width="1.0"/>
 <rect x="24.00" y="214.00" width="228.00" height="122.00" rx="6.0" ry="6.0" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.4"/>
 <rect x="24.00" y="214.00" width="228.00" height="24.00" rx="6.0" ry="6.0" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.2"/>
 <rect x="24.70" y="232.00" width="226.60" height="6.00" fill="#E0F2FE" stroke="none" stroke-width="1.0"/>
 <line x1="24.00" y1="238.00" x2="252.00" y2="238.00" stroke="#0284C7" stroke-width="0.9" stroke-linecap="round"/>
 <text x="31.00" y="225.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">Mini Submersible Pump (3–6V)</text>
-<text x="31.00" y="234.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">Garden Pump · Switched +5V  ·  45×24×33 mm</text>
+<text x="31.00" y="234.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">SUP15B Cradle (0 Water Tank)  ·  45×24×33 mm</text>
 <rect x="202.35" y="242.00" width="44.65" height="12.00" rx="3.0" ry="3.0" fill="#FEE2E2" stroke="#B91C1C" stroke-width="0.6"/>
 <text x="224.67" y="249.84" class="sans" font-size="5.40" font-weight="700" fill="#B91C1C" text-anchor="middle">D1 1N4007</text>
 <text x="31.00" y="249.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">Switched via Relay 1 (J8→J2)</text>
-<text x="32.00" y="265.82" class="sans" font-size="5.35" font-weight="400" fill="#334155" text-anchor="start">• Nozzle OD 7.5mm · 6/8mm silicone tube</text>
-<text x="32.00" y="277.82" class="sans" font-size="5.35" font-weight="400" fill="#334155" text-anchor="start">• Hub D1 1N4007 flyback + C2 470µF</text>
+<text x="32.00" y="265.80" class="sans" font-size="5.30" font-weight="400" fill="#334155" text-anchor="start">• Right Tech Base · Dia 10mm tube exit slot</text>
+<text x="32.00" y="277.80" class="sans" font-size="5.30" font-weight="400" fill="#334155" text-anchor="start">• Hub D1 1N4007 flyback + C2 470µF</text>
 <circle cx="252.00" cy="306.00" r="3.60" fill="#DC2626" stroke="#0F172A" stroke-width="0.9"/>
 <text x="245.00" y="307.87" class="mono" font-size="5.50" font-weight="700" fill="#0F172A" text-anchor="end">Pump + (W15)</text>
 <circle cx="252.00" cy="324.00" r="3.60" fill="#18181B" stroke="#0F172A" stroke-width="0.9"/>
@@ -387,12 +387,12 @@
 <rect x="24.70" y="392.00" width="226.60" height="6.00" fill="#FEE2E2" stroke="none" stroke-width="1.0"/>
 <line x1="24.00" y1="398.00" x2="252.00" y2="398.00" stroke="#DC2626" stroke-width="0.9" stroke-linecap="round"/>
 <text x="31.00" y="385.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">External 5V 2A Power Supply</text>
-<text x="31.00" y="394.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">DC-005 + Screw Breakout  ·  34×22×16 mm</text>
+<text x="31.00" y="394.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">DC-022 on Single-Piece P15  ·  206×44mm Fascia</text>
 <rect x="206.20" y="402.00" width="40.80" height="12.00" rx="3.0" ry="3.0" fill="#FEE2E2" stroke="#991B1B" stroke-width="0.6"/>
 <text x="226.60" y="409.84" class="sans" font-size="5.40" font-weight="700" fill="#991B1B" text-anchor="middle">5V DC 2A</text>
-<text x="31.00" y="409.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">Feeds Hub J1 (5.08mm Phoenix)</text>
+<text x="31.00" y="409.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">SUP16 Collar → Hub J1 (5.08mm)</text>
 <text x="32.00" y="423.82" class="sans" font-size="5.35" font-weight="400" fill="#334155" text-anchor="start">• Main +5V rail: NodeMCU VIN, SG90,</text>
-<text x="32.00" y="435.82" class="sans" font-size="5.35" font-weight="400" fill="#334155" text-anchor="start">  Relays 1 &amp; 2, Pump, PAM8403 Amp</text>
+<text x="32.00" y="435.82" class="sans" font-size="5.35" font-weight="400" fill="#334155" text-anchor="start">  Dual Relays SUP07, Pump, PAM8403</text>
 <circle cx="252.00" cy="452.00" r="3.60" fill="#DC2626" stroke="#0F172A" stroke-width="0.9"/>
 <text x="245.00" y="453.89" class="mono" font-size="5.55" font-weight="700" fill="#0F172A" text-anchor="end">+5V (W01)</text>
 <circle cx="252.00" cy="472.00" r="3.60" fill="#18181B" stroke="#0F172A" stroke-width="0.9"/>
@@ -446,8 +446,8 @@
 <rect x="956.70" y="214.00" width="218.60" height="6.00" fill="#FFEDD5" stroke="none" stroke-width="1.0"/>
 <line x1="956.00" y1="220.00" x2="1176.00" y2="220.00" stroke="#EA580C" stroke-width="0.9" stroke-linecap="round"/>
 <text x="963.00" y="207.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">SG90 Micro Servo (Main Door)</text>
-<text x="963.00" y="216.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">50Hz PWM · 0° Closed / 90° Open  ·  22.8×12.2×22.5 mm</text>
-<text x="963.00" y="231.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">Decoupled by Hub C1 470µF</text>
+<text x="963.00" y="216.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">1:1 Coaxial (73,120.5) · P07/SUP11  ·  22.8×12.2×22.5 mm</text>
+<text x="963.00" y="231.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">0°/90° · Decoupled Hub C1 470µF</text>
 <circle cx="956.00" cy="246.00" r="3.60" fill="#EA580C" stroke="#0F172A" stroke-width="0.9"/>
 <text x="963.00" y="247.84" class="mono" font-size="5.40" font-weight="700" fill="#0F172A" text-anchor="start">(W03) PWM (Orange)</text>
 <circle cx="956.00" cy="262.00" r="3.60" fill="#DC2626" stroke="#0F172A" stroke-width="0.9"/>
@@ -460,7 +460,7 @@
 <rect x="956.70" y="324.00" width="218.60" height="6.00" fill="#FEF9C3" stroke="none" stroke-width="1.0"/>
 <line x1="956.00" y1="330.00" x2="1176.00" y2="330.00" stroke="#CA8A04" stroke-width="0.9" stroke-linecap="round"/>
 <text x="963.00" y="317.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">KY-037 / KY-038 Sound Sensor</text>
-<text x="963.00" y="326.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">ECM-9767 Mic + LM393  ·  35×15×13.1 mm</text>
+<text x="963.00" y="326.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">House P05 (SUP13) · LM393  ·  35×15×13.1 mm</text>
 <rect x="1122.50" y="334.00" width="48.50" height="12.00" rx="3.0" ry="3.0" fill="#FEE2E2" stroke="#B91C1C" stroke-width="0.6"/>
 <text x="1146.75" y="341.84" class="sans" font-size="5.40" font-weight="700" fill="#B91C1C" text-anchor="middle">3.3V ONLY!</text>
 <text x="963.00" y="341.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">RISING IRQ &gt;=400ms Debounce</text>
@@ -479,8 +479,8 @@
 <rect x="956.00" y="428.00" width="220.00" height="24.00" rx="6.0" ry="6.0" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.2"/>
 <rect x="956.70" y="446.00" width="218.60" height="6.00" fill="#DBEAFE" stroke="none" stroke-width="1.0"/>
 <line x1="956.00" y1="452.00" x2="1176.00" y2="452.00" stroke="#2563EB" stroke-width="0.9" stroke-linecap="round"/>
-<text x="963.00" y="439.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">Relay 1 — Blue 5V 1-ch (Pump)</text>
-<text x="963.00" y="448.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">Songle SRD-05VDC · Active-HIGH  ·  50×26×18.5 mm</text>
+<text x="963.00" y="439.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">Relay 1 — Blue 5V (SUP07 Rear)</text>
+<text x="963.00" y="448.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">Side-by-Side Dual Caddy (2mm div)  ·  50×26×18.5 mm</text>
 <rect x="1134.05" y="456.00" width="36.95" height="12.00" rx="3.0" ry="3.0" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="0.6"/>
 <text x="1152.52" y="463.84" class="sans" font-size="5.40" font-weight="700" fill="#1D4ED8" text-anchor="middle">J7 + J8</text>
 <text x="963.00" y="463.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">Switches +5V → PUMP_5V</text>
@@ -507,7 +507,7 @@
 <rect x="956.70" y="604.00" width="218.60" height="6.00" fill="#FEE2E2" stroke="none" stroke-width="1.0"/>
 <line x1="956.00" y1="610.00" x2="1176.00" y2="610.00" stroke="#DC2626" stroke-width="0.9" stroke-linecap="round"/>
 <text x="963.00" y="597.08" class="sans" font-size="7.60" font-weight="700" fill="#0F172A" text-anchor="start">Active 5V Buzzer (TMB12A05)</text>
-<text x="963.00" y="606.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">Alarm Siren · Active-HIGH (D8)  ·  Ø12.0×9.5 mm</text>
+<text x="963.00" y="606.14" class="sans" font-size="5.70" font-weight="400" fill="#334155" text-anchor="start">House P05 Pillar (SUP18) · D8  ·  Ø12.0×9.5 mm</text>
 <rect x="1114.80" y="614.00" width="56.20" height="12.00" rx="3.0" ry="3.0" fill="#FEF3C7" stroke="#92400E" stroke-width="0.6"/>
 <text x="1142.90" y="621.84" class="sans" font-size="5.40" font-weight="700" fill="#92400E" text-anchor="middle">Q1+R9/R10+D2</text>
 <text x="963.00" y="621.70" class="sans" font-size="5.60" font-weight="400" fill="#475569" text-anchor="start">Low-side Q1 S8050 + R9 10k PD</text>
@@ -520,8 +520,8 @@
 <rect x="326.00" y="772.00" width="308.00" height="26.00" rx="6.0" ry="6.0" fill="#FEE2E2" stroke="#DC2626" stroke-width="1.2"/>
 <rect x="326.70" y="772.00" width="306.60" height="6.00" fill="#FEE2E2" stroke="none" stroke-width="1.0"/>
 <line x1="326.00" y1="772.00" x2="634.00" y2="772.00" stroke="#DC2626" stroke-width="0.9" stroke-linecap="round"/>
-<text x="333.00" y="783.55" class="sans" font-size="7.50" font-weight="700" fill="#0F172A" text-anchor="start">Relay 2 — Red Opto 5V (Speaker Amp)</text>
-<text x="333.00" y="793.10" class="sans" font-size="5.60" font-weight="400" fill="#334155" text-anchor="start">SRD-05VDC + PC817 Opto · Manual Switch Only  ·  50×26×18.5 mm</text>
+<text x="333.00" y="783.55" class="sans" font-size="7.50" font-weight="700" fill="#0F172A" text-anchor="start">Relay 2 — Red Opto 5V (SUP07 Front Bay)</text>
+<text x="333.00" y="793.10" class="sans" font-size="5.60" font-weight="400" fill="#334155" text-anchor="start">Side-by-Side w/ RLY1 · Manual Switch Only  ·  50×26×18.5 mm</text>
 <rect x="579.50" y="756.00" width="48.50" height="12.50" rx="3.0" ry="3.0" fill="#FEE2E2" stroke="#991B1B" stroke-width="0.7"/>
 <text x="603.75" y="764.04" class="sans" font-size="5.40" font-weight="700" fill="#991B1B" text-anchor="middle">JUMPER = H</text>
 <line x1="486.00" y1="690.00" x2="486.00" y2="766.00" stroke="#CBD5E1" stroke-width="0.8" stroke-linecap="round" stroke-dasharray="3,2"/>
@@ -552,7 +552,7 @@
 <rect x="650.00" y="772.00" width="260.00" height="26.00" rx="6.0" ry="6.0" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.2"/>
 <rect x="650.70" y="772.00" width="258.60" height="6.00" fill="#CCFBF1" stroke="none" stroke-width="1.0"/>
 <line x1="650.00" y1="772.00" x2="910.00" y2="772.00" stroke="#0F766E" stroke-width="0.9" stroke-linecap="round"/>
-<text x="657.00" y="783.55" class="sans" font-size="7.50" font-weight="700" fill="#0F172A" text-anchor="start">PAM8403 Mini Audio Amplifier</text>
+<text x="657.00" y="783.55" class="sans" font-size="7.50" font-weight="700" fill="#0F172A" text-anchor="start">PAM8403 Audio Amp (SUP08 Tray)</text>
 <text x="657.00" y="793.10" class="sans" font-size="5.60" font-weight="400" fill="#334155" text-anchor="start">3W Class-D BTL · Switched 5V  ·  21×18×3.1 mm</text>
 <rect x="851.65" y="756.00" width="52.35" height="12.50" rx="3.0" ry="3.0" fill="#FEF3C7" stroke="#92400E" stroke-width="0.7"/>
 <text x="877.82" y="764.04" class="sans" font-size="5.40" font-weight="700" fill="#92400E" text-anchor="middle">CLASS-D BTL</text>
@@ -589,8 +589,8 @@
 <rect x="956.00" y="772.00" width="220.00" height="26.00" rx="6.0" ry="6.0" fill="#FEF3C7" stroke="#78350F" stroke-width="1.2"/>
 <rect x="956.70" y="772.00" width="218.60" height="6.00" fill="#FEF3C7" stroke="none" stroke-width="1.0"/>
 <line x1="956.00" y1="772.00" x2="1176.00" y2="772.00" stroke="#78350F" stroke-width="0.9" stroke-linecap="round"/>
-<text x="963.00" y="783.55" class="sans" font-size="7.50" font-weight="700" fill="#0F172A" text-anchor="start">Mini Speaker (28mm 8Ω 0.5W)</text>
-<text x="963.00" y="793.10" class="sans" font-size="5.60" font-weight="400" fill="#334155" text-anchor="start">PUI Audio AS02808MR-R  ·  Ø28.0×5.2 mm</text>
+<text x="963.00" y="783.55" class="sans" font-size="7.50" font-weight="700" fill="#0F172A" text-anchor="start">Mini Speaker (P15 Fascia SUP09)</text>
+<text x="963.00" y="793.10" class="sans" font-size="5.60" font-weight="400" fill="#334155" text-anchor="start">PUI AS02808MR-R · 8Ω 0.5W  ·  Ø28.0×5.2 mm</text>
 <circle cx="1134.00" cy="725.00" r="22.00" fill="#F1F5F9" stroke="#475569" stroke-width="1.2"/>
 <circle cx="1134.00" cy="725.00" r="13.00" fill="#CBD5E1" stroke="#64748B" stroke-width="0.8"/>
 <circle cx="1134.00" cy="725.00" r="5.50" fill="#334155" stroke="none" stroke-width="1.0"/>
@@ -600,208 +600,208 @@
 <text x="963.00" y="725.87" class="mono" font-size="5.50" font-weight="700" fill="#0F172A" text-anchor="start">(W29) SPK -</text>
 <rect x="964.00" y="748.00" width="138.00" height="17.00" rx="3.0" ry="3.0" fill="#FEE2E2" stroke="#DC2626" stroke-width="0.9"/>
 <text x="1033.00" y="758.32" class="sans" font-size="5.35" font-weight="700" fill="#991B1B" text-anchor="middle">BTL: NEVER TIE SPK- TO GND!</text>
-<g class="pcb-wire" data-wire-id="W01" data-module-id="psu_5v" data-hub-ref="J1" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="9.58" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W01" data-module-id="psu_5v" data-hub-ref="J1" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="4.23" data-std-cm="10">
 <path d="M 349.50 448.50 L 301.57 448.50 Q 300.00 448.50 300.00 450.07 L 300.00 450.43 Q 300.00 452.00 298.43 452.00 L 252.00 452.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 349.50 448.50 L 301.57 448.50 Q 300.00 448.50 300.00 450.07 L 300.00 450.43 Q 300.00 452.00 298.43 452.00 L 252.00 452.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 349.50 448.50 L 301.57 448.50 Q 300.00 448.50 300.00 450.07 L 300.00 450.43 Q 300.00 452.00 298.43 452.00 L 252.00 452.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W02" data-module-id="psu_5v" data-hub-ref="J1" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="9.10" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W02" data-module-id="psu_5v" data-hub-ref="J1" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="4.00" data-std-cm="10">
 <path d="M 349.50 464.50 L 293.38 464.50 Q 290.00 464.50 290.00 467.88 L 290.00 468.62 Q 290.00 472.00 286.62 472.00 L 252.00 472.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 349.50 464.50 L 293.38 464.50 Q 290.00 464.50 290.00 467.88 L 290.00 468.62 Q 290.00 472.00 286.62 472.00 L 252.00 472.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 349.50 464.50 L 293.38 464.50 Q 290.00 464.50 290.00 467.88 L 290.00 468.62 Q 290.00 472.00 286.62 472.00 L 252.00 472.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W15" data-module-id="pump_unit" data-hub-ref="J2" data-hub-pin="1" data-net="PUMP_5V" data-color="Red" data-length-cm="26.45" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W15" data-module-id="pump_unit" data-hub-ref="J2" data-hub-pin="1" data-net="PUMP_5V" data-color="Red" data-length-cm="23.23" data-std-cm="30">
 <path d="M 349.50 316.50 L 304.73 316.50 Q 300.00 316.50 300.00 311.77 L 300.00 310.73 Q 300.00 306.00 295.27 306.00 L 252.00 306.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 349.50 316.50 L 304.73 316.50 Q 300.00 316.50 300.00 311.77 L 300.00 310.73 Q 300.00 306.00 295.27 306.00 L 252.00 306.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 349.50 316.50 L 304.73 316.50 Q 300.00 316.50 300.00 311.77 L 300.00 310.73 Q 300.00 306.00 295.27 306.00 L 252.00 306.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W16" data-module-id="pump_unit" data-hub-ref="J2" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="26.22" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W16" data-module-id="pump_unit" data-hub-ref="J2" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="23.39" data-std-cm="30">
 <path d="M 349.50 332.50 L 293.82 332.50 Q 290.00 332.50 290.00 328.68 L 290.00 327.82 Q 290.00 324.00 286.18 324.00 L 252.00 324.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 349.50 332.50 L 293.82 332.50 Q 290.00 332.50 290.00 328.68 L 290.00 327.82 Q 290.00 324.00 286.18 324.00 L 252.00 324.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 349.50 332.50 L 293.82 332.50 Q 290.00 332.50 290.00 328.68 L 290.00 327.82 Q 290.00 324.00 286.18 324.00 L 252.00 324.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W33" data-module-id="soil_lm393" data-hub-ref="J14" data-hub-pin="1" data-net="+3V3" data-color="Red" data-length-cm="26.36" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W33" data-module-id="soil_lm393" data-hub-ref="J14" data-hub-pin="1" data-net="+3V3" data-color="Red" data-length-cm="21.90" data-std-cm="30">
 <path d="M 388.00 241.50 L 388.00 196.00 Q 388.00 190.00 382.00 190.00 L 344.00 190.00 Q 338.00 190.00 338.00 184.00 L 338.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 388.00 241.50 L 388.00 196.00 Q 388.00 190.00 382.00 190.00 L 344.00 190.00 Q 338.00 190.00 338.00 184.00 L 338.00 164.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 388.00 241.50 L 388.00 196.00 Q 388.00 190.00 382.00 190.00 L 344.00 190.00 Q 338.00 190.00 338.00 184.00 L 338.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W34" data-module-id="soil_lm393" data-hub-ref="J14" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="26.36" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W34" data-module-id="soil_lm393" data-hub-ref="J14" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="21.38" data-std-cm="30">
 <path d="M 408.00 241.50 L 408.00 204.00 Q 408.00 198.00 402.00 198.00 L 382.00 198.00 Q 376.00 198.00 376.00 192.00 L 376.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 408.00 241.50 L 408.00 204.00 Q 408.00 198.00 402.00 198.00 L 382.00 198.00 Q 376.00 198.00 376.00 192.00 L 376.00 164.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 408.00 241.50 L 408.00 204.00 Q 408.00 198.00 402.00 198.00 L 382.00 198.00 Q 376.00 198.00 376.00 192.00 L 376.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W35" data-module-id="soil_lm393" data-hub-ref="J14" data-hub-pin="3" data-net="A0_SOIL" data-color="Green" data-length-cm="26.36" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W35" data-module-id="soil_lm393" data-hub-ref="J14" data-hub-pin="3" data-net="A0_SOIL" data-color="Green" data-length-cm="20.89" data-std-cm="30">
 <path d="M 428.00 241.50 L 428.00 212.00 Q 428.00 206.00 422.00 206.00 L 420.00 206.00 Q 414.00 206.00 414.00 200.00 L 414.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 428.00 241.50 L 428.00 212.00 Q 428.00 206.00 422.00 206.00 L 420.00 206.00 Q 414.00 206.00 414.00 200.00 L 414.00 164.00" fill="none" stroke="#16A34A" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 428.00 241.50 L 428.00 212.00 Q 428.00 206.00 422.00 206.00 L 420.00 206.00 Q 414.00 206.00 414.00 200.00 L 414.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W36" data-module-id="soil_probe" data-hub-ref="LM393" data-hub-pin="P1" data-net="SOIL_PROBE_A" data-color="Yellow" data-length-cm="13.82" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W36" data-module-id="soil_probe" data-hub-ref="LM393" data-hub-pin="P1" data-net="SOIL_PROBE_A" data-color="Yellow" data-length-cm="5.80" data-std-cm="10">
 <path d="M 206.00 111.00 L 172.00 111.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 206.00 111.00 L 172.00 111.00" fill="none" stroke="#854D0E" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 206.00 111.00 L 172.00 111.00" fill="none" stroke="#EAB308" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 206.00 111.00 L 172.00 111.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W37" data-module-id="soil_probe" data-hub-ref="LM393" data-hub-pin="P2" data-net="SOIL_PROBE_B" data-color="Orange" data-length-cm="13.40" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W37" data-module-id="soil_probe" data-hub-ref="LM393" data-hub-pin="P2" data-net="SOIL_PROBE_B" data-color="Orange" data-length-cm="5.80" data-std-cm="10">
 <path d="M 206.00 127.00 L 172.00 127.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 206.00 127.00 L 172.00 127.00" fill="none" stroke="#EA580C" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 206.00 127.00 L 172.00 127.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W30" data-module-id="dht11_sensor" data-hub-ref="J13" data-hub-pin="1" data-net="+3V3" data-color="Red" data-length-cm="19.15" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W30" data-module-id="dht11_sensor" data-hub-ref="J13" data-hub-pin="1" data-net="+3V3" data-color="Red" data-length-cm="16.66" data-std-cm="20">
 <path d="M 500.00 241.50 L 500.00 198.00 Q 500.00 192.00 494.00 192.00 L 488.00 192.00 Q 482.00 192.00 482.00 186.00 L 482.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 500.00 241.50 L 500.00 198.00 Q 500.00 192.00 494.00 192.00 L 488.00 192.00 Q 482.00 192.00 482.00 186.00 L 482.00 164.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 500.00 241.50 L 500.00 198.00 Q 500.00 192.00 494.00 192.00 L 488.00 192.00 Q 482.00 192.00 482.00 186.00 L 482.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W31" data-module-id="dht11_sensor" data-hub-ref="J13" data-hub-pin="2" data-net="D2_DHT11" data-color="Blue" data-length-cm="19.59" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W31" data-module-id="dht11_sensor" data-hub-ref="J13" data-hub-pin="2" data-net="D2_DHT11" data-color="Blue" data-length-cm="17.16" data-std-cm="20">
 <path d="M 520.00 241.50 L 520.00 199.90 Q 520.00 199.00 520.90 199.00 L 521.10 199.00 Q 522.00 199.00 522.00 198.10 L 522.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 520.00 241.50 L 520.00 199.90 Q 520.00 199.00 520.90 199.00 L 521.10 199.00 Q 522.00 199.00 522.00 198.10 L 522.00 164.00" fill="none" stroke="#2563EB" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 520.00 241.50 L 520.00 199.90 Q 520.00 199.00 520.90 199.00 L 521.10 199.00 Q 522.00 199.00 522.00 198.10 L 522.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W32" data-module-id="dht11_sensor" data-hub-ref="J13" data-hub-pin="3" data-net="GND" data-color="Black" data-length-cm="20.05" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W32" data-module-id="dht11_sensor" data-hub-ref="J13" data-hub-pin="3" data-net="GND" data-color="Black" data-length-cm="17.67" data-std-cm="20">
 <path d="M 540.00 241.50 L 540.00 212.00 Q 540.00 206.00 546.00 206.00 L 556.00 206.00 Q 562.00 206.00 562.00 200.00 L 562.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 540.00 241.50 L 540.00 212.00 Q 540.00 206.00 546.00 206.00 L 556.00 206.00 Q 562.00 206.00 562.00 200.00 L 562.00 164.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 540.00 241.50 L 540.00 212.00 Q 540.00 206.00 546.00 206.00 L 556.00 206.00 Q 562.00 206.00 562.00 200.00 L 562.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W06" data-module-id="led_living" data-hub-ref="J4" data-hub-pin="1" data-net="LED_LR_A" data-color="Yellow" data-length-cm="21.16" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W06" data-module-id="led_living" data-hub-ref="J4" data-hub-pin="1" data-net="LED_LR_A" data-color="Yellow" data-length-cm="20.78" data-std-cm="30">
 <path d="M 639.00 241.50 L 639.00 199.85 Q 639.00 194.00 644.85 194.00 L 646.15 194.00 Q 652.00 194.00 652.00 188.15 L 652.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 639.00 241.50 L 639.00 199.85 Q 639.00 194.00 644.85 194.00 L 646.15 194.00 Q 652.00 194.00 652.00 188.15 L 652.00 164.00" fill="none" stroke="#854D0E" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 639.00 241.50 L 639.00 199.85 Q 639.00 194.00 644.85 194.00 L 646.15 194.00 Q 652.00 194.00 652.00 188.15 L 652.00 164.00" fill="none" stroke="#EAB308" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 639.00 241.50 L 639.00 199.85 Q 639.00 194.00 644.85 194.00 L 646.15 194.00 Q 652.00 194.00 652.00 188.15 L 652.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W07" data-module-id="led_living" data-hub-ref="J4" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="20.72" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W07" data-module-id="led_living" data-hub-ref="J4" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="20.25" data-std-cm="30">
 <path d="M 661.00 241.50 L 661.00 210.00 Q 661.00 204.00 667.00 204.00 L 708.00 204.00 Q 714.00 204.00 714.00 198.00 L 714.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 661.00 241.50 L 661.00 210.00 Q 661.00 204.00 667.00 204.00 L 708.00 204.00 Q 714.00 204.00 714.00 198.00 L 714.00 164.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 661.00 241.50 L 661.00 210.00 Q 661.00 204.00 667.00 204.00 L 708.00 204.00 Q 714.00 204.00 714.00 198.00 L 714.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W08" data-module-id="led_bedroom" data-hub-ref="J5" data-hub-pin="1" data-net="LED_BR_A" data-color="Purple" data-length-cm="27.48" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W08" data-module-id="led_bedroom" data-hub-ref="J5" data-hub-pin="1" data-net="LED_BR_A" data-color="Purple" data-length-cm="25.26" data-std-cm="30">
 <path d="M 737.00 241.50 L 737.00 200.00 Q 737.00 194.00 743.00 194.00 L 816.00 194.00 Q 822.00 194.00 822.00 188.00 L 822.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 737.00 241.50 L 737.00 200.00 Q 737.00 194.00 743.00 194.00 L 816.00 194.00 Q 822.00 194.00 822.00 188.00 L 822.00 164.00" fill="none" stroke="#9333EA" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 737.00 241.50 L 737.00 200.00 Q 737.00 194.00 743.00 194.00 L 816.00 194.00 Q 822.00 194.00 822.00 188.00 L 822.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W09" data-module-id="led_bedroom" data-hub-ref="J5" data-hub-pin="2" data-net="D4_LED_BR" data-color="White" data-length-cm="27.45" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W09" data-module-id="led_bedroom" data-hub-ref="J5" data-hub-pin="2" data-net="D4_LED_BR" data-color="White" data-length-cm="25.12" data-std-cm="30">
 <path d="M 759.00 241.50 L 759.00 210.00 Q 759.00 204.00 765.00 204.00 L 886.00 204.00 Q 892.00 204.00 892.00 198.00 L 892.00 164.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 759.00 241.50 L 759.00 210.00 Q 759.00 204.00 765.00 204.00 L 886.00 204.00 Q 892.00 204.00 892.00 198.00 L 892.00 164.00" fill="none" stroke="#334155" stroke-width="3.45" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 759.00 241.50 L 759.00 210.00 Q 759.00 204.00 765.00 204.00 L 886.00 204.00 Q 892.00 204.00 892.00 198.00 L 892.00 164.00" fill="none" stroke="#F8FAFC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 759.00 241.50 L 759.00 210.00 Q 759.00 204.00 765.00 204.00 L 886.00 204.00 Q 892.00 204.00 892.00 198.00 L 892.00 164.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W03" data-module-id="sg90_servo" data-hub-ref="J3" data-hub-pin="1" data-net="D1_SERVO" data-color="Orange" data-length-cm="18.24" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W03" data-module-id="sg90_servo" data-hub-ref="J3" data-hub-pin="1" data-net="D1_SERVO" data-color="Orange" data-length-cm="15.70" data-std-cm="20">
 <path d="M 802.50 304.25 L 848.00 304.25 Q 854.00 304.25 854.00 298.25 L 854.00 252.00 Q 854.00 246.00 860.00 246.00 L 956.00 246.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 304.25 L 848.00 304.25 Q 854.00 304.25 854.00 298.25 L 854.00 252.00 Q 854.00 246.00 860.00 246.00 L 956.00 246.00" fill="none" stroke="#EA580C" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 304.25 L 848.00 304.25 Q 854.00 304.25 854.00 298.25 L 854.00 252.00 Q 854.00 246.00 860.00 246.00 L 956.00 246.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W04" data-module-id="sg90_servo" data-hub-ref="J3" data-hub-pin="2" data-net="+5V" data-color="Red" data-length-cm="18.28" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W04" data-module-id="sg90_servo" data-hub-ref="J3" data-hub-pin="2" data-net="+5V" data-color="Red" data-length-cm="15.72" data-std-cm="20">
 <path d="M 802.50 317.75 L 858.00 317.75 Q 864.00 317.75 864.00 311.75 L 864.00 268.00 Q 864.00 262.00 870.00 262.00 L 956.00 262.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 317.75 L 858.00 317.75 Q 864.00 317.75 864.00 311.75 L 864.00 268.00 Q 864.00 262.00 870.00 262.00 L 956.00 262.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 317.75 L 858.00 317.75 Q 864.00 317.75 864.00 311.75 L 864.00 268.00 Q 864.00 262.00 870.00 262.00 L 956.00 262.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W05" data-module-id="sg90_servo" data-hub-ref="J3" data-hub-pin="3" data-net="GND" data-color="Black" data-length-cm="18.35" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W05" data-module-id="sg90_servo" data-hub-ref="J3" data-hub-pin="3" data-net="GND" data-color="Black" data-length-cm="15.77" data-std-cm="20">
 <path d="M 802.50 331.25 L 868.00 331.25 Q 874.00 331.25 874.00 325.25 L 874.00 284.00 Q 874.00 278.00 880.00 278.00 L 956.00 278.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 331.25 L 868.00 331.25 Q 874.00 331.25 874.00 325.25 L 874.00 284.00 Q 874.00 278.00 880.00 278.00 L 956.00 278.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 331.25 L 868.00 331.25 Q 874.00 331.25 874.00 325.25 L 874.00 284.00 Q 874.00 278.00 880.00 278.00 L 956.00 278.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W38" data-module-id="ky037_sound" data-hub-ref="J15" data-hub-pin="1" data-net="+3V3" data-color="Red" data-length-cm="11.22" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W38" data-module-id="ky037_sound" data-hub-ref="J15" data-hub-pin="1" data-net="+3V3" data-color="Red" data-length-cm="8.65" data-std-cm="10">
 <path d="M 802.50 374.25 L 848.00 374.25 Q 854.00 374.25 854.00 368.25 L 854.00 362.00 Q 854.00 356.00 860.00 356.00 L 956.00 356.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 374.25 L 848.00 374.25 Q 854.00 374.25 854.00 368.25 L 854.00 362.00 Q 854.00 356.00 860.00 356.00 L 956.00 356.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 374.25 L 848.00 374.25 Q 854.00 374.25 854.00 368.25 L 854.00 362.00 Q 854.00 356.00 860.00 356.00 L 956.00 356.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W39" data-module-id="ky037_sound" data-hub-ref="J15" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="11.49" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W39" data-module-id="ky037_sound" data-hub-ref="J15" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="9.18" data-std-cm="10">
 <path d="M 802.50 387.75 L 858.00 387.75 Q 864.00 387.75 864.00 381.75 L 864.00 378.00 Q 864.00 372.00 870.00 372.00 L 956.00 372.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 387.75 L 858.00 387.75 Q 864.00 387.75 864.00 381.75 L 864.00 378.00 Q 864.00 372.00 870.00 372.00 L 956.00 372.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 387.75 L 858.00 387.75 Q 864.00 387.75 864.00 381.75 L 864.00 378.00 Q 864.00 372.00 870.00 372.00 L 956.00 372.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W40" data-module-id="ky037_sound" data-hub-ref="J15" data-hub-pin="3" data-net="D5_MIC_DO" data-color="Yellow" data-length-cm="11.80" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W40" data-module-id="ky037_sound" data-hub-ref="J15" data-hub-pin="3" data-net="D5_MIC_DO" data-color="Yellow" data-length-cm="9.72" data-std-cm="10">
 <path d="M 802.50 401.25 L 868.04 401.25 Q 874.00 401.25 874.00 395.29 L 874.00 393.96 Q 874.00 388.00 879.96 388.00 L 956.00 388.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 401.25 L 868.04 401.25 Q 874.00 401.25 874.00 395.29 L 874.00 393.96 Q 874.00 388.00 879.96 388.00 L 956.00 388.00" fill="none" stroke="#854D0E" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 401.25 L 868.04 401.25 Q 874.00 401.25 874.00 395.29 L 874.00 393.96 Q 874.00 388.00 879.96 388.00 L 956.00 388.00" fill="none" stroke="#EAB308" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 401.25 L 868.04 401.25 Q 874.00 401.25 874.00 395.29 L 874.00 393.96 Q 874.00 388.00 879.96 388.00 L 956.00 388.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W10" data-module-id="relay1_pump" data-hub-ref="J7" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="7.89" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W10" data-module-id="relay1_pump" data-hub-ref="J7" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="5.57" data-std-cm="10">
 <path d="M 802.50 444.25 L 868.00 444.25 Q 874.00 444.25 874.00 450.25 L 874.00 472.00 Q 874.00 478.00 880.00 478.00 L 956.00 478.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 444.25 L 868.00 444.25 Q 874.00 444.25 874.00 450.25 L 874.00 472.00 Q 874.00 478.00 880.00 478.00 L 956.00 478.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 444.25 L 868.00 444.25 Q 874.00 444.25 874.00 450.25 L 874.00 472.00 Q 874.00 478.00 880.00 478.00 L 956.00 478.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W11" data-module-id="relay1_pump" data-hub-ref="J7" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="7.89" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W11" data-module-id="relay1_pump" data-hub-ref="J7" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="5.57" data-std-cm="10">
 <path d="M 802.50 457.75 L 858.00 457.75 Q 864.00 457.75 864.00 463.75 L 864.00 486.00 Q 864.00 492.00 870.00 492.00 L 956.00 492.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 457.75 L 858.00 457.75 Q 864.00 457.75 864.00 463.75 L 864.00 486.00 Q 864.00 492.00 870.00 492.00 L 956.00 492.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 457.75 L 858.00 457.75 Q 864.00 457.75 864.00 463.75 L 864.00 486.00 Q 864.00 492.00 870.00 492.00 L 956.00 492.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W12" data-module-id="relay1_pump" data-hub-ref="J7" data-hub-pin="3" data-net="D6_RLY1_PUMP" data-color="Green" data-length-cm="7.89" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W12" data-module-id="relay1_pump" data-hub-ref="J7" data-hub-pin="3" data-net="D6_RLY1_PUMP" data-color="Green" data-length-cm="5.57" data-std-cm="10">
 <path d="M 802.50 471.25 L 848.00 471.25 Q 854.00 471.25 854.00 477.25 L 854.00 500.00 Q 854.00 506.00 860.00 506.00 L 956.00 506.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 471.25 L 848.00 471.25 Q 854.00 471.25 854.00 477.25 L 854.00 500.00 Q 854.00 506.00 860.00 506.00 L 956.00 506.00" fill="none" stroke="#16A34A" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 471.25 L 848.00 471.25 Q 854.00 471.25 854.00 477.25 L 854.00 500.00 Q 854.00 506.00 860.00 506.00 L 956.00 506.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W17" data-module-id="buzzer_alarm" data-hub-ref="J6" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="25.41" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W17" data-module-id="buzzer_alarm" data-hub-ref="J6" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="22.48" data-std-cm="30">
 <path d="M 802.50 516.50 L 858.00 516.50 Q 864.00 516.50 864.00 522.50 L 864.00 626.00 Q 864.00 632.00 870.00 632.00 L 956.00 632.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 516.50 L 858.00 516.50 Q 864.00 516.50 864.00 522.50 L 864.00 626.00 Q 864.00 632.00 870.00 632.00 L 956.00 632.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 516.50 L 858.00 516.50 Q 864.00 516.50 864.00 522.50 L 864.00 626.00 Q 864.00 632.00 870.00 632.00 L 956.00 632.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W18" data-module-id="buzzer_alarm" data-hub-ref="J6" data-hub-pin="2" data-net="BUZZ_K" data-color="Orange" data-length-cm="25.81" data-std-cm="30">
+<g class="pcb-wire" data-wire-id="W18" data-module-id="buzzer_alarm" data-hub-ref="J6" data-hub-pin="2" data-net="BUZZ_K" data-color="Orange" data-length-cm="23.26" data-std-cm="30">
 <path d="M 802.50 530.50 L 848.00 530.50 Q 854.00 530.50 854.00 536.50 L 854.00 640.00 Q 854.00 646.00 860.00 646.00 L 956.00 646.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 802.50 530.50 L 848.00 530.50 Q 854.00 530.50 854.00 536.50 L 854.00 640.00 Q 854.00 646.00 860.00 646.00 L 956.00 646.00" fill="none" stroke="#EA580C" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 802.50 530.50 L 848.00 530.50 Q 854.00 530.50 854.00 536.50 L 854.00 640.00 Q 854.00 646.00 860.00 646.00 L 956.00 646.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W19" data-module-id="relay2_speaker" data-hub-ref="J9" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="6.26" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W19" data-module-id="relay2_speaker" data-hub-ref="J9" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="4.49" data-std-cm="10">
 <path d="M 431.00 568.50 L 431.00 604.00 Q 431.00 610.00 425.00 610.00 L 362.00 610.00 Q 356.00 610.00 356.00 616.00 L 356.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 431.00 568.50 L 431.00 604.00 Q 431.00 610.00 425.00 610.00 L 362.00 610.00 Q 356.00 610.00 356.00 616.00 L 356.00 682.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 431.00 568.50 L 431.00 604.00 Q 431.00 610.00 425.00 610.00 L 362.00 610.00 Q 356.00 610.00 356.00 616.00 L 356.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W20" data-module-id="relay2_speaker" data-hub-ref="J9" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="6.26" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W20" data-module-id="relay2_speaker" data-hub-ref="J9" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="4.49" data-std-cm="10">
 <path d="M 450.00 568.50 L 450.00 614.00 Q 450.00 620.00 444.00 620.00 L 432.00 620.00 Q 426.00 620.00 426.00 626.00 L 426.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 450.00 568.50 L 450.00 614.00 Q 450.00 620.00 444.00 620.00 L 432.00 620.00 Q 426.00 620.00 426.00 626.00 L 426.00 682.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 450.00 568.50 L 450.00 614.00 Q 450.00 620.00 444.00 620.00 L 432.00 620.00 Q 426.00 620.00 426.00 626.00 L 426.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W21" data-module-id="relay2_speaker" data-hub-ref="J9" data-hub-pin="3" data-net="D7_RLY2_AMP" data-color="Cyan" data-length-cm="6.26" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W21" data-module-id="relay2_speaker" data-hub-ref="J9" data-hub-pin="3" data-net="D7_RLY2_AMP" data-color="Cyan" data-length-cm="4.49" data-std-cm="10">
 <path d="M 469.00 568.50 L 469.00 627.75 Q 469.00 630.00 466.75 630.00 L 466.25 630.00 Q 464.00 630.00 464.00 632.25 L 464.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 469.00 568.50 L 469.00 627.75 Q 469.00 630.00 466.75 630.00 L 466.25 630.00 Q 464.00 630.00 464.00 632.25 L 464.00 682.00" fill="none" stroke="#0891B2" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 469.00 568.50 L 469.00 627.75 Q 469.00 630.00 466.75 630.00 L 466.25 630.00 Q 464.00 630.00 464.00 632.25 L 464.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W22" data-module-id="relay2_speaker" data-hub-ref="J10" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="18.75" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W22" data-module-id="relay2_speaker" data-hub-ref="J10" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="16.60" data-std-cm="20">
 <path d="M 537.00 568.50 L 537.00 608.00 Q 537.00 614.00 531.00 614.00 L 518.00 614.00 Q 512.00 614.00 512.00 620.00 L 512.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 537.00 568.50 L 537.00 608.00 Q 537.00 614.00 531.00 614.00 L 518.00 614.00 Q 512.00 614.00 512.00 620.00 L 512.00 682.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 537.00 568.50 L 537.00 608.00 Q 537.00 614.00 531.00 614.00 L 518.00 614.00 Q 512.00 614.00 512.00 620.00 L 512.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W23" data-module-id="relay2_speaker" data-hub-ref="J10" data-hub-pin="2" data-net="AMP_5V" data-color="Orange" data-length-cm="18.53" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W23" data-module-id="relay2_speaker" data-hub-ref="J10" data-hub-pin="2" data-net="AMP_5V" data-color="Orange" data-length-cm="16.44" data-std-cm="20">
 <path d="M 559.00 568.50 L 559.00 622.65 Q 559.00 624.00 557.65 624.00 L 557.35 624.00 Q 556.00 624.00 556.00 625.35 L 556.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 559.00 568.50 L 559.00 622.65 Q 559.00 624.00 557.65 624.00 L 557.35 624.00 Q 556.00 624.00 556.00 625.35 L 556.00 682.00" fill="none" stroke="#EA580C" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 559.00 568.50 L 559.00 622.65 Q 559.00 624.00 557.65 624.00 L 557.35 624.00 Q 556.00 624.00 556.00 625.35 L 556.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W24" data-module-id="pam8403_amp" data-hub-ref="J11" data-hub-pin="1" data-net="AMP_5V" data-color="Red" data-length-cm="15.71" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W24" data-module-id="pam8403_amp" data-hub-ref="J11" data-hub-pin="1" data-net="AMP_5V" data-color="Red" data-length-cm="18.82" data-std-cm="20">
 <path d="M 639.00 568.50 L 639.00 608.00 Q 639.00 614.00 645.00 614.00 L 670.00 614.00 Q 676.00 614.00 676.00 620.00 L 676.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 639.00 568.50 L 639.00 608.00 Q 639.00 614.00 645.00 614.00 L 670.00 614.00 Q 676.00 614.00 676.00 620.00 L 676.00 682.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 639.00 568.50 L 639.00 608.00 Q 639.00 614.00 645.00 614.00 L 670.00 614.00 Q 676.00 614.00 676.00 620.00 L 676.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W25" data-module-id="pam8403_amp" data-hub-ref="J11" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="15.76" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W25" data-module-id="pam8403_amp" data-hub-ref="J11" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="18.88" data-std-cm="20">
 <path d="M 661.00 568.50 L 661.00 618.00 Q 661.00 624.00 667.00 624.00 L 712.00 624.00 Q 718.00 624.00 718.00 630.00 L 718.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 661.00 568.50 L 661.00 618.00 Q 661.00 624.00 667.00 624.00 L 712.00 624.00 Q 718.00 624.00 718.00 630.00 L 718.00 682.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 661.00 568.50 L 661.00 618.00 Q 661.00 624.00 667.00 624.00 L 712.00 624.00 Q 718.00 624.00 718.00 630.00 L 718.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W26" data-module-id="pam8403_amp" data-hub-ref="J12" data-hub-pin="1" data-net="AUD_OUT" data-color="White" data-length-cm="13.08" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W26" data-module-id="pam8403_amp" data-hub-ref="J12" data-hub-pin="1" data-net="AUD_OUT" data-color="White" data-length-cm="15.97" data-std-cm="20">
 <path d="M 737.00 568.50 L 737.00 608.00 Q 737.00 614.00 743.00 614.00 L 760.00 614.00 Q 766.00 614.00 766.00 620.00 L 766.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 737.00 568.50 L 737.00 608.00 Q 737.00 614.00 743.00 614.00 L 760.00 614.00 Q 766.00 614.00 766.00 620.00 L 766.00 682.00" fill="none" stroke="#334155" stroke-width="3.45" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 737.00 568.50 L 737.00 608.00 Q 737.00 614.00 743.00 614.00 L 760.00 614.00 Q 766.00 614.00 766.00 620.00 L 766.00 682.00" fill="none" stroke="#F8FAFC" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 737.00 568.50 L 737.00 608.00 Q 737.00 614.00 743.00 614.00 L 760.00 614.00 Q 766.00 614.00 766.00 620.00 L 766.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W27" data-module-id="pam8403_amp" data-hub-ref="J12" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="13.13" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W27" data-module-id="pam8403_amp" data-hub-ref="J12" data-hub-pin="2" data-net="GND" data-color="Black" data-length-cm="16.02" data-std-cm="20">
 <path d="M 759.00 568.50 L 759.00 618.00 Q 759.00 624.00 765.00 624.00 L 800.00 624.00 Q 806.00 624.00 806.00 630.00 L 806.00 682.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 759.00 568.50 L 759.00 618.00 Q 759.00 624.00 765.00 624.00 L 800.00 624.00 Q 806.00 624.00 806.00 630.00 L 806.00 682.00" fill="none" stroke="#18181B" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 759.00 568.50 L 759.00 618.00 Q 759.00 624.00 765.00 624.00 L 800.00 624.00 Q 806.00 624.00 806.00 630.00 L 806.00 682.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W28" data-module-id="speaker_mini" data-hub-ref="PAM8403" data-hub-pin="L_OUT+" data-net="SPK_BTL_P" data-color="Yellow" data-length-cm="4.04" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W28" data-module-id="speaker_mini" data-hub-ref="PAM8403" data-hub-pin="L_OUT+" data-net="SPK_BTL_P" data-color="Yellow" data-length-cm="5.92" data-std-cm="10">
 <path d="M 910.00 706.00 L 956.00 706.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 910.00 706.00 L 956.00 706.00" fill="none" stroke="#854D0E" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 910.00 706.00 L 956.00 706.00" fill="none" stroke="#EAB308" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 910.00 706.00 L 956.00 706.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W29" data-module-id="speaker_mini" data-hub-ref="PAM8403" data-hub-pin="L_OUT-" data-net="SPK_BTL_N" data-color="Brown" data-length-cm="3.84" data-std-cm="10">
+<g class="pcb-wire" data-wire-id="W29" data-module-id="speaker_mini" data-hub-ref="PAM8403" data-hub-pin="L_OUT-" data-net="SPK_BTL_N" data-color="Brown" data-length-cm="4.72" data-std-cm="10">
 <path d="M 910.00 724.00 L 956.00 724.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 910.00 724.00 L 956.00 724.00" fill="none" stroke="#78350F" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 910.00 724.00 L 956.00 724.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W13" data-module-id="relay1_pump" data-hub-ref="J8" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="17.91" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W13" data-module-id="relay1_pump" data-hub-ref="J8" data-hub-pin="1" data-net="+5V" data-color="Red" data-length-cm="15.46" data-std-cm="20">
 <path d="M 418.50 319.50 L 407.00 319.50 Q 401.00 319.50 401.00 325.50 L 401.00 652.00 Q 401.00 658.00 407.00 658.00 L 898.00 658.00 Q 904.00 658.00 904.00 652.00 L 904.00 538.00 Q 904.00 532.00 910.00 532.00 L 956.00 532.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 418.50 319.50 L 407.00 319.50 Q 401.00 319.50 401.00 325.50 L 401.00 652.00 Q 401.00 658.00 407.00 658.00 L 898.00 658.00 Q 904.00 658.00 904.00 652.00 L 904.00 538.00 Q 904.00 532.00 910.00 532.00 L 956.00 532.00" fill="none" stroke="#DC2626" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="pcb-wire-hit" d="M 418.50 319.50 L 407.00 319.50 Q 401.00 319.50 401.00 325.50 L 401.00 652.00 Q 401.00 658.00 407.00 658.00 L 898.00 658.00 Q 904.00 658.00 904.00 652.00 L 904.00 538.00 Q 904.00 532.00 910.00 532.00 L 956.00 532.00" fill="none" stroke="transparent" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
-<g class="pcb-wire" data-wire-id="W14" data-module-id="relay1_pump" data-hub-ref="J8" data-hub-pin="2" data-net="PUMP_5V" data-color="Yellow" data-length-cm="17.94" data-std-cm="20">
+<g class="pcb-wire" data-wire-id="W14" data-module-id="relay1_pump" data-hub-ref="J8" data-hub-pin="2" data-net="PUMP_5V" data-color="Yellow" data-length-cm="15.49" data-std-cm="20">
 <path d="M 418.50 334.50 L 412.18 334.50 Q 407.00 334.50 407.00 339.68 L 407.00 662.00 Q 407.00 668.00 413.00 668.00 L 910.00 668.00 Q 916.00 668.00 916.00 662.00 L 916.00 554.00 Q 916.00 548.00 922.00 548.00 L 956.00 548.00" fill="none" stroke="#FFFFFF" stroke-width="4.65" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 418.50 334.50 L 412.18 334.50 Q 407.00 334.50 407.00 339.68 L 407.00 662.00 Q 407.00 668.00 413.00 668.00 L 910.00 668.00 Q 916.00 668.00 916.00 662.00 L 916.00 554.00 Q 916.00 548.00 922.00 548.00 L 956.00 548.00" fill="none" stroke="#854D0E" stroke-width="2.85" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 418.50 334.50 L 412.18 334.50 Q 407.00 334.50 407.00 339.68 L 407.00 662.00 Q 407.00 668.00 413.00 668.00 L 910.00 668.00 Q 916.00 668.00 916.00 662.00 L 916.00 554.00 Q 916.00 548.00 922.00 548.00 L 956.00 548.00" fill="none" stroke="#EAB308" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "source": "hardware/wiring_contract.py",
-  "contract_sha256": "a6760548a11c696dfbdcdd2d5c027ba192cde7c3e17e361265fae505f777e138",
+  "contract_sha256": "dbc9ee92c9bf08c6f78067fdce33605100ed866417fdfa6676c135cec1c7f91e",
   "counts": {
     "wires": 40,
     "hub_wires": 36,
@@ -21,21 +21,22 @@
     "slack_factor": 1.18,
     "max_allowed_cm": 30.0,
     "pcb_center_house_mm": [
-      122.0,
-      104.0,
-      19.8
+      94.0,
+      54.5,
+      10.8
     ],
+    "model_variant": "Demo 2 (SMALL24 / FINAL25)",
     "total_wires": 40,
-    "min_length_cm": 3.84,
-    "max_length_cm": 27.48,
-    "total_length_cm": 654.99,
-    "total_standard_cm": 820,
+    "min_length_cm": 4.0,
+    "max_length_cm": 25.26,
+    "total_length_cm": 568.5,
+    "total_standard_cm": 760,
     "all_within_30cm": true,
     "flagged_over_30cm": [],
     "counts_by_standard_cm": {
-      "10": 10,
-      "20": 18,
-      "30": 12
+      "10": 15,
+      "20": 14,
+      "30": 11
     },
     "purchasing_groups": [
       {
@@ -45,8 +46,13 @@
       },
       {
         "std_cm": 10,
+        "connector_type": "Dupont 1x2 F-F",
+        "qty": 2
+      },
+      {
+        "std_cm": 10,
         "connector_type": "Dupont 1x3 F-F",
-        "qty": 6
+        "qty": 9
       },
       {
         "std_cm": 10,
@@ -56,12 +62,12 @@
       {
         "std_cm": 20,
         "connector_type": "Dupont 1x2 F-F",
-        "qty": 6
+        "qty": 4
       },
       {
         "std_cm": 20,
         "connector_type": "Dupont 1x3 F-F",
-        "qty": 5
+        "qty": 3
       },
       {
         "std_cm": 20,
@@ -86,7 +92,7 @@
       {
         "std_cm": 30,
         "connector_type": "Dupont 1x3 F-F",
-        "qty": 4
+        "qty": 3
       },
       {
         "std_cm": 30,
@@ -895,88 +901,88 @@
       "fw_ref": "esp8266_smarthome.ino:15-16",
       "notes": "Main +5V rail; on-board C1/C2 (470uF 16V) + C3 (100nF) bulk decoupling + D3 power LED",
       "power_gnd_note_vi": "Ngõ vào nguồn chính +5V 2A từ giắc DC-022 (mặt nạ P15 + khóa giữ dây SUP16) vào cầu đấu vít J1 trên PCB Hub (lọc bằng C1/C2 470µF 16V, C3 100nF), cấp cho VIN NodeMCU, Servo J3, Còi J6 và hai nhánh ngõ ra đóng cắt qua rơ-le (J8→J2 Bơm, J10→J11 Loa PAM8403).",
-      "instruction_vi": "Cắm trực tiếp từ chân J1.1 (PWR_5V_IN) trên PCB Hub tới chân +5V của Nguồn 5V 2A / Giắc DC-022 → J1 (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~9.58 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J1.1 (PWR_5V_IN) trên PCB Hub tới chân +5V của Nguồn 5V 2A / Giắc DC-022 → J1 (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~4.23 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "power",
       "house3d_wire_key": "power",
-      "length_cm": 9.58,
-      "straight_cm": 7.63,
-      "routed_cm": 8.12,
+      "length_cm": 4.23,
+      "straight_cm": 3.26,
+      "routed_cm": 3.58,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay left power channel (J1 -> DC-022)",
       "waypoints_house_mm": [
         [
-          76.4,
-          90.5,
-          27.1
+          48.4,
+          41.0,
+          18.1
         ],
         [
-          64.4,
-          90.5,
-          27.1
-        ],
-        [
-          38.0,
-          48.0,
-          22.0
+          38.4,
+          41.0,
+          18.1
         ],
         [
           30.0,
-          30.0,
+          37.0,
+          20.0
+        ],
+        [
+          22.0,
+          23.0,
           24.5
         ]
       ],
       "waypoints_threejs": [
         [
-          -3.165,
-          0.6775,
-          3.6125
+          -2.29,
+          0.4525,
+          1.6875
         ],
         [
-          -3.345,
-          0.6775,
-          3.6125
+          -2.445,
+          0.4525,
+          1.6875
         ],
         [
-          -3.4188,
-          0.6763,
-          3.6237
+          -2.5073,
+          0.4545,
+          1.692
         ],
         [
-          -3.4798,
-          0.672,
-          3.6575
+          -2.5668,
+          0.461,
+          1.7052
         ],
         [
-          -3.528,
-          0.6653,
-          3.714
+          -2.624,
+          0.4715,
+          1.7275
         ],
         [
-          -4.0208,
-          0.5703,
-          4.5072
+          -2.666,
+          0.481,
+          1.7475
         ],
         [
-          -4.0875,
-          0.5617,
-          4.6205
+          -2.7178,
+          0.4945,
+          1.7785
         ],
         [
-          -4.149,
-          0.5633,
-          4.7363
+          -2.7608,
+          0.5093,
+          1.8183
         ],
         [
-          -4.205,
-          0.575,
-          4.855
+          -2.7955,
+          0.5255,
+          1.867
         ],
         [
-          -4.325,
+          -2.95,
           0.6125,
-          5.125
+          2.1375
         ]
       ]
     },
@@ -1007,88 +1013,88 @@
       "fw_ref": "esp8266_smarthome.ino:15-16",
       "notes": "Common system ground reference shared with NodeMCU and all modules",
       "power_gnd_note_vi": "Dây Mass chung (GND) từ giắc nguồn DC-022 vào J1.2 trên PCB Hub, làm chuẩn Mass chung cho NodeMCU v2 Amica và toàn bộ 14 mô-đun (kể cả ngõ ra đóng cắt J2/J11).",
-      "instruction_vi": "Cắm trực tiếp từ chân J1.2 (PWR_5V_IN) trên PCB Hub tới chân GND của Nguồn 5V 2A / Giắc DC-022 → J1 (nối về GND (U1.10/14, U2.7/14), Ground) bằng dây màu Đen (chiều dài thực tế ~9.10 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J1.2 (PWR_5V_IN) trên PCB Hub tới chân GND của Nguồn 5V 2A / Giắc DC-022 → J1 (nối về GND (U1.10/14, U2.7/14), Ground) bằng dây màu Đen (chiều dài thực tế ~4.00 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "power",
       "house3d_wire_key": "power",
-      "length_cm": 9.1,
-      "straight_cm": 7.27,
-      "routed_cm": 7.71,
+      "length_cm": 4.0,
+      "straight_cm": 2.94,
+      "routed_cm": 3.39,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay left power channel (J1 -> DC-022)",
       "waypoints_house_mm": [
         [
-          76.4,
-          85.42,
-          27.1
+          48.4,
+          35.92,
+          18.1
         ],
         [
-          64.4,
-          85.42,
-          27.1
-        ],
-        [
-          38.0,
-          48.0,
-          22.0
+          38.4,
+          35.92,
+          18.1
         ],
         [
           30.0,
-          30.0,
+          37.0,
+          20.0
+        ],
+        [
+          22.0,
+          23.0,
           19.5
         ]
       ],
       "waypoints_threejs": [
         [
-          -3.165,
-          0.6775,
-          3.7395
+          -2.29,
+          0.4525,
+          1.8145
         ],
         [
-          -3.345,
-          0.6775,
-          3.7395
+          -2.4533,
+          0.4525,
+          1.8145
         ],
         [
-          -3.4193,
-          0.676,
-          3.7502
+          -2.5108,
+          0.4545,
+          1.8133
         ],
         [
-          -3.4823,
-          0.6715,
-          3.7828
+          -2.5678,
+          0.461,
+          1.8098
         ],
         [
-          -3.5337,
-          0.6643,
-          3.837
+          -2.624,
+          0.4715,
+          1.8038
         ],
         [
-          -4.0112,
-          0.572,
-          4.5138
+          -2.666,
+          0.481,
+          1.7983
         ],
         [
-          -4.0833,
-          0.557,
-          4.6233
+          -2.7175,
+          0.4912,
+          1.8008
         ],
         [
-          -4.148,
-          0.5413,
-          4.737
+          -2.7598,
+          0.4968,
+          1.8223
         ],
         [
-          -4.205,
-          0.525,
-          4.855
+          -2.793,
+          0.4973,
+          1.8628
         ],
         [
-          -4.325,
+          -2.95,
           0.4875,
-          5.125
+          2.1375
         ]
       ]
     },
@@ -1119,113 +1125,113 @@
       "fw_ref": "esp8266_smarthome.ino:56",
       "notes": "50Hz PWM control: 0 deg closed / 90 deg open (main_door)",
       "power_gnd_note_vi": "Tín hiệu PWM 50Hz điều khiển Servo SG90 lắp đồng tâm trên đỉnh bản lề cửa chính (kệ P07 + đai gài SUP11 + khớp ngàm tay đòn SUP10B + bản lề mộng SUP10, 0° đóng / 90° mở vào phòng khách, dây đi qua lỗ Cable_Servo_D1).",
-      "instruction_vi": "Cắm trực tiếp từ chân J3.1 (SERVO_D1) trên PCB Hub tới chân PWM (Orange) của Động cơ Servo SG90 (Cửa chính D1 · Đồng tâm) (nối về D1 (U2.2), GPIO5) bằng dây màu Cam (chiều dài thực tế ~18.24 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J3.1 (SERVO_D1) trên PCB Hub tới chân PWM (Orange) của Động cơ Servo SG90 (Cửa chính D1 · Đồng tâm) (nối về D1 (U2.2), GPIO5) bằng dây màu Cam (chiều dài thực tế ~15.70 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d1_servo",
       "house3d_wire_key": "d1_door",
-      "length_cm": 18.24,
-      "straight_cm": 13.12,
-      "routed_cm": 15.45,
+      "length_cm": 15.7,
+      "straight_cm": 11.39,
+      "routed_cm": 13.3,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây đuôi SG90 sẵn 25 cm (nối thẳng J3, không cần nối dài)",
       "within_30cm": true,
-      "route_channel": "Tech Bay -> P05 Cable_Servo_D1 (X=48, Z=110) -> Coaxial top-jamb SG90",
+      "route_channel": "Tech Bay -> P05 Cable_Servo_D1 (X=44, Z=110) -> Coaxial top-jamb SG90",
       "waypoints_house_mm": [
         [
-          130.0,
-          135.0,
-          34.6
+          102.0,
+          85.5,
+          25.6
         ],
         [
-          90.73,
-          168.0,
-          56.0
+          84.73,
+          98.0,
+          48.0
         ],
         [
-          45.93,
-          188.0,
+          41.93,
+          107.0,
           112.5
         ],
         [
-          45.93,
-          196.5,
+          41.93,
+          115.5,
           113.0
         ],
         [
-          59.5,
-          200.23,
+          55.5,
+          119.23,
           124.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.825,
-          0.865,
-          2.5
+          -0.95,
+          0.64,
+          0.575
         ],
         [
-          -2.6655,
-          1.323,
-          1.7938
+          -1.27,
+          1.0553,
+          0.3433
         ],
         [
-          -2.7573,
-          1.3825,
-          1.7218
+          -1.3443,
+          1.154,
+          0.2958
         ],
         [
-          -2.8443,
-          1.4585,
-          1.6645
+          -1.4183,
+          1.2575,
+          0.2612
         ],
         [
-          -2.9265,
-          1.551,
-          1.6215
+          -1.4915,
+          1.3655,
+          0.2395
         ],
         [
-          -3.8758,
-          2.7483,
-          1.1977
+          -2.405,
+          2.742,
+          0.0473
         ],
         [
-          -3.904,
-          2.7845,
-          1.1758
+          -2.431,
+          2.7818,
+          0.0325
         ],
         [
-          -3.921,
-          2.8075,
-          1.1398
+          -2.4465,
+          2.807,
+          0.0008
         ],
         [
-          -3.9268,
+          -2.4518,
           2.8175,
-          1.09
+          -0.0475
         ],
         [
-          -3.9268,
+          -2.4518,
           2.82,
-          1.0475
+          -0.09
         ],
         [
-          -3.9195,
+          -2.4445,
           2.8285,
-          0.9983
+          -0.1393
         ],
         [
-          -3.898,
+          -2.423,
           2.8478,
-          0.964
+          -0.1735
         ],
         [
-          -3.862,
+          -2.387,
           2.8775,
-          0.9447
+          -0.1928
         ],
         [
-          -3.5875,
+          -2.1125,
           3.1,
-          0.8693
+          -0.2683
         ]
       ]
     },
@@ -1256,113 +1262,113 @@
       "fw_ref": "esp8266_smarthome.ino:56",
       "notes": "+5V servo supply decoupled by on-board C1 470uF 16V",
       "power_gnd_note_vi": "Nguồn chính +5V (đã có tụ lọc C1/C2 470µF 16V và C3 100nF hàn trực tiếp trên PCB Hub).",
-      "instruction_vi": "Cắm trực tiếp từ chân J3.2 (SERVO_D1) trên PCB Hub tới chân VCC (Red) của Động cơ Servo SG90 (Cửa chính D1 · Đồng tâm) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~18.28 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J3.2 (SERVO_D1) trên PCB Hub tới chân VCC (Red) của Động cơ Servo SG90 (Cửa chính D1 · Đồng tâm) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~15.72 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d1_servo",
       "house3d_wire_key": "d1_door",
-      "length_cm": 18.28,
-      "straight_cm": 13.32,
-      "routed_cm": 15.49,
+      "length_cm": 15.72,
+      "straight_cm": 11.54,
+      "routed_cm": 13.32,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây đuôi SG90 sẵn 25 cm (nối thẳng J3, không cần nối dài)",
       "within_30cm": true,
-      "route_channel": "Tech Bay -> P05 Cable_Servo_D1 (X=48, Z=110) -> Coaxial top-jamb SG90",
+      "route_channel": "Tech Bay -> P05 Cable_Servo_D1 (X=44, Z=110) -> Coaxial top-jamb SG90",
       "waypoints_house_mm": [
         [
-          132.54,
-          135.0,
-          34.6
+          104.54,
+          85.5,
+          25.6
         ],
         [
-          92.0,
-          168.0,
-          56.0
+          86.0,
+          98.0,
+          48.0
         ],
         [
-          47.2,
-          188.0,
+          43.2,
+          107.0,
           112.5
         ],
         [
-          47.2,
-          196.5,
+          43.2,
+          115.5,
           113.0
         ],
         [
-          59.5,
-          201.5,
+          55.5,
+          120.5,
           124.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.7615,
-          0.865,
-          2.5
+          -0.8865,
+          0.64,
+          0.575
         ],
         [
-          -2.6315,
-          1.3243,
-          1.7918
+          -1.2328,
+          1.0585,
+          0.3415
         ],
         [
-          -2.7245,
-          1.383,
-          1.721
+          -1.3102,
+          1.1555,
+          0.295
         ],
         [
-          -2.8123,
-          1.4588,
-          1.6643
+          -1.3858,
+          1.2578,
+          0.261
         ],
         [
-          -2.8948,
-          1.551,
-          1.6215
+          -1.4598,
+          1.3655,
+          0.2395
         ],
         [
-          -3.844,
-          2.7483,
-          1.1977
+          -2.3733,
+          2.742,
+          0.0473
         ],
         [
-          -3.8722,
-          2.7845,
-          1.1758
+          -2.3992,
+          2.7818,
+          0.0325
         ],
         [
-          -3.8893,
-          2.8075,
-          1.1398
+          -2.4148,
+          2.807,
+          0.0008
         ],
         [
-          -3.895,
+          -2.42,
           2.8175,
-          1.09
+          -0.0475
         ],
         [
-          -3.895,
+          -2.42,
           2.82,
-          1.0475
+          -0.09
         ],
         [
-          -3.8883,
+          -2.4133,
           2.8288,
-          0.9975
+          -0.14
         ],
         [
-          -3.868,
+          -2.393,
           2.8485,
-          0.961
+          -0.1765
         ],
         [
-          -3.8343,
+          -2.3593,
           2.8793,
-          0.9377
+          -0.1998
         ],
         [
-          -3.5875,
+          -2.1125,
           3.1,
-          0.8375
+          -0.3
         ]
       ]
     },
@@ -1393,113 +1399,113 @@
       "fw_ref": "esp8266_smarthome.ino:56",
       "notes": "Common GND (connects to SG90 brown pigtail wire)",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J3.3 (SERVO_D1) trên PCB Hub tới chân GND (Brown) của Động cơ Servo SG90 (Cửa chính D1 · Đồng tâm) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~18.35 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J3.3 (SERVO_D1) trên PCB Hub tới chân GND (Brown) của Động cơ Servo SG90 (Cửa chính D1 · Đồng tâm) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~15.77 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d1_servo",
       "house3d_wire_key": "d1_door",
-      "length_cm": 18.35,
-      "straight_cm": 13.53,
-      "routed_cm": 15.55,
+      "length_cm": 15.77,
+      "straight_cm": 11.69,
+      "routed_cm": 13.37,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây đuôi SG90 sẵn 25 cm (nối thẳng J3, không cần nối dài)",
       "within_30cm": true,
-      "route_channel": "Tech Bay -> P05 Cable_Servo_D1 (X=48, Z=110) -> Coaxial top-jamb SG90",
+      "route_channel": "Tech Bay -> P05 Cable_Servo_D1 (X=44, Z=110) -> Coaxial top-jamb SG90",
       "waypoints_house_mm": [
         [
-          135.08,
-          135.0,
-          34.6
+          107.08,
+          85.5,
+          25.6
         ],
         [
-          93.27,
-          168.0,
-          56.0
+          87.27,
+          98.0,
+          48.0
         ],
         [
-          48.470000000000006,
-          188.0,
+          44.470000000000006,
+          107.0,
           112.5
         ],
         [
-          48.470000000000006,
-          196.5,
+          44.470000000000006,
+          115.5,
           113.0
         ],
         [
-          59.5,
-          202.77,
+          55.5,
+          121.77,
           124.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.698,
-          0.865,
-          2.5
+          -0.823,
+          0.64,
+          0.575
         ],
         [
-          -2.5975,
-          1.3255,
-          1.79
+          -1.196,
+          1.0617,
+          0.3397
         ],
         [
-          -2.6918,
-          1.3838,
-          1.7203
+          -1.276,
+          1.157,
+          0.2943
         ],
         [
-          -2.7803,
-          1.4588,
-          1.664
+          -1.3535,
+          1.2583,
+          0.2607
         ],
         [
-          -2.863,
-          1.551,
-          1.6215
+          -1.428,
+          1.3655,
+          0.2395
         ],
         [
-          -3.8123,
-          2.7483,
-          1.1977
+          -2.3415,
+          2.742,
+          0.0473
         ],
         [
-          -3.8405,
-          2.7845,
-          1.1758
+          -2.3675,
+          2.7818,
+          0.0325
         ],
         [
-          -3.8575,
-          2.8075,
-          1.1398
+          -2.383,
+          2.807,
+          0.0008
         ],
         [
-          -3.8633,
+          -2.3883,
           2.8175,
-          1.09
+          -0.0475
         ],
         [
-          -3.8633,
+          -2.3883,
           2.82,
-          1.0475
+          -0.09
         ],
         [
-          -3.857,
+          -2.382,
           2.829,
-          0.9968
+          -0.1408
         ],
         [
-          -3.8385,
+          -2.3635,
           2.8493,
-          0.9578
+          -0.1798
         ],
         [
-          -3.8072,
+          -2.3323,
           2.8808,
-          0.9307
+          -0.2067
         ],
         [
-          -3.5875,
+          -2.1125,
           3.1,
-          0.8057
+          -0.3317
         ]
       ]
     },
@@ -1530,113 +1536,113 @@
       "fw_ref": "esp8266_smarthome.ino:89",
       "notes": "Active-HIGH through on-board 220R series resistor R1 (dedicated offline status LED is D4 on SD3/GPIO10)",
       "power_gnd_note_vi": "Đấu Active-HIGH qua điện trở hạn dòng R1 220Ω trên PCB Hub; gắn trên vách giữa P06 bằng vòng giữ SUP17.",
-      "instruction_vi": "Cắm trực tiếp từ chân J4.1 (LED_LR_D0) trên PCB Hub tới chân Anode (+) của Đèn LED 5mm Phòng khách (D0 · J4) (nối về D0 (U2.1) via R1 220R, GPIO16) bằng dây màu Vàng (chiều dài thực tế ~21.16 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J4.1 (LED_LR_D0) trên PCB Hub tới chân Anode (+) của Đèn LED 5mm Phòng khách (D0 · J4) (nối về D0 (U2.1) via R1 220R, GPIO16) bằng dây màu Vàng (chiều dài thực tế ~20.78 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d0_living",
       "house3d_wire_key": "d0_living",
-      "length_cm": 21.16,
-      "straight_cm": 15.85,
-      "routed_cm": 17.93,
+      "length_cm": 20.78,
+      "straight_cm": 15.28,
+      "routed_cm": 17.61,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
-      "route_channel": "P05 open front cutaway (Z=56 above KY037 ledge) -> P06_WALL_MID Living Room chase",
+      "route_channel": "P05 open front cutaway (Z=52) -> P06_WALL_MID Living Room chase",
       "waypoints_house_mm": [
         [
-          112.5,
-          135.0,
-          34.6
+          84.5,
+          85.5,
+          25.6
         ],
         [
-          152.0,
-          178.0,
-          54.0
+          146.0,
+          102.0,
+          46.0
         ],
         [
-          184.0,
-          196.0,
-          56.0
+          182.0,
+          117.0,
+          52.0
         ],
         [
-          194.0,
-          232.0,
-          109.27
+          190.0,
+          145.0,
+          99.27
         ],
         [
-          197.0,
-          232.0,
-          127.27
+          193.0,
+          145.0,
+          115.27
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.2625,
-          0.865,
-          2.5
+          -1.3875,
+          0.64,
+          0.575
         ],
         [
-          -1.4035,
-          1.287,
-          1.5648
+          -0.034,
+          1.089,
+          0.2118
         ],
         [
-          -1.3128,
-          1.3233,
-          1.4763
-        ],
-        [
-          -1.212,
-          1.3478,
-          1.397
-        ],
-        [
-          -1.101,
-          1.361,
-          1.327
-        ],
-        [
-          -0.649,
-          1.389,
-          1.073
-        ],
-        [
-          -0.549,
-          1.4133,
-          1.0063
-        ],
-        [
-          -0.4808,
-          1.4715,
-          0.9367
-        ],
-        [
-          -0.4443,
-          1.5637,
-          0.8643
-        ],
-        [
-          -0.253,
-          2.5823,
+          0.0885,
+          1.1262,
           0.176
         ],
         [
-          -0.2342,
-          2.6852,
-          0.1198
+          0.2107,
+          1.1568,
+          0.1343
         ],
         [
-          -0.2147,
-          2.7953,
-          0.0863
+          0.3325,
+          1.1805,
+          0.0865
         ],
         [
-          -0.195,
-          2.9118,
-          0.075
+          0.8675,
+          1.2695,
+          -0.1365
         ],
         [
-          -0.15,
-          3.1818,
-          0.075
+          0.972,
+          1.3055,
+          -0.19
+        ],
+        [
+          1.0425,
+          1.3723,
+          -0.249
+        ],
+        [
+          1.0788,
+          1.4703,
+          -0.3133
+        ],
+        [
+          1.2265,
+          2.3433,
+          -0.8305
+        ],
+        [
+          1.243,
+          2.438,
+          -0.876
+        ],
+        [
+          1.2608,
+          2.5375,
+          -0.9035
+        ],
+        [
+          1.28,
+          2.6418,
+          -0.9125
+        ],
+        [
+          1.325,
+          2.8818,
+          -0.9125
         ]
       ]
     },
@@ -1667,113 +1673,113 @@
       "fw_ref": "esp8266_smarthome.ino:55",
       "notes": "LED cathode return to common GND",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J4.2 (LED_LR_D0) trên PCB Hub tới chân Cathode (-) của Đèn LED 5mm Phòng khách (D0 · J4) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~20.72 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J4.2 (LED_LR_D0) trên PCB Hub tới chân Cathode (-) của Đèn LED 5mm Phòng khách (D0 · J4) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~20.25 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d0_living",
       "house3d_wire_key": "d0_living",
-      "length_cm": 20.72,
-      "straight_cm": 15.57,
-      "routed_cm": 17.56,
+      "length_cm": 20.25,
+      "straight_cm": 14.95,
+      "routed_cm": 17.16,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
-      "route_channel": "P05 open front cutaway (Z=56 above KY037 ledge) -> P06_WALL_MID Living Room chase",
+      "route_channel": "P05 open front cutaway (Z=52) -> P06_WALL_MID Living Room chase",
       "waypoints_house_mm": [
         [
-          115.04,
-          135.0,
-          34.6
+          87.04,
+          85.5,
+          25.6
         ],
         [
-          152.0,
-          178.0,
-          54.0
+          146.0,
+          102.0,
+          46.0
         ],
         [
-          184.0,
-          196.0,
-          56.0
+          182.0,
+          117.0,
+          52.0
         ],
         [
-          194.0,
-          232.0,
-          106.73
+          190.0,
+          145.0,
+          96.73
         ],
         [
-          197.0,
-          232.0,
-          124.73
+          193.0,
+          145.0,
+          112.73
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.199,
-          0.865,
-          2.5
+          -1.324,
+          0.64,
+          0.575
         ],
         [
-          -1.3982,
-          1.2853,
-          1.5685
+          -0.0328,
+          1.0868,
+          0.2138
         ],
         [
-          -1.3105,
-          1.3225,
-          1.478
+          0.089,
+          1.1253,
+          0.1768
         ],
         [
-          -1.2113,
-          1.3478,
-          1.3975
+          0.2107,
+          1.1565,
+          0.1345
         ],
         [
-          -1.101,
-          1.361,
-          1.327
-        ],
-        [
-          -0.649,
-          1.389,
-          1.073
-        ],
-        [
-          -0.5487,
-          1.413,
-          1.0057
-        ],
-        [
-          -0.4803,
-          1.4703,
-          0.935
-        ],
-        [
-          -0.4433,
-          1.561,
-          0.8608
-        ],
-        [
-          -0.254,
-          2.5213,
-          0.1793
-        ],
-        [
-          -0.2345,
-          2.623,
-          0.1212
-        ],
-        [
-          -0.215,
-          2.732,
+          0.3325,
+          1.1805,
           0.0865
         ],
         [
-          -0.195,
-          2.8483,
-          0.075
+          0.8675,
+          1.2695,
+          -0.1365
         ],
         [
-          -0.15,
-          3.1183,
-          0.075
+          0.9723,
+          1.305,
+          -0.1903
+        ],
+        [
+          1.043,
+          1.371,
+          -0.2507
+        ],
+        [
+          1.08,
+          1.4675,
+          -0.3175
+        ],
+        [
+          1.2255,
+          2.2818,
+          -0.827
+        ],
+        [
+          1.2425,
+          2.3755,
+          -0.8745
+        ],
+        [
+          1.2605,
+          2.4743,
+          -0.903
+        ],
+        [
+          1.28,
+          2.5783,
+          -0.9125
+        ],
+        [
+          1.325,
+          2.8183,
+          -0.9125
         ]
       ]
     },
@@ -1804,113 +1810,113 @@
       "fw_ref": "esp8266_smarthome.ino:59,68",
       "notes": "Current-limited +3.3V via on-board R2 220R for boot-safe Active-LOW LED",
       "power_gnd_note_vi": "Nguồn +3.3V qua trở hạn dòng R2 220Ω trên PCB Hub (đấu Active-LOW an toàn khởi động).",
-      "instruction_vi": "Cắm trực tiếp từ chân J5.1 (LED_BR_D4) trên PCB Hub tới chân Anode (+) của Đèn LED 5mm Phòng ngủ (D4 · J5) (nối về +3V3 via R2 220R, Power (+3V3 limited)) bằng dây màu Tím (chiều dài thực tế ~27.48 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J5.1 (LED_BR_D4) trên PCB Hub tới chân Anode (+) của Đèn LED 5mm Phòng ngủ (D4 · J5) (nối về +3V3 via R2 220R, Power (+3V3 limited)) bằng dây màu Tím (chiều dài thực tế ~25.26 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d4_bedroom",
       "house3d_wire_key": "d4_bedroom",
-      "length_cm": 27.48,
-      "straight_cm": 16.62,
-      "routed_cm": 23.29,
+      "length_cm": 25.26,
+      "straight_cm": 14.51,
+      "routed_cm": 21.41,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
       "route_channel": "P05 Cable_Front_BR (X=224) -> P06_WALL_MID Bedroom vertical chase",
       "waypoints_house_mm": [
         [
-          163.0,
-          126.0,
-          34.6
+          135.0,
+          76.5,
+          25.6
         ],
         [
-          188.0,
-          178.0,
-          26.0
+          175.0,
+          100.0,
+          24.0
         ],
         [
           224.0,
-          195.0,
-          18.0
+          116.0,
+          20.0
         ],
         [
           204.0,
-          240.0,
-          48.0
+          158.0,
+          54.0
         ],
         [
-          203.0,
-          258.0,
-          127.27
+          199.0,
+          171.0,
+          115.27
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          2.725
+          -0.125,
+          0.64,
+          0.8
         ],
         [
-          -0.4607,
-          0.6795,
-          1.6033
+          0.7027,
+          0.607,
+          0.3138
         ],
         [
-          -0.3935,
-          0.6588,
-          1.495
+          0.8195,
+          0.6013,
+          0.2505
         ],
         [
-          -0.3058,
-          0.6358,
-          1.4075
+          0.94,
+          0.594,
+          0.1963
         ],
         [
-          -0.1978,
-          0.6105,
-          1.3413
+          1.0645,
+          0.5845,
+          0.1505
         ],
         [
-          0.3478,
-          0.4895,
-          1.0837
+          1.9105,
+          0.5155,
+          -0.1255
         ],
         [
-          0.4385,
-          0.479,
-          1.0197
+          2.008,
+          0.52,
+          -0.1763
         ],
         [
-          0.4745,
-          0.5005,
-          0.94
+          2.048,
+          0.5543,
+          -0.2455
         ],
         [
-          0.4558,
-          0.554,
-          0.844
+          2.0305,
+          0.618,
+          -0.3333
         ],
         [
-          0.0943,
-          1.096,
-          0.031
+          1.6695,
+          1.232,
+          -1.0917
         ],
         [
-          0.0555,
-          1.1755,
-          -0.0605
+          1.629,
+          1.3193,
+          -1.1773
         ],
         [
-          0.0315,
-          1.275,
-          -0.1273
+          1.6008,
+          1.4235,
+          -1.2398
         ],
         [
-          0.0225,
-          1.395,
-          -0.1693
+          1.584,
+          1.545,
+          -1.279
         ],
         [
-          0.0,
-          3.1818,
-          -0.575
+          1.475,
+          2.8818,
+          -1.5625
         ]
       ]
     },
@@ -1941,113 +1947,113 @@
       "fw_ref": "esp8266_smarthome.ino:59,68",
       "notes": "Active-LOW sink (BEDROOM_LED_ACTIVE_LOW=true); on-board R7 10k pull-up keeps GPIO2 HIGH at boot",
       "power_gnd_note_vi": "Đấu Active-LOW trên D4 (GPIO2) kèm trở kéo lên R7 10kΩ để an toàn khi khởi động; gắn trên vách giữa P06 bằng vòng giữ SUP17.",
-      "instruction_vi": "Cắm trực tiếp từ chân J5.2 (LED_BR_D4) trên PCB Hub tới chân Cathode (-) của Đèn LED 5mm Phòng ngủ (D4 · J5) (nối về D4 (U2.5), GPIO2) bằng dây màu Trắng (chiều dài thực tế ~27.45 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J5.2 (LED_BR_D4) trên PCB Hub tới chân Cathode (-) của Đèn LED 5mm Phòng ngủ (D4 · J5) (nối về D4 (U2.5), GPIO2) bằng dây màu Trắng (chiều dài thực tế ~25.12 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d4_bedroom",
       "house3d_wire_key": "d4_bedroom",
-      "length_cm": 27.45,
-      "straight_cm": 16.68,
-      "routed_cm": 23.27,
+      "length_cm": 25.12,
+      "straight_cm": 14.53,
+      "routed_cm": 21.29,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
       "route_channel": "P05 Cable_Front_BR (X=224) -> P06_WALL_MID Bedroom vertical chase",
       "waypoints_house_mm": [
         [
-          163.0,
-          123.46,
-          34.6
+          135.0,
+          73.96,
+          25.6
         ],
         [
-          188.0,
-          178.0,
-          26.0
+          175.0,
+          100.0,
+          24.0
         ],
         [
           224.0,
-          195.0,
-          18.0
+          116.0,
+          20.0
         ],
         [
           204.0,
-          240.0,
-          48.0
+          158.0,
+          54.0
         ],
         [
-          203.0,
-          258.0,
-          124.73
+          199.0,
+          171.0,
+          112.73
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          2.7885
+          -0.125,
+          0.64,
+          0.8635
         ],
         [
-          -0.4575,
-          0.6785,
-          1.605
+          0.7075,
+          0.6068,
+          0.3215
         ],
         [
-          -0.392,
-          0.6583,
-          1.4958
+          0.8215,
+          0.6013,
+          0.254
         ],
         [
-          -0.3053,
-          0.6358,
-          1.4078
+          0.9408,
+          0.5938,
+          0.197
         ],
         [
-          -0.1978,
-          0.6105,
-          1.3413
+          1.0645,
+          0.5845,
+          0.1505
         ],
         [
-          0.3478,
-          0.4895,
-          1.0837
+          1.9105,
+          0.5155,
+          -0.1255
         ],
         [
-          0.4385,
-          0.479,
-          1.0197
+          2.008,
+          0.52,
+          -0.1763
         ],
         [
-          0.4745,
-          0.5005,
-          0.94
+          2.048,
+          0.5543,
+          -0.2455
         ],
         [
-          0.4558,
-          0.554,
-          0.844
+          2.0305,
+          0.618,
+          -0.3333
         ],
         [
-          0.0943,
-          1.096,
-          0.031
+          1.6695,
+          1.232,
+          -1.0917
         ],
         [
-          0.0555,
-          1.1755,
-          -0.0608
+          1.629,
+          1.3193,
+          -1.1775
         ],
         [
-          0.0315,
-          1.275,
-          -0.128
+          1.6003,
+          1.4235,
+          -1.2405
         ],
         [
-          0.0225,
-          1.3948,
-          -0.1708
+          1.5835,
+          1.5445,
+          -1.2805
         ],
         [
-          0.0,
-          3.1183,
-          -0.575
+          1.475,
+          2.8183,
+          -1.5625
         ]
       ]
     },
@@ -2078,63 +2084,63 @@
       "fw_ref": "esp8266_smarthome.ino:61,70",
       "notes": "5V coil power for blue 1-channel Songle SRD-05VDC-SL-C relay module",
       "power_gnd_note_vi": "Nguồn chính +5V (đã có tụ lọc C1/C2 470µF 16V và C3 100nF hàn trực tiếp trên PCB Hub).",
-      "instruction_vi": "Cắm trực tiếp từ chân J7.1 (RLY1_PUMP_D6) trên PCB Hub tới chân VCC của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~7.89 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J7.1 (RLY1_PUMP_D6) trên PCB Hub tới chân VCC của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~5.57 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d6_pump",
       "house3d_wire_key": "d6_pump",
-      "length_cm": 7.89,
-      "straight_cm": 6.13,
-      "routed_cm": 6.68,
+      "length_cm": 5.57,
+      "straight_cm": 4.35,
+      "routed_cm": 4.72,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          163.0,
-          92.42,
-          34.6
+          135.0,
+          42.92,
+          25.6
         ],
         [
-          183.75,
-          112.94,
-          40.6
+          146.35,
+          60.839999999999996,
+          31.6
         ],
         [
-          204.5,
-          133.46,
+          157.7,
+          78.75999999999999,
           16.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.5645
+          -0.125,
+          0.64,
+          1.6395
         ],
         [
-          -0.6205,
-          0.9748,
-          3.1892
+          0.0558,
+          0.7355,
+          1.354
         ],
         [
-          -0.531,
-          0.9828,
-          3.1008
+          0.1225,
+          0.7528,
+          1.2488
         ],
         [
-          -0.4485,
-          0.9533,
-          3.019
+          0.1855,
+          0.7313,
+          1.149
         ],
         [
-          -0.3725,
-          0.886,
-          2.944
+          0.245,
+          0.6715,
+          1.0555
         ],
         [
-          0.0375,
+          0.4425,
           0.4,
-          2.5385
+          0.7435
         ]
       ]
     },
@@ -2165,63 +2171,63 @@
       "fw_ref": "esp8266_smarthome.ino:61,70",
       "notes": "Relay 1 module logic/coil ground",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J7.2 (RLY1_PUMP_D6) trên PCB Hub tới chân GND của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~7.89 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J7.2 (RLY1_PUMP_D6) trên PCB Hub tới chân GND của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~5.57 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d6_pump",
       "house3d_wire_key": "d6_pump",
-      "length_cm": 7.89,
-      "straight_cm": 6.13,
-      "routed_cm": 6.68,
+      "length_cm": 5.57,
+      "straight_cm": 4.35,
+      "routed_cm": 4.72,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          163.0,
-          94.96,
-          34.6
+          135.0,
+          45.46,
+          25.6
         ],
         [
-          183.75,
-          115.47999999999999,
-          40.6
+          146.35,
+          63.379999999999995,
+          31.6
         ],
         [
-          204.5,
-          136.0,
+          157.7,
+          81.3,
           16.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.501
+          -0.125,
+          0.64,
+          1.576
         ],
         [
-          -0.6205,
-          0.9748,
-          3.1258
+          0.0558,
+          0.7355,
+          1.2905
         ],
         [
-          -0.531,
-          0.9828,
-          3.0373
+          0.1225,
+          0.7528,
+          1.1852
         ],
         [
-          -0.4485,
-          0.9533,
-          2.9555
+          0.1855,
+          0.7313,
+          1.0855
         ],
         [
-          -0.3725,
-          0.886,
-          2.8805
+          0.245,
+          0.6715,
+          0.992
         ],
         [
-          0.0375,
+          0.4425,
           0.4,
-          2.475
+          0.68
         ]
       ]
     },
@@ -2252,63 +2258,63 @@
       "fw_ref": "esp8266_smarthome.ino:61,70",
       "notes": "Relay 1 trigger input (PUMP_RELAY_ACTIVE_LOW=false, active-HIGH)",
       "power_gnd_note_vi": "Kích mức CAO (Active-HIGH) điều khiển cuộn hút Rơ-le 1 cho máy bơm.",
-      "instruction_vi": "Cắm trực tiếp từ chân J7.3 (RLY1_PUMP_D6) trên PCB Hub tới chân IN của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về D6 (U2.9), GPIO12) bằng dây màu Xanh lá (chiều dài thực tế ~7.89 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J7.3 (RLY1_PUMP_D6) trên PCB Hub tới chân IN của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về D6 (U2.9), GPIO12) bằng dây màu Xanh lá (chiều dài thực tế ~5.57 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d6_pump",
       "house3d_wire_key": "d6_pump",
-      "length_cm": 7.89,
-      "straight_cm": 6.13,
-      "routed_cm": 6.68,
+      "length_cm": 5.57,
+      "straight_cm": 4.35,
+      "routed_cm": 4.72,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          163.0,
-          97.5,
-          34.6
+          135.0,
+          48.0,
+          25.6
         ],
         [
-          183.75,
-          118.02,
-          40.6
+          146.35,
+          65.92,
+          31.6
         ],
         [
-          204.5,
-          138.54,
+          157.7,
+          83.84,
           16.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.4375
+          -0.125,
+          0.64,
+          1.5125
         ],
         [
-          -0.6205,
-          0.9748,
-          3.0623
+          0.0558,
+          0.7355,
+          1.227
         ],
         [
-          -0.531,
-          0.9828,
-          2.9738
+          0.1225,
+          0.7528,
+          1.1218
         ],
         [
-          -0.4485,
-          0.9533,
-          2.892
+          0.1855,
+          0.7313,
+          1.022
         ],
         [
-          -0.3725,
-          0.886,
-          2.817
+          0.245,
+          0.6715,
+          0.9285
         ],
         [
-          0.0375,
+          0.4425,
           0.4,
-          2.4115
+          0.6165
         ]
       ]
     },
@@ -2339,63 +2345,63 @@
       "fw_ref": "esp8266_smarthome.ino:61",
       "notes": "Feeds +5V power rail into Relay 1 COM screw terminal",
       "power_gnd_note_vi": "Nguồn chính +5V (đã có tụ lọc C1/C2 470µF 16V và C3 100nF hàn trực tiếp trên PCB Hub).",
-      "instruction_vi": "Cắm trực tiếp từ chân J8.1 (RLY1_SW) trên PCB Hub tới chân COM (Screw) của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~17.91 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J8.1 (RLY1_SW) trên PCB Hub tới chân COM (Screw) của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~15.46 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d6_pump",
       "house3d_wire_key": "d6_pump",
-      "length_cm": 17.91,
-      "straight_cm": 14.98,
-      "routed_cm": 15.18,
+      "length_cm": 15.46,
+      "straight_cm": 13.01,
+      "routed_cm": 13.1,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          95.5,
-          119.46,
-          34.6
+          67.5,
+          69.96,
+          25.6
         ],
         [
-          169.75,
-          126.46000000000001,
-          40.6
+          132.35,
+          74.35999999999999,
+          31.6
         ],
         [
-          244.0,
-          133.46,
+          197.2,
+          78.75999999999999,
           21.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.6875,
-          0.865,
-          2.8885
+          -1.8125,
+          0.64,
+          0.9635
         ],
         [
-          -1.0297,
-          0.999,
-          2.7323
+          -0.39,
+          0.7715,
+          0.867
         ],
         [
-          -0.898,
-          1.0023,
-          2.7198
+          -0.2578,
+          0.7782,
+          0.858
         ],
         [
-          -0.7678,
-          0.9905,
-          2.7075
+          -0.1258,
+          0.7738,
+          0.849
         ],
         [
-          -0.6388,
-          0.9643,
-          2.6953
+          0.0058,
+          0.7578,
+          0.8403
         ],
         [
-          1.025,
+          1.43,
           0.525,
-          2.5385
+          0.7435
         ]
       ]
     },
@@ -2426,63 +2432,63 @@
       "fw_ref": "esp8266_smarthome.ino:61",
       "notes": "Switched +5V return from Relay 1 NO to Hub PCB D1 (1N4007 flyback) & J2.1",
       "power_gnd_note_vi": "Nguồn +5V đóng cắt qua tiếp điểm Rơ-le 1 (có diode dập xung D1 1N4007 hàn trên PCB Hub).",
-      "instruction_vi": "Cắm trực tiếp từ chân J8.2 (RLY1_SW) trên PCB Hub tới chân NO (Screw) của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về Switched +5V -> J2.1, Switched +5V) bằng dây màu Vàng (chiều dài thực tế ~17.94 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J8.2 (RLY1_SW) trên PCB Hub tới chân NO (Screw) của Rơ-le 1 Xanh 5V (Máy bơm, D6 · J7/J8) (nối về Switched +5V -> J2.1, Switched +5V) bằng dây màu Vàng (chiều dài thực tế ~15.49 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d6_pump",
       "house3d_wire_key": "d6_pump",
-      "length_cm": 17.94,
-      "straight_cm": 15.0,
-      "routed_cm": 15.2,
+      "length_cm": 15.49,
+      "straight_cm": 13.03,
+      "routed_cm": 13.12,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          95.5,
-          122.0,
-          34.6
+          67.5,
+          72.5,
+          25.6
         ],
         [
-          169.75,
-          130.26999999999998,
-          40.6
+          132.35,
+          78.17,
+          31.6
         ],
         [
-          244.0,
-          138.54,
+          197.2,
+          83.84,
           21.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.6875,
-          0.865,
-          2.825
+          -1.8125,
+          0.64,
+          0.9
         ],
         [
-          -1.0295,
-          0.999,
-          2.6402
+          -0.3898,
+          0.7718,
+          0.7755
         ],
         [
-          -0.898,
-          1.0023,
-          2.6258
+          -0.2575,
+          0.7782,
+          0.764
         ],
         [
-          -0.7678,
-          0.9908,
-          2.6113
+          -0.126,
+          0.7738,
+          0.7525
         ],
         [
-          -0.639,
-          0.9643,
-          2.5968
+          0.0055,
+          0.7578,
+          0.741
         ],
         [
-          1.025,
+          1.43,
           0.525,
-          2.4115
+          0.6165
         ]
       ]
     },
@@ -2513,88 +2519,113 @@
       "fw_ref": "esp8266_smarthome.ino:61,572",
       "notes": "Switched +5V to pump motor; protected by on-board D1 1N4007 flyback & C2 470uF 16V",
       "power_gnd_note_vi": "Nguồn +5V đóng cắt qua tiếp điểm Rơ-le 1 (có diode dập xung D1 1N4007 hàn trên PCB Hub).",
-      "instruction_vi": "Cắm trực tiếp từ chân J2.1 (PUMP_OUT) trên PCB Hub tới chân Pump + (Red) của Máy bơm chìm mini 3–6V (J2) (nối về Switched +5V (via RLY1), Switched +5V) bằng dây màu Đỏ (chiều dài thực tế ~26.45 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J2.1 (PUMP_OUT) trên PCB Hub tới chân Pump + (Red) của Máy bơm chìm mini 3–6V (J2) (nối về Switched +5V (via RLY1), Switched +5V) bằng dây màu Đỏ (chiều dài thực tế ~23.23 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d6_pump",
       "house3d_wire_key": "d6_pump",
-      "length_cm": 26.45,
-      "straight_cm": 20.86,
-      "routed_cm": 22.42,
+      "length_cm": 23.23,
+      "straight_cm": 16.7,
+      "routed_cm": 19.68,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây 22AWG 30 cm (hoặc nối dài dây bơm 20 cm vào cầu vít J2)",
       "within_30cm": true,
-      "route_channel": "Tech Bay center channel -> P09 water tank wire notch (Y=99) -> Pump",
+      "route_channel": "Tech Bay rear corridor (Y=98) -> SUP15B Pump wire notch (-X)",
       "waypoints_house_mm": [
         [
-          76.4,
-          122.0,
-          27.1
+          48.4,
+          72.5,
+          18.1
         ],
         [
-          186.0,
-          114.0,
-          26.0
+          48.4,
+          96.0,
+          22.0
         ],
         [
-          266.0,
-          99.0,
-          52.0
+          150.0,
+          98.0,
+          24.0
         ],
         [
-          282.0,
-          86.5,
-          28.5
+          208.0,
+          86.0,
+          22.0
+        ],
+        [
+          215.4,
+          71.9,
+          19.3
         ]
       ],
       "waypoints_threejs": [
         [
-          -3.165,
-          0.6775,
-          2.825
+          -2.29,
+          0.4525,
+          0.9
         ],
         [
-          -0.6245,
-          0.652,
-          3.0105
+          -2.29,
+          0.5173,
+          0.5098
         ],
         [
-          -0.4928,
-          0.6578,
-          3.0225
+          -2.2677,
+          0.536,
+          0.3998
         ],
         [
-          -0.364,
-          0.6773,
-          3.039
+          -2.2012,
+          0.548,
+          0.3328
         ],
         [
-          -0.2378,
-          0.7107,
-          3.06
+          -2.09,
+          0.554,
+          0.3085
         ],
         [
-          1.3878,
-          1.2393,
-          3.365
+          0.05,
+          0.596,
+          0.2665
         ],
         [
-          1.5033,
-          1.2563,
-          3.3933
+          0.183,
+          0.5975,
+          0.2687
         ],
         [
-          1.6,
-          1.226,
-          3.432
+          0.3148,
+          0.5965,
+          0.281
         ],
         [
-          1.678,
-          1.1488,
-          3.4805
+          0.4457,
+          0.5933,
+          0.303
         ],
         [
-          1.975,
-          0.7125,
-          3.7125
+          1.542,
+          0.5555,
+          0.5298
+        ],
+        [
+          1.638,
+          0.5495,
+          0.5638
+        ],
+        [
+          1.7153,
+          0.5385,
+          0.6215
+        ],
+        [
+          1.774,
+          0.523,
+          0.7035
+        ],
+        [
+          1.885,
+          0.4825,
+          0.915
         ]
       ]
     },
@@ -2625,88 +2656,113 @@
       "fw_ref": "esp8266_smarthome.ino:61,572",
       "notes": "Pump motor return to GND (anode of on-board D1 1N4007)",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J2.2 (PUMP_OUT) trên PCB Hub tới chân Pump - (Black) của Máy bơm chìm mini 3–6V (J2) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~26.22 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J2.2 (PUMP_OUT) trên PCB Hub tới chân Pump - (Black) của Máy bơm chìm mini 3–6V (J2) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~23.39 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d6_pump",
       "house3d_wire_key": "d6_pump",
-      "length_cm": 26.22,
-      "straight_cm": 20.72,
-      "routed_cm": 22.22,
+      "length_cm": 23.39,
+      "straight_cm": 16.73,
+      "routed_cm": 19.82,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây 22AWG 30 cm (hoặc nối dài dây bơm 20 cm vào cầu vít J2)",
       "within_30cm": true,
-      "route_channel": "Tech Bay center channel -> P09 water tank wire notch (Y=99) -> Pump",
+      "route_channel": "Tech Bay rear corridor (Y=98) -> SUP15B Pump wire notch (-X)",
       "waypoints_house_mm": [
         [
-          76.4,
-          116.92,
-          27.1
+          48.4,
+          67.42,
+          18.1
         ],
         [
-          186.0,
-          114.0,
-          26.0
+          48.4,
+          96.0,
+          22.0
         ],
         [
-          266.0,
-          99.0,
-          52.0
+          150.0,
+          98.0,
+          24.0
         ],
         [
-          282.0,
-          91.5,
-          28.5
+          208.0,
+          86.0,
+          22.0
+        ],
+        [
+          215.4,
+          76.9,
+          19.3
         ]
       ],
       "waypoints_threejs": [
         [
-          -3.165,
-          0.6775,
-          2.952
+          -2.29,
+          0.4525,
+          1.027
         ],
         [
-          -0.625,
-          0.652,
-          3.0198
+          -2.29,
+          0.523,
+          0.5108
         ],
         [
-          -0.493,
-          0.6578,
-          3.0265
+          -2.2677,
+          0.5385,
+          0.4003
         ],
         [
-          -0.364,
-          0.6773,
-          3.04
+          -2.2012,
+          0.5487,
+          0.3328
         ],
         [
-          -0.2378,
-          0.7107,
-          3.06
+          -2.09,
+          0.554,
+          0.3085
         ],
         [
-          1.3878,
-          1.2393,
-          3.365
+          0.05,
+          0.596,
+          0.2665
         ],
         [
-          1.5038,
-          1.2553,
-          3.39
+          0.183,
+          0.5975,
+          0.2687
         ],
         [
-          1.6025,
-          1.2223,
-          3.4188
+          0.3148,
+          0.5965,
+          0.281
         ],
         [
-          1.6837,
-          1.1402,
-          3.451
+          0.4457,
+          0.5933,
+          0.303
         ],
         [
-          1.975,
-          0.7125,
-          3.5875
+          1.5823,
+          0.554,
+          0.5383
+        ],
+        [
+          1.6558,
+          0.5487,
+          0.5617
+        ],
+        [
+          1.7198,
+          0.5385,
+          0.6003
+        ],
+        [
+          1.774,
+          0.523,
+          0.6535
+        ],
+        [
+          1.885,
+          0.4825,
+          0.79
         ]
       ]
     },
@@ -2737,113 +2793,113 @@
       "fw_ref": "esp8266_smarthome.ino:63,399",
       "notes": "+5V supply to TMB12A05 buzzer anode; protected by on-board D2 1N4007 flyback across J6.1-J6.2",
       "power_gnd_note_vi": "Nguồn chính +5V (đã có tụ lọc C1/C2 470µF 16V và C3 100nF hàn trực tiếp trên PCB Hub).",
-      "instruction_vi": "Cắm trực tiếp từ chân J6.1 (BUZZ_D8) trên PCB Hub tới chân Buzzer (+) của Còi báo động 5V TMB12A05 (D8 · J6) (nối về VIN (+5V), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~25.41 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J6.1 (BUZZ_D8) trên PCB Hub tới chân Buzzer (+) của Còi báo động 5V TMB12A05 (D8 · J6) (nối về VIN (+5V), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~22.48 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d8_buzzer",
       "house3d_wire_key": "d8_siren",
-      "length_cm": 25.41,
-      "straight_cm": 16.19,
-      "routed_cm": 21.53,
+      "length_cm": 22.48,
+      "straight_cm": 14.77,
+      "routed_cm": 19.05,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay -> P05 center pillar vertical chase -> Buzzer",
       "waypoints_house_mm": [
         [
-          157.0,
-          72.0,
-          34.6
+          129.0,
+          22.5,
+          25.6
         ],
         [
-          167.0,
-          84.0,
-          28.0
+          139.0,
+          36.5,
+          24.0
         ],
         [
-          196.2,
-          182.0,
+          192.2,
+          102.0,
           32.0
         ],
         [
-          196.2,
-          190.0,
-          120.0
+          192.2,
+          109.0,
+          112.0
         ],
         [
-          196.2,
-          199.8,
-          126.0
+          192.2,
+          118.8,
+          118.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.15,
-          0.865,
-          4.075
+          -0.275,
+          0.64,
+          2.15
         ],
         [
-          -1.0,
-          0.766,
-          3.895
+          -0.125,
+          0.616,
+          1.94
         ],
         [
-          -0.939,
-          0.73,
-          3.8102
+          -0.0575,
+          0.609,
+          1.8475
         ],
         [
-          -0.8895,
-          0.7103,
-          3.7163
+          0.012,
+          0.609,
+          1.7563
         ],
         [
-          -0.8515,
-          0.7067,
-          3.6125
+          0.0835,
+          0.6162,
+          1.6665
         ],
         [
-          -0.227,
-          0.7923,
-          1.5165
+          1.1795,
+          0.781,
+          0.317
         ],
         [
-          -0.1953,
-          0.8188,
-          1.408
+          1.2492,
+          0.8137,
+          0.2293
         ],
         [
-          -0.1763,
-          0.8878,
-          1.3383
+          1.291,
+          0.8865,
+          0.172
         ],
         [
-          -0.17,
+          1.305,
           0.9992,
-          1.307
+          0.145
         ],
         [
-          -0.17,
-          2.8855,
-          1.1355
+          1.305,
+          2.6855,
+          -0.0025
         ],
         [
-          -0.17,
-          2.9558,
-          1.1188
+          1.305,
+          2.7558,
+          -0.019
         ],
         [
-          -0.17,
-          3.014,
-          1.0825
+          1.305,
+          2.814,
+          -0.055
         ],
         [
-          -0.17,
-          3.06,
-          1.027
+          1.305,
+          2.86,
+          -0.1105
         ],
         [
-          -0.17,
-          3.15,
-          0.88
+          1.305,
+          2.95,
+          -0.2575
         ]
       ]
     },
@@ -2874,113 +2930,113 @@
       "fw_ref": "esp8266_smarthome.ino:63,399",
       "notes": "Low-side switched by on-board Q1 (S8050 NPN) + R10 1k base resistor; R9 10k pull-down keeps GPIO15 LOW at boot",
       "power_gnd_note_vi": "Lái cực âm qua R10 1kΩ → transistor NPN Q1 (S8050) + R9 10kΩ kéo xuống GND + diode D2 1N4007 (không nối trực tiếp còi vào D8).",
-      "instruction_vi": "Cắm trực tiếp từ chân J6.2 (BUZZ_D8) trên PCB Hub tới chân Buzzer (-) của Còi báo động 5V TMB12A05 (D8 · J6) (nối về D8 (U2.11) via Q1 S8050, GPIO15 (NPN low-side)) bằng dây màu Cam (chiều dài thực tế ~25.81 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J6.2 (BUZZ_D8) trên PCB Hub tới chân Buzzer (-) của Còi báo động 5V TMB12A05 (D8 · J6) (nối về D8 (U2.11) via Q1 S8050, GPIO15 (NPN low-side)) bằng dây màu Cam (chiều dài thực tế ~23.26 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "d8_buzzer",
       "house3d_wire_key": "d8_siren",
-      "length_cm": 25.81,
-      "straight_cm": 16.47,
-      "routed_cm": 21.87,
+      "length_cm": 23.26,
+      "straight_cm": 15.23,
+      "routed_cm": 19.72,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay -> P05 center pillar vertical chase -> Buzzer",
       "waypoints_house_mm": [
         [
-          154.46,
-          72.0,
-          34.6
+          126.46,
+          22.5,
+          25.6
         ],
         [
-          164.46,
-          84.0,
-          28.0
+          136.45999999999998,
+          36.5,
+          24.0
         ],
         [
-          203.8,
-          182.0,
+          199.8,
+          102.0,
           32.0
         ],
         [
-          203.8,
-          190.0,
-          120.0
+          199.8,
+          109.0,
+          112.0
         ],
         [
-          203.8,
           199.8,
-          126.0
+          118.8,
+          118.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.2135,
-          0.865,
-          4.075
+          -0.3385,
+          0.64,
+          2.15
         ],
         [
-          -1.0635,
-          0.766,
-          3.895
+          -0.1885,
+          0.616,
+          1.94
         ],
         [
-          -1.001,
-          0.73,
-          3.8108
+          -0.1198,
+          0.6088,
+          1.8485
         ],
         [
-          -0.9465,
-          0.7103,
-          3.7185
+          -0.0465,
+          0.6085,
+          1.7605
         ],
         [
-          -0.9002,
-          0.7065,
-          3.6178
+          0.0312,
+          0.615,
+          1.6763
         ],
         [
-          -0.0545,
-          0.7925,
-          1.5105
+          1.3565,
+          0.7825,
+          0.3058
         ],
         [
-          -0.013,
-          0.8188,
-          1.4055
+          1.4335,
+          0.8143,
+          0.2243
         ],
         [
-          0.0118,
-          0.8878,
-          1.3375
+          1.4795,
+          0.8865,
+          0.1708
         ],
         [
-          0.02,
+          1.495,
           0.9992,
-          1.307
+          0.145
         ],
         [
-          0.02,
-          2.8855,
-          1.1355
+          1.495,
+          2.6855,
+          -0.0025
         ],
         [
-          0.02,
-          2.9558,
-          1.1188
+          1.495,
+          2.7558,
+          -0.019
         ],
         [
-          0.02,
-          3.014,
-          1.0825
+          1.495,
+          2.814,
+          -0.055
         ],
         [
-          0.02,
-          3.06,
-          1.027
+          1.495,
+          2.86,
+          -0.1105
         ],
         [
-          0.02,
-          3.15,
-          0.88
+          1.495,
+          2.95,
+          -0.2575
         ]
       ]
     },
@@ -3011,63 +3067,63 @@
       "fw_ref": "esp8266_smarthome.ino:62,71",
       "notes": "5V coil/opto supply for red opto-isolated 1-ch relay module (jumper set to H)",
       "power_gnd_note_vi": "Nguồn chính +5V (đã có tụ lọc C1/C2 470µF 16V và C3 100nF hàn trực tiếp trên PCB Hub).",
-      "instruction_vi": "Cắm trực tiếp từ chân J9.1 (RLY2_AMP_D7) trên PCB Hub tới chân DC+ của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~6.26 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J9.1 (RLY2_AMP_D7) trên PCB Hub tới chân DC+ của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~4.49 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 6.26,
-      "straight_cm": 4.66,
-      "routed_cm": 5.3,
+      "length_cm": 4.49,
+      "straight_cm": 3.27,
+      "routed_cm": 3.81,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          163.0,
-          79.42,
-          34.6
+          135.0,
+          29.92,
+          25.6
         ],
         [
-          183.75,
-          84.44,
-          40.6
+          146.35,
+          40.14,
+          31.6
         ],
         [
-          204.5,
-          89.46,
-          16.0
+          157.7,
+          50.36,
+          14.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.8895
+          -0.125,
+          0.64,
+          1.9645
         ],
         [
-          -0.6685,
-          0.961,
-          3.8093
+          0.0453,
+          0.73,
+          1.8113
         ],
         [
-          -0.5503,
-          0.9743,
-          3.7807
+          0.1173,
+          0.7495,
+          1.7465
         ],
         [
-          -0.4455,
-          0.9418,
-          3.7553
+          0.1817,
+          0.7283,
+          1.6883
         ],
         [
-          -0.3538,
-          0.864,
-          3.7333
+          0.2388,
+          0.666,
+          1.637
         ],
         [
-          0.0375,
-          0.4,
-          3.6385
+          0.4425,
+          0.35,
+          1.4535
         ]
       ]
     },
@@ -3098,63 +3154,63 @@
       "fw_ref": "esp8266_smarthome.ino:62,71",
       "notes": "Relay 2 module ground",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J9.2 (RLY2_AMP_D7) trên PCB Hub tới chân DC- của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~6.26 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J9.2 (RLY2_AMP_D7) trên PCB Hub tới chân DC- của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~4.49 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 6.26,
-      "straight_cm": 4.66,
-      "routed_cm": 5.3,
+      "length_cm": 4.49,
+      "straight_cm": 3.27,
+      "routed_cm": 3.81,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          163.0,
-          81.96,
-          34.6
+          135.0,
+          32.46,
+          25.6
         ],
         [
-          183.75,
-          86.97999999999999,
-          40.6
+          146.35,
+          42.68,
+          31.6
         ],
         [
-          204.5,
-          92.0,
-          16.0
+          157.7,
+          52.9,
+          14.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.826
+          -0.125,
+          0.64,
+          1.901
         ],
         [
-          -0.6685,
-          0.961,
-          3.7458
+          0.0453,
+          0.73,
+          1.7477
         ],
         [
-          -0.5503,
-          0.9743,
-          3.7172
+          0.1173,
+          0.7495,
+          1.683
         ],
         [
-          -0.4455,
-          0.9418,
-          3.6917
+          0.1817,
+          0.7283,
+          1.6247
         ],
         [
-          -0.3538,
-          0.864,
-          3.6698
+          0.2388,
+          0.666,
+          1.5735
         ],
         [
-          0.0375,
-          0.4,
-          3.575
+          0.4425,
+          0.35,
+          1.39
         ]
       ]
     },
@@ -3185,63 +3241,63 @@
       "fw_ref": "esp8266_smarthome.ino:96,105",
       "notes": "Active-HIGH trigger (SPEAKER_RELAY_ACTIVE_LOW=false); manual switch only (never auto-turns on for voice/TTS/chime)",
       "power_gnd_note_vi": "Kích mức CAO (Active-HIGH, đặt jumper Rơ-le 2 về H); tự ngắt sau 1,5 giây khi phát chuông xong.",
-      "instruction_vi": "Cắm trực tiếp từ chân J9.3 (RLY2_AMP_D7) trên PCB Hub tới chân IN của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về D7 (U2.10), GPIO13) bằng dây màu Xanh lơ (chiều dài thực tế ~6.26 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J9.3 (RLY2_AMP_D7) trên PCB Hub tới chân IN của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về D7 (U2.10), GPIO13) bằng dây màu Xanh lơ (chiều dài thực tế ~4.49 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 6.26,
-      "straight_cm": 4.66,
-      "routed_cm": 5.3,
+      "length_cm": 4.49,
+      "straight_cm": 3.27,
+      "routed_cm": 3.81,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          163.0,
-          84.5,
-          34.6
+          135.0,
+          35.0,
+          25.6
         ],
         [
-          183.75,
-          89.52000000000001,
-          40.6
+          146.35,
+          45.22,
+          31.6
         ],
         [
-          204.5,
-          94.54,
-          16.0
+          157.7,
+          55.44,
+          14.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.7625
+          -0.125,
+          0.64,
+          1.8375
         ],
         [
-          -0.6685,
-          0.961,
-          3.6822
+          0.0453,
+          0.73,
+          1.6843
         ],
         [
-          -0.5503,
-          0.9743,
-          3.6538
+          0.1173,
+          0.7495,
+          1.6195
         ],
         [
-          -0.4455,
-          0.9418,
-          3.6282
+          0.1817,
+          0.7283,
+          1.5613
         ],
         [
-          -0.3538,
-          0.864,
-          3.6063
+          0.2388,
+          0.666,
+          1.51
         ],
         [
-          0.0375,
-          0.4,
-          3.5115
+          0.4425,
+          0.35,
+          1.3265
         ]
       ]
     },
@@ -3272,63 +3328,63 @@
       "fw_ref": "esp8266_smarthome.ino:62",
       "notes": "Feeds +5V rail into Relay 2 COM screw terminal",
       "power_gnd_note_vi": "Nguồn chính +5V (đã có tụ lọc C1/C2 470µF 16V và C3 100nF hàn trực tiếp trên PCB Hub).",
-      "instruction_vi": "Cắm trực tiếp từ chân J10.1 (RLY2_SW) trên PCB Hub tới chân COM (Screw) của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~18.75 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J10.1 (RLY2_SW) trên PCB Hub tới chân COM (Screw) của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về VIN (U1.15), Power (+5V)) bằng dây màu Đỏ (chiều dài thực tế ~16.60 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 18.75,
-      "straight_cm": 15.7,
-      "routed_cm": 15.89,
+      "length_cm": 16.6,
+      "straight_cm": 13.96,
+      "routed_cm": 14.07,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          88.5,
-          72.5,
-          34.6
+          60.5,
+          23.0,
+          25.6
         ],
         [
-          166.25,
-          80.97999999999999,
-          40.6
+          128.85,
+          36.68,
+          31.6
         ],
         [
-          244.0,
-          89.46,
-          21.0
+          197.2,
+          50.36,
+          19.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.8625,
-          0.865,
-          4.0625
+          -1.9875,
+          0.64,
+          2.1375
         ],
         [
-          -1.117,
-          0.9998,
-          3.872
+          -0.4743,
+          0.7728,
+          1.8345
         ],
         [
-          -0.9855,
-          1.0028,
-          3.8578
+          -0.3443,
+          0.7785,
+          1.8085
         ],
         [
-          -0.855,
-          0.9918,
-          3.8435
+          -0.2147,
+          0.7723,
+          1.7828
         ],
         [
-          -0.726,
-          0.9665,
-          3.8295
+          -0.0858,
+          0.7545,
+          1.757
         ],
         [
-          1.025,
-          0.525,
-          3.6385
+          1.43,
+          0.475,
+          1.4535
         ]
       ]
     },
@@ -3359,63 +3415,63 @@
       "fw_ref": "esp8266_smarthome.ino:62",
       "notes": "Switched +5V return from Relay 2 NO to Hub C6 (100nF) & J11.1",
       "power_gnd_note_vi": "Nguồn +5V đóng cắt qua Rơ-le 2 cấp cho PAM8403 (đã lọc nhiễu bằng cặp tụ C6 100nF + tụ hóa C9 100µF 16V hàn trực tiếp trên PCB Hub cạnh J11).",
-      "instruction_vi": "Cắm trực tiếp từ chân J10.2 (RLY2_SW) trên PCB Hub tới chân NO (Screw) của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về Switched +5V -> J11.1, Switched +5V) bằng dây màu Cam (chiều dài thực tế ~18.53 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J10.2 (RLY2_SW) trên PCB Hub tới chân NO (Screw) của Rơ-le 2 Đỏ Opto 5V (Nguồn loa, D7 · J9/J10) (nối về Switched +5V -> J11.1, Switched +5V) bằng dây màu Cam (chiều dài thực tế ~16.44 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 18.53,
-      "straight_cm": 15.51,
-      "routed_cm": 15.71,
+      "length_cm": 16.44,
+      "straight_cm": 13.82,
+      "routed_cm": 13.93,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay direct inter-board harness",
+      "route_channel": "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)",
       "waypoints_house_mm": [
         [
-          91.04,
-          72.5,
-          34.6
+          63.04,
+          23.0,
+          25.6
         ],
         [
-          167.52,
-          83.52000000000001,
-          40.6
+          130.12,
+          39.22,
+          31.6
         ],
         [
-          244.0,
-          94.54,
-          21.0
+          197.2,
+          55.44,
+          19.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.799,
-          0.865,
-          4.0625
+          -1.924,
+          0.64,
+          2.1375
         ],
         [
-          -1.0842,
-          0.9995,
-          3.8155
+          -0.4407,
+          0.7728,
+          1.7788
         ],
         [
-          -0.9535,
-          1.0028,
-          3.7965
+          -0.3118,
+          0.7782,
+          1.7477
         ],
         [
-          -0.8238,
-          0.9915,
-          3.7778
+          -0.1835,
+          0.772,
+          1.7168
         ],
         [
-          -0.695,
-          0.9658,
-          3.7593
+          -0.0558,
+          0.754,
+          1.6858
         ],
         [
-          1.025,
-          0.525,
-          3.5115
+          1.43,
+          0.475,
+          1.3265
         ]
       ]
     },
@@ -3446,88 +3502,88 @@
       "fw_ref": "esp8266_smarthome.ino:62,163",
       "notes": "Relay-switched +5V supply to PAM8403 (decoupled by on-board C6 100nF)",
       "power_gnd_note_vi": "Nguồn +5V đóng cắt qua Rơ-le 2 cấp cho PAM8403 (đã lọc nhiễu bằng cặp tụ C6 100nF + tụ hóa C9 100µF 16V hàn trực tiếp trên PCB Hub cạnh J11).",
-      "instruction_vi": "Cắm trực tiếp từ chân J11.1 (PAM8403_PWR) trên PCB Hub tới chân 5V+ của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về Switched +5V (via RLY2), Switched +5V) bằng dây màu Đỏ (chiều dài thực tế ~15.71 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J11.1 (PAM8403_PWR) trên PCB Hub tới chân 5V+ của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về Switched +5V (via RLY2), Switched +5V) bằng dây màu Đỏ (chiều dài thực tế ~18.82 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 15.71,
-      "straight_cm": 11.93,
-      "routed_cm": 13.31,
+      "length_cm": 18.82,
+      "straight_cm": 15.1,
+      "routed_cm": 15.95,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay front audio/power tray (J11/J12 -> PAM8403)",
       "waypoints_house_mm": [
         [
-          101.0,
-          72.5,
-          34.6
+          73.0,
+          23.0,
+          25.6
         ],
         [
-          101.0,
-          58.5,
-          22.0
+          73.0,
+          17.0,
+          18.0
         ],
         [
-          204.5,
-          59.2,
+          206.9,
+          27.7,
           14.0
         ],
         [
-          216.5,
-          59.2,
+          222.9,
+          25.7,
           8.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.55,
-          0.865,
-          4.0625
+          -1.675,
+          0.64,
+          2.1375
         ],
         [
-          -2.55,
-          0.676,
-          4.2725
+          -1.675,
+          0.526,
+          2.2275
         ],
         [
-          -2.5293,
-          0.6045,
-          4.3502
+          -1.6643,
+          0.4835,
+          2.26
         ],
         [
-          -2.4665,
-          0.5575,
-          4.3965
+          -1.632,
+          0.4572,
+          2.2775
         ],
         [
-          -2.3622,
-          0.5355,
-          4.4112
+          -1.5785,
+          0.447,
+          2.2797
         ],
         [
-          -0.0963,
-          0.3603,
-          4.396
+          1.501,
+          0.355,
+          2.0337
         ],
         [
-          -0.0085,
-          0.348,
-          4.3955
+          1.614,
+          0.3455,
+          2.0282
         ],
         [
-          0.076,
-          0.3245,
-          4.395
+          1.7245,
+          0.324,
+          2.0305
         ],
         [
-          0.1575,
+          1.8325,
           0.29,
-          4.395
+          2.04
         ],
         [
-          0.3375,
+          2.0725,
           0.2,
-          4.395
+          2.07
         ]
       ]
     },
@@ -3558,88 +3614,88 @@
       "fw_ref": "esp8266_smarthome.ino:62,163",
       "notes": "PAM8403 power ground",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J11.2 (PAM8403_PWR) trên PCB Hub tới chân 5V- của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~15.76 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J11.2 (PAM8403_PWR) trên PCB Hub tới chân 5V- của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~18.88 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 15.76,
-      "straight_cm": 11.97,
-      "routed_cm": 13.36,
+      "length_cm": 18.88,
+      "straight_cm": 15.14,
+      "routed_cm": 16.0,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay front audio/power tray (J11/J12 -> PAM8403)",
       "waypoints_house_mm": [
         [
-          103.54,
-          72.5,
-          34.6
+          75.54,
+          23.0,
+          25.6
         ],
         [
-          103.54,
-          58.5,
-          22.0
+          75.54,
+          17.0,
+          18.0
         ],
         [
-          207.5,
-          59.2,
+          209.9,
+          27.7,
           14.0
         ],
         [
-          219.5,
-          59.2,
+          225.9,
+          25.7,
           8.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.4865,
-          0.865,
-          4.0625
+          -1.6115,
+          0.64,
+          2.1375
         ],
         [
-          -2.4865,
-          0.676,
-          4.2725
+          -1.6115,
+          0.526,
+          2.2275
         ],
         [
-          -2.4657,
-          0.6045,
-          4.3502
+          -1.6008,
+          0.4835,
+          2.26
         ],
         [
-          -2.403,
-          0.5575,
-          4.3965
+          -1.5685,
+          0.4572,
+          2.2775
         ],
         [
-          -2.2988,
-          0.5355,
-          4.4112
+          -1.515,
+          0.4473,
+          2.2797
         ],
         [
-          -0.0213,
-          0.3603,
-          4.396
+          1.576,
+          0.355,
+          2.0337
         ],
         [
-          0.0665,
-          0.348,
-          4.3955
+          1.689,
+          0.3455,
+          2.0282
         ],
         [
-          0.151,
-          0.3245,
-          4.395
+          1.7995,
+          0.324,
+          2.0305
         ],
         [
-          0.2325,
+          1.9075,
           0.29,
-          4.395
+          2.04
         ],
         [
-          0.4125,
+          2.1475,
           0.2,
-          4.395
+          2.07
         ]
       ]
     },
@@ -3670,88 +3726,88 @@
       "fw_ref": "esp8266_smarthome.ino:92,996",
       "notes": "Reserved DC-blocked (C4 10uF) & RC-attenuated (R5/R6 2.2k, C5 10nF) audio path; R4 10k pull-up + kept INPUT for boot safety (no auto chime)",
       "power_gnd_note_vi": "Qua tụ chặn DC C4 10µF 16V, cầu R5/R6 2.2kΩ, C5 10nF và R4 10kΩ kéo lên 3.3V (chân D3 ở chế độ INPUT khi nghỉ).",
-      "instruction_vi": "Cắm trực tiếp từ chân J12.1 (AUDIO_D3) trên PCB Hub tới chân L (Audio In) của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về D3 (U2.4) via C4/R5/R6/C5, GPIO0) bằng dây màu Trắng (chiều dài thực tế ~13.08 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J12.1 (AUDIO_D3) trên PCB Hub tới chân L (Audio In) của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về D3 (U2.4) via C4/R5/R6/C5, GPIO0) bằng dây màu Trắng (chiều dài thực tế ~15.97 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 13.08,
-      "straight_cm": 9.92,
-      "routed_cm": 11.08,
+      "length_cm": 15.97,
+      "straight_cm": 12.77,
+      "routed_cm": 13.53,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay front audio/power tray (J11/J12 -> PAM8403)",
       "waypoints_house_mm": [
         [
-          125.5,
-          72.5,
-          34.6
+          97.5,
+          23.0,
+          25.6
         ],
         [
-          125.5,
-          58.5,
-          22.0
+          97.5,
+          17.0,
+          18.0
         ],
         [
-          205.0,
-          44.8,
+          207.4,
+          13.3,
           14.0
         ],
         [
-          217.0,
-          44.8,
+          223.4,
+          11.3,
           8.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.9375,
-          0.865,
-          4.0625
+          -1.0625,
+          0.64,
+          2.1375
         ],
         [
-          -1.9375,
-          0.676,
-          4.2725
+          -1.0625,
+          0.526,
+          2.2275
         ],
         [
-          -1.917,
-          0.604,
-          4.3538
+          -1.0517,
+          0.4835,
+          2.2612
         ],
         [
-          -1.8555,
-          0.5558,
-          4.411
+          -1.0195,
+          0.457,
+          2.2823
         ],
         [
-          -1.7528,
-          0.5315,
-          4.4443
+          -0.9658,
+          0.4465,
+          2.2908
         ],
         [
-          -0.0815,
-          0.3633,
-          4.7322
+          1.5133,
+          0.3563,
+          2.3742
         ],
         [
-          0.0048,
-          0.3493,
-          4.745
+          1.6265,
+          0.346,
+          2.3798
         ],
         [
-          0.0887,
-          0.3248,
-          4.7525
+          1.737,
+          0.324,
+          2.3883
         ],
         [
-          0.17,
+          1.845,
           0.29,
-          4.755
+          2.4
         ],
         [
-          0.35,
+          2.085,
           0.2,
-          4.755
+          2.43
         ]
       ]
     },
@@ -3782,88 +3838,88 @@
       "fw_ref": "esp8266_smarthome.ino:58",
       "notes": "Audio input signal ground reference",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J12.2 (AUDIO_D3) trên PCB Hub tới chân GND (Audio ⊥) của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~13.13 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J12.2 (AUDIO_D3) trên PCB Hub tới chân GND (Audio ⊥) của Mạch khuếch đại loa PAM8403 (J11/J12) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~16.02 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 13.13,
-      "straight_cm": 9.97,
-      "routed_cm": 11.13,
+      "length_cm": 16.02,
+      "straight_cm": 12.81,
+      "routed_cm": 13.58,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay front audio/power tray (J11/J12 -> PAM8403)",
       "waypoints_house_mm": [
         [
-          128.04,
-          72.5,
-          34.6
+          100.04,
+          23.0,
+          25.6
         ],
         [
-          128.04,
-          58.5,
-          22.0
+          100.04,
+          17.0,
+          18.0
         ],
         [
-          208.0,
-          44.8,
+          210.4,
+          13.3,
           14.0
         ],
         [
-          220.0,
-          44.8,
+          226.4,
+          11.3,
           8.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.874,
-          0.865,
-          4.0625
+          -0.999,
+          0.64,
+          2.1375
         ],
         [
-          -1.874,
-          0.676,
-          4.2725
+          -0.999,
+          0.526,
+          2.2275
         ],
         [
-          -1.8535,
-          0.604,
-          4.3538
+          -0.9883,
+          0.4835,
+          2.2612
         ],
         [
-          -1.792,
-          0.5558,
-          4.411
+          -0.956,
+          0.457,
+          2.2823
         ],
         [
-          -1.6892,
-          0.5315,
-          4.4443
+          -0.9023,
+          0.4465,
+          2.2908
         ],
         [
-          -0.0065,
-          0.3633,
-          4.7325
+          1.5883,
+          0.3563,
+          2.3742
         ],
         [
-          0.0798,
-          0.3493,
-          4.745
+          1.7015,
+          0.346,
+          2.3798
         ],
         [
-          0.1638,
-          0.3248,
-          4.7525
+          1.812,
+          0.324,
+          2.3883
         ],
         [
-          0.245,
+          1.92,
           0.29,
-          4.755
+          2.4
         ],
         [
-          0.425,
+          2.16,
           0.2,
-          4.755
+          2.43
         ]
       ]
     },
@@ -3891,63 +3947,63 @@
       "fw_ref": "esp8266_smarthome.ino:16,58",
       "notes": "Bridge-Tied Load (BTL) positive output; DO NOT short to GND",
       "power_gnd_note_vi": "Ngõ ra loa vi sai BTL từ PAM8403: TUYỆT ĐỐI KHÔNG nối L_OUT- xuống GND.",
-      "instruction_vi": "Nối trực tiếp chân SPK + của Loa tròn mini 28mm 8Ω 0.5W (BTL) tới chân PAM8403 L_OUT+ (dây liên kết ngoài mạch Hub) bằng dây màu Vàng (chiều dài thực tế ~4.04 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Nối trực tiếp chân SPK + của Loa tròn mini 28mm 8Ω 0.5W (BTL) tới chân PAM8403 L_OUT+ (dây liên kết ngoài mạch Hub) bằng dây màu Vàng (chiều dài thực tế ~5.92 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 4.04,
-      "straight_cm": 3.32,
-      "routed_cm": 3.42,
+      "length_cm": 5.92,
+      "straight_cm": 4.96,
+      "routed_cm": 5.01,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay front channel (PAM8403 -> P15 Speaker)",
       "waypoints_house_mm": [
         [
-          228.5,
-          44.8,
+          225.9,
+          11.3,
           8.0
         ],
         [
-          228.5,
-          31.7,
+          202.45,
+          15.3,
           14.0
         ],
         [
-          219.0,
-          18.6,
-          26.0
+          179.0,
+          11.6,
+          24.0
         ]
       ],
       "waypoints_threejs": [
         [
-          0.6375,
+          2.1475,
           0.2,
-          4.755
+          2.43
         ],
         [
-          0.6375,
-          0.29,
-          4.9515
+          1.7525,
+          0.301,
+          2.3625
         ],
         [
-          0.63,
-          0.3328,
-          5.0347
+          1.626,
+          0.337,
+          2.3478
         ],
         [
-          0.6073,
-          0.3815,
-          5.1095
+          1.5015,
+          0.379,
+          2.3465
         ],
         [
-          0.5695,
-          0.4358,
-          5.1763
+          1.3793,
+          0.4278,
+          2.3588
         ],
         [
-          0.4,
-          0.65,
-          5.41
+          0.975,
+          0.6,
+          2.4225
         ]
       ]
     },
@@ -3975,63 +4031,63 @@
       "fw_ref": "esp8266_smarthome.ino:16,58",
       "notes": "Bridge-Tied Load (BTL) negative output; NEVER tie to GND",
       "power_gnd_note_vi": "Ngõ ra loa vi sai BTL từ PAM8403: TUYỆT ĐỐI KHÔNG nối L_OUT- xuống GND.",
-      "instruction_vi": "Nối trực tiếp chân SPK - của Loa tròn mini 28mm 8Ω 0.5W (BTL) tới chân PAM8403 L_OUT- (dây liên kết ngoài mạch Hub) bằng dây màu Nâu (chiều dài thực tế ~3.84 cm, dùng dây chuẩn 10 cm).",
+      "instruction_vi": "Nối trực tiếp chân SPK - của Loa tròn mini 28mm 8Ω 0.5W (BTL) tới chân PAM8403 L_OUT- (dây liên kết ngoài mạch Hub) bằng dây màu Nâu (chiều dài thực tế ~4.72 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d3_d7_speaker",
       "house3d_wire_key": "d7_d3_speaker",
-      "length_cm": 3.84,
-      "straight_cm": 3.21,
-      "routed_cm": 3.26,
+      "length_cm": 4.72,
+      "straight_cm": 3.93,
+      "routed_cm": 4.0,
       "recommended_std_cm": 10,
       "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay front channel (PAM8403 -> P15 Speaker)",
       "waypoints_house_mm": [
         [
-          231.5,
-          44.8,
+          222.9,
+          11.3,
           8.0
         ],
         [
-          231.5,
-          31.7,
+          204.95,
+          15.3,
           14.0
         ],
         [
-          227.0,
-          18.6,
-          26.0
+          187.0,
+          11.6,
+          24.0
         ]
       ],
       "waypoints_threejs": [
         [
-          0.7125,
+          2.0725,
           0.2,
-          4.755
+          2.43
         ],
         [
-          0.7125,
+          1.8033,
           0.29,
-          4.9515
+          2.37
         ],
         [
-          0.7085,
+          1.685,
           0.3337,
-          5.0358
+          2.3515
         ],
         [
-          0.6968,
-          0.3853,
-          5.1138
+          1.5697,
+          0.3845,
+          2.3497
         ],
         [
-          0.677,
-          0.4443,
-          5.1855
+          1.4575,
+          0.4428,
+          2.3642
         ],
         [
+          1.175,
           0.6,
-          0.65,
-          5.41
+          2.4225
         ]
       ]
     },
@@ -4062,113 +4118,113 @@
       "fw_ref": "esp8266_smarthome.ino:57,83",
       "notes": "3.3V sensor supply",
       "power_gnd_note_vi": "Nguồn cảm biến +3.3V lấy từ nhánh 3V3 trên PCB Hub (đã có tụ gốm C8 100nF hàn trên PCB lọc nhiễu cao tần).",
-      "instruction_vi": "Cắm trực tiếp từ chân J13.1 (DHT11_D2) trên PCB Hub tới chân VCC (+) của Cảm biến nhiệt độ & độ ẩm DHT11 (D2 · J13) (nối về 3V3 (U1.11/U2.6), Power (+3V3)) bằng dây màu Đỏ (chiều dài thực tế ~19.15 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J13.1 (DHT11_D2) trên PCB Hub tới chân VCC (+) của Cảm biến nhiệt độ & độ ẩm DHT11 (D2 · J13) (nối về 3V3 (U1.11/U2.6), Power (+3V3)) bằng dây màu Đỏ (chiều dài thực tế ~16.66 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d2_dht11",
       "house3d_wire_key": "d2_dht11",
-      "length_cm": 19.15,
-      "straight_cm": 15.93,
-      "routed_cm": 16.23,
+      "length_cm": 16.66,
+      "straight_cm": 12.56,
+      "routed_cm": 14.12,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
-      "route_channel": "P05 open front cutaway (Z=56 above KY037 ledge) -> P06_WALL_MID Living Room chase",
+      "route_channel": "P05 open front cutaway (Z=52) -> P06_WALL_MID Living Room chase",
       "waypoints_house_mm": [
         [
-          153.58,
-          136.5,
-          34.6
+          125.58,
+          87.0,
+          25.6
         ],
         [
-          173.58,
-          178.0,
-          54.0
+          146.0,
+          102.0,
+          46.0
         ],
         [
-          184.0,
-          196.0,
-          56.0
+          182.0,
+          117.0,
+          52.0
         ],
         [
-          194.0,
-          240.0,
+          190.0,
+          165.0,
+          64.0
+        ],
+        [
+          191.0,
+          185.46,
           68.0
-        ],
-        [
-          195.0,
-          283.46,
-          80.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.2355,
-          0.865,
-          2.4625
+          -0.3605,
+          0.64,
+          0.5375
         ],
         [
-          -0.8155,
-          1.2725,
-          1.591
+          0.0245,
+          1.0245,
+          0.2547
         ],
         [
-          -0.76,
-          1.3178,
-          1.4798
+          0.1145,
+          1.0978,
+          0.195
         ],
         [
-          -0.7,
-          1.35,
-          1.3668
+          0.2172,
+          1.1495,
+          0.139
         ],
         [
-          -0.6358,
-          1.3693,
-          1.2528
+          0.3325,
+          1.1805,
+          0.0865
         ],
         [
-          -0.5747,
-          1.3807,
-          1.1473
+          0.8675,
+          1.2695,
+          -0.1365
         ],
         [
-          -0.5145,
-          1.3973,
-          1.0308
+          0.9725,
+          1.2918,
+          -0.2
         ],
         [
-          -0.467,
-          1.4207,
-          0.9105
+          1.044,
+          1.318,
+          -0.2893
         ],
         [
-          -0.4323,
-          1.4515,
-          0.7865
+          1.082,
+          1.348,
+          -0.404
         ],
         [
-          -0.2678,
-          1.6485,
-          0.0635
+          1.218,
+          1.552,
+          -1.221
         ],
         [
-          -0.2435,
-          1.683,
-          -0.0628
+          1.237,
+          1.583,
+          -1.3493
         ],
         [
-          -0.2278,
-          1.718,
-          -0.1898
+          1.2508,
+          1.6118,
+          -1.4783
         ],
         [
-          -0.2205,
-          1.7532,
-          -0.3178
+          1.2595,
+          1.6383,
+          -1.6085
         ],
         [
-          -0.2,
-          2.0,
-          -1.2115
+          1.275,
+          1.7,
+          -1.924
         ]
       ]
     },
@@ -4199,113 +4255,113 @@
       "fw_ref": "esp8266_smarthome.ino:57,83,544",
       "notes": "1-wire data bus with on-board R3 10k pull-up to +3V3",
       "power_gnd_note_vi": "Đường dữ liệu 1-Wire DHT11 đã có trở kéo lên R3 10kΩ lên +3.3V trên PCB Hub.",
-      "instruction_vi": "Cắm trực tiếp từ chân J13.2 (DHT11_D2) trên PCB Hub tới chân DATA (OUT) của Cảm biến nhiệt độ & độ ẩm DHT11 (D2 · J13) (nối về D2 (U2.3), GPIO4) bằng dây màu Xanh dương (chiều dài thực tế ~19.59 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J13.2 (DHT11_D2) trên PCB Hub tới chân DATA (OUT) của Cảm biến nhiệt độ & độ ẩm DHT11 (D2 · J13) (nối về D2 (U2.3), GPIO4) bằng dây màu Xanh dương (chiều dài thực tế ~17.16 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d2_dht11",
       "house3d_wire_key": "d2_dht11",
-      "length_cm": 19.59,
-      "straight_cm": 16.23,
-      "routed_cm": 16.6,
+      "length_cm": 17.16,
+      "straight_cm": 12.89,
+      "routed_cm": 14.54,
       "recommended_std_cm": 20,
       "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
-      "route_channel": "P05 open front cutaway (Z=56 above KY037 ledge) -> P06_WALL_MID Living Room chase",
+      "route_channel": "P05 open front cutaway (Z=52) -> P06_WALL_MID Living Room chase",
       "waypoints_house_mm": [
         [
-          151.04,
-          136.5,
-          34.6
+          123.04,
+          87.0,
+          25.6
         ],
         [
-          171.04,
-          178.0,
-          54.0
+          146.0,
+          102.0,
+          46.0
         ],
         [
-          184.0,
-          196.0,
-          56.0
+          182.0,
+          117.0,
+          52.0
         ],
         [
-          194.0,
-          240.0,
+          190.0,
+          165.0,
+          64.0
+        ],
+        [
+          191.0,
+          188.0,
           68.0
-        ],
-        [
-          195.0,
-          286.0,
-          80.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.299,
-          0.865,
-          2.4625
+          -0.424,
+          0.64,
+          0.5375
         ],
         [
-          -0.879,
-          1.2725,
-          1.591
+          0.0158,
+          1.0308,
+          0.2503
         ],
         [
-          -0.8217,
-          1.3175,
-          1.4808
+          0.1105,
+          1.1002,
+          0.193
         ],
         [
-          -0.7563,
-          1.3493,
-          1.3715
+          0.2163,
+          1.1502,
+          0.1385
         ],
         [
-          -0.6825,
-          1.368,
-          1.2633
+          0.3325,
+          1.1805,
+          0.0865
         ],
         [
-          -0.5915,
-          1.382,
-          1.1367
+          0.8675,
+          1.2695,
+          -0.1365
         ],
         [
-          -0.522,
-          1.3978,
-          1.026
+          0.9725,
+          1.2918,
+          -0.2
         ],
         [
-          -0.469,
-          1.4207,
-          0.9093
+          1.044,
+          1.318,
+          -0.2893
         ],
         [
-          -0.4323,
-          1.4515,
-          0.7865
+          1.082,
+          1.348,
+          -0.404
         ],
         [
-          -0.2678,
-          1.6485,
-          0.0635
+          1.218,
+          1.552,
+          -1.221
         ],
         [
-          -0.2435,
-          1.6828,
-          -0.0628
+          1.2368,
+          1.5825,
+          -1.3493
         ],
         [
-          -0.228,
-          1.7168,
-          -0.19
+          1.2503,
+          1.61,
+          -1.4788
         ],
         [
-          -0.2208,
-          1.7505,
-          -0.3185
+          1.2585,
+          1.6343,
+          -1.6093
         ],
         [
-          -0.2,
-          2.0,
-          -1.275
+          1.275,
+          1.7,
+          -1.9875
         ]
       ]
     },
@@ -4336,113 +4392,113 @@
       "fw_ref": "esp8266_smarthome.ino:57",
       "notes": "DHT11 sensor ground",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J13.3 (DHT11_D2) trên PCB Hub tới chân GND (-) của Cảm biến nhiệt độ & độ ẩm DHT11 (D2 · J13) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~20.05 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J13.3 (DHT11_D2) trên PCB Hub tới chân GND (-) của Cảm biến nhiệt độ & độ ẩm DHT11 (D2 · J13) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~17.67 cm, dùng dây chuẩn 20 cm).",
       "wokwi_group": "d2_dht11",
       "house3d_wire_key": "d2_dht11",
-      "length_cm": 20.05,
-      "straight_cm": 16.53,
-      "routed_cm": 16.99,
-      "recommended_std_cm": 30,
-      "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
+      "length_cm": 17.67,
+      "straight_cm": 13.22,
+      "routed_cm": 14.97,
+      "recommended_std_cm": 20,
+      "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
       "within_30cm": true,
-      "route_channel": "P05 open front cutaway (Z=56 above KY037 ledge) -> P06_WALL_MID Living Room chase",
+      "route_channel": "P05 open front cutaway (Z=52) -> P06_WALL_MID Living Room chase",
       "waypoints_house_mm": [
         [
-          148.5,
-          136.5,
-          34.6
+          120.5,
+          87.0,
+          25.6
         ],
         [
-          168.5,
-          178.0,
-          54.0
+          146.0,
+          102.0,
+          46.0
         ],
         [
-          184.0,
-          196.0,
-          56.0
+          182.0,
+          117.0,
+          52.0
         ],
         [
-          194.0,
-          240.0,
+          190.0,
+          165.0,
+          64.0
+        ],
+        [
+          191.0,
+          190.54,
           68.0
-        ],
-        [
-          195.0,
-          288.54,
-          80.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.3625,
-          0.865,
-          2.4625
+          -0.4875,
+          0.64,
+          0.5375
         ],
         [
-          -0.9425,
-          1.2725,
-          1.591
+          0.008,
+          1.0365,
+          0.246
         ],
         [
-          -0.8835,
-          1.3173,
-          1.482
+          0.1073,
+          1.103,
+          0.1913
         ],
         [
-          -0.8135,
-          1.3488,
-          1.3762
+          0.2152,
+          1.151,
+          0.138
         ],
         [
-          -0.7325,
-          1.3668,
-          1.274
+          0.3325,
+          1.1805,
+          0.0865
         ],
         [
-          -0.605,
-          1.3833,
-          1.126
+          0.8675,
+          1.2695,
+          -0.1365
         ],
         [
-          -0.528,
-          1.3982,
-          1.0212
+          0.9725,
+          1.2918,
+          -0.2
         ],
         [
-          -0.4705,
-          1.421,
-          0.908
+          1.044,
+          1.318,
+          -0.2893
         ],
         [
-          -0.4323,
-          1.4515,
-          0.7865
+          1.082,
+          1.348,
+          -0.404
         ],
         [
-          -0.2678,
-          1.6485,
-          0.0635
+          1.218,
+          1.552,
+          -1.221
         ],
         [
-          -0.2435,
-          1.6825,
-          -0.0628
+          1.2368,
+          1.5823,
+          -1.3493
         ],
         [
-          -0.228,
-          1.7155,
-          -0.1903
+          1.25,
+          1.6085,
+          -1.479
         ],
         [
-          -0.221,
-          1.748,
-          -0.319
+          1.2578,
+          1.631,
+          -1.61
         ],
         [
-          -0.2,
-          2.0,
-          -1.3385
+          1.275,
+          1.7,
+          -2.051
         ]
       ]
     },
@@ -4473,88 +4529,113 @@
       "fw_ref": "esp8266_smarthome.ino:18,64",
       "notes": "STRICTLY 3.3V (never 5V) so AO stays within ESP8266 ADC0 safe range",
       "power_gnd_note_vi": "Nguồn +3.3V BẮT BUỘC (tuyệt đối không cấp +5V để bảo vệ chân ESP8266; lọc nhiễu bằng tụ C8 100nF hàn trên PCB Hub + tụ 10µF của AMS1117 trên NodeMCU v2 Amica).",
-      "instruction_vi": "Cắm trực tiếp từ chân J14.1 (SOIL_A0) trên PCB Hub tới chân VCC của Mạch so sánh độ ẩm đất LM393 (A0 · J14) (nối về 3V3 (U1.11/U2.6), Power (+3V3)) bằng dây màu Đỏ (chiều dài thực tế ~26.36 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J14.1 (SOIL_A0) trên PCB Hub tới chân VCC của Mạch so sánh độ ẩm đất LM393 (A0 · J14) (nối về 3V3 (U1.11/U2.6), Power (+3V3)) bằng dây màu Đỏ (chiều dài thực tế ~21.90 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "a0_soil",
       "house3d_wire_key": "a0_soil",
-      "length_cm": 26.36,
-      "straight_cm": 20.23,
-      "routed_cm": 22.34,
+      "length_cm": 21.9,
+      "straight_cm": 16.26,
+      "routed_cm": 18.56,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay rear dry tray -> P13 dry rear LM393 cradle",
+      "route_channel": "Tech Bay corridor -> SUP14B LM393 floor tray",
       "waypoints_house_mm": [
         [
-          88.5,
-          135.0,
-          34.6
+          60.5,
+          85.5,
+          25.6
         ],
         [
-          88.5,
-          158.0,
-          28.0
+          60.5,
+          96.0,
+          22.0
         ],
         [
-          289.46,
-          158.0,
-          28.0
+          150.0,
+          96.0,
+          22.0
         ],
         [
-          289.46,
-          158.0,
-          30.0
+          210.0,
+          52.0,
+          18.0
+        ],
+        [
+          216.6,
+          41.66,
+          13.8
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.8625,
-          0.865,
-          2.5
+          -1.9875,
+          0.64,
+          0.575
         ],
         [
-          -2.8625,
-          0.7553,
-          2.1172
+          -1.9875,
+          0.586,
+          0.4175
         ],
         [
-          -2.8403,
-          0.7245,
-          2.0105
+          -1.9753,
+          0.566,
+          0.3593
         ],
         [
-          -2.7735,
-          0.7063,
-          1.9463
+          -1.9383,
+          0.554,
+          0.3243
         ],
         [
-          -2.6625,
-          0.7,
-          1.925
+          -1.8765,
+          0.55,
+          0.3125
         ],
         [
-          2.1415,
-          0.7,
-          1.925
+          0.05,
+          0.55,
+          0.3125
         ],
         [
-          2.1525,
-          0.7023,
-          1.925
+          0.179,
+          0.5487,
+          0.3255
         ],
         [
-          2.1593,
-          0.709,
-          1.925
+          0.2993,
+          0.5453,
+          0.365
         ],
         [
-          2.1615,
-          0.72,
-          1.925
+          0.411,
+          0.5393,
+          0.4305
         ],
         [
-          2.1615,
-          0.75,
-          1.925
+          1.6455,
+          0.457,
+          1.336
+        ],
+        [
+          1.711,
+          0.4485,
+          1.39
+        ],
+        [
+          1.7677,
+          0.432,
+          1.45
+        ],
+        [
+          1.816,
+          0.408,
+          1.516
+        ],
+        [
+          1.915,
+          0.345,
+          1.671
         ]
       ]
     },
@@ -4585,88 +4666,113 @@
       "fw_ref": "esp8266_smarthome.ino:18,64",
       "notes": "Soil sensor ground (LM393 DO pin intentionally left NC / unconnected)",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J14.2 (SOIL_A0) trên PCB Hub tới chân GND của Mạch so sánh độ ẩm đất LM393 (A0 · J14) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~26.36 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J14.2 (SOIL_A0) trên PCB Hub tới chân GND của Mạch so sánh độ ẩm đất LM393 (A0 · J14) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~21.38 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "a0_soil",
       "house3d_wire_key": "a0_soil",
-      "length_cm": 26.36,
-      "straight_cm": 20.23,
-      "routed_cm": 22.34,
+      "length_cm": 21.38,
+      "straight_cm": 15.95,
+      "routed_cm": 18.12,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay rear dry tray -> P13 dry rear LM393 cradle",
+      "route_channel": "Tech Bay corridor -> SUP14B LM393 floor tray",
       "waypoints_house_mm": [
         [
-          91.04,
-          135.0,
-          34.6
+          63.04,
+          85.5,
+          25.6
         ],
         [
-          91.04,
-          158.0,
-          28.0
+          63.04,
+          96.0,
+          22.0
         ],
         [
-          292.0,
-          158.0,
-          28.0
+          150.0,
+          96.0,
+          22.0
         ],
         [
-          292.0,
-          158.0,
-          30.0
+          210.0,
+          52.0,
+          18.0
+        ],
+        [
+          216.6,
+          44.2,
+          13.8
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.799,
-          0.865,
-          2.5
+          -1.924,
+          0.64,
+          0.575
         ],
         [
-          -2.799,
-          0.7553,
-          2.1172
+          -1.924,
+          0.586,
+          0.4175
         ],
         [
-          -2.7767,
-          0.7245,
-          2.0105
+          -1.9118,
+          0.566,
+          0.3593
         ],
         [
-          -2.71,
-          0.7063,
-          1.9463
+          -1.8747,
+          0.554,
+          0.3243
         ],
         [
-          -2.599,
-          0.7,
-          1.925
+          -1.813,
+          0.55,
+          0.3125
         ],
         [
-          2.205,
-          0.7,
-          1.925
+          0.05,
+          0.55,
+          0.3125
         ],
         [
-          2.216,
-          0.7023,
-          1.925
+          0.179,
+          0.5487,
+          0.3255
         ],
         [
-          2.2228,
-          0.709,
-          1.925
+          0.2993,
+          0.5453,
+          0.365
         ],
         [
-          2.225,
-          0.72,
-          1.925
+          0.411,
+          0.5393,
+          0.4305
         ],
         [
-          2.225,
-          0.75,
-          1.925
+          1.661,
+          0.456,
+          1.3473
+        ],
+        [
+          1.7177,
+          0.448,
+          1.3922
+        ],
+        [
+          1.7695,
+          0.432,
+          1.44
+        ],
+        [
+          1.816,
+          0.408,
+          1.4905
+        ],
+        [
+          1.915,
+          0.345,
+          1.6075
         ]
       ]
     },
@@ -4697,88 +4803,113 @@
       "fw_ref": "esp8266_smarthome.ino:64,568",
       "notes": "Analog moisture output (filtered by on-board C7 100nF); <40% ON / >=70% OFF",
       "power_gnd_note_vi": "Ngõ vào tương tự ADC0 đã lọc nhiễu bởi tụ C7 100nF trên PCB; bơm tự bật <40% và tắt ≥70%.",
-      "instruction_vi": "Cắm trực tiếp từ chân J14.3 (SOIL_A0) trên PCB Hub tới chân AO của Mạch so sánh độ ẩm đất LM393 (A0 · J14) (nối về A0 (U1.1), ADC0) bằng dây màu Xanh lá (chiều dài thực tế ~26.36 cm, dùng dây chuẩn 30 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J14.3 (SOIL_A0) trên PCB Hub tới chân AO của Mạch so sánh độ ẩm đất LM393 (A0 · J14) (nối về A0 (U1.1), ADC0) bằng dây màu Xanh lá (chiều dài thực tế ~20.89 cm, dùng dây chuẩn 30 cm).",
       "wokwi_group": "a0_soil",
       "house3d_wire_key": "a0_soil",
-      "length_cm": 26.36,
-      "straight_cm": 20.23,
-      "routed_cm": 22.34,
+      "length_cm": 20.89,
+      "straight_cm": 15.64,
+      "routed_cm": 17.7,
       "recommended_std_cm": 30,
       "recommended_note_vi": "Dây tiêu chuẩn 30 cm",
       "within_30cm": true,
-      "route_channel": "Tech Bay rear dry tray -> P13 dry rear LM393 cradle",
+      "route_channel": "Tech Bay corridor -> SUP14B LM393 floor tray",
       "waypoints_house_mm": [
         [
-          93.58,
-          135.0,
-          34.6
+          65.58,
+          85.5,
+          25.6
         ],
         [
-          93.58,
-          158.0,
-          28.0
+          65.58,
+          96.0,
+          22.0
         ],
         [
-          294.54,
-          158.0,
-          28.0
+          150.0,
+          96.0,
+          22.0
         ],
         [
-          294.54,
-          158.0,
-          30.0
+          210.0,
+          52.0,
+          18.0
+        ],
+        [
+          216.6,
+          46.74,
+          13.8
         ]
       ],
       "waypoints_threejs": [
         [
-          -2.7355,
-          0.865,
-          2.5
+          -1.8605,
+          0.64,
+          0.575
         ],
         [
-          -2.7355,
-          0.7553,
-          2.1172
+          -1.8605,
+          0.586,
+          0.4175
         ],
         [
-          -2.7133,
-          0.7245,
-          2.0105
+          -1.8483,
+          0.566,
+          0.3593
         ],
         [
-          -2.6465,
-          0.7063,
-          1.9463
+          -1.8113,
+          0.554,
+          0.3243
         ],
         [
-          -2.5355,
-          0.7,
-          1.925
+          -1.7495,
+          0.55,
+          0.3125
         ],
         [
-          2.2685,
-          0.7,
-          1.925
+          0.05,
+          0.55,
+          0.3125
         ],
         [
-          2.2795,
-          0.7023,
-          1.925
+          0.179,
+          0.5487,
+          0.3255
         ],
         [
-          2.2863,
-          0.709,
-          1.925
+          0.2993,
+          0.5453,
+          0.365
         ],
         [
-          2.2885,
-          0.72,
-          1.925
+          0.411,
+          0.5393,
+          0.4305
         ],
         [
-          2.2885,
-          0.75,
-          1.925
+          1.674,
+          0.455,
+          1.3568
+        ],
+        [
+          1.7235,
+          0.4475,
+          1.3935
+        ],
+        [
+          1.771,
+          0.432,
+          1.4298
+        ],
+        [
+          1.816,
+          0.408,
+          1.465
+        ],
+        [
+          1.915,
+          0.345,
+          1.544
         ]
       ]
     },
@@ -4806,88 +4937,88 @@
       "fw_ref": "esp8266_smarthome.ino:18,64",
       "notes": "2-wire fork probe pair from LM393 2-pin header to YL-69 resistive prongs",
       "power_gnd_note_vi": "Cặp 2 dây nối trực tiếp từ mạch so sánh LM393 tới 2 nhánh đầu dò đất YL-69.",
-      "instruction_vi": "Nối trực tiếp chân Prong A của Đầu dò độ ẩm đất YL-69 tới chân LM393 Probe + (dây liên kết ngoài mạch Hub) bằng dây màu Vàng (chiều dài thực tế ~13.82 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Nối trực tiếp chân Prong A của Đầu dò độ ẩm đất YL-69 tới chân LM393 Probe + (dây liên kết ngoài mạch Hub) bằng dây màu Vàng (chiều dài thực tế ~5.80 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "a0_soil",
       "house3d_wire_key": "a0_soil",
-      "length_cm": 13.82,
-      "straight_cm": 9.68,
-      "routed_cm": 11.71,
-      "recommended_std_cm": 20,
-      "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
+      "length_cm": 5.8,
+      "straight_cm": 4.68,
+      "routed_cm": 4.91,
+      "recommended_std_cm": 10,
+      "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
-      "route_channel": "Garden rim channel (LM393 -> YL-69 Probe)",
+      "route_channel": "Tech Bay right edge (LM393 SUP14B -> YL-69 SUP19)",
       "waypoints_house_mm": [
         [
-          290.73,
-          153.0,
-          30.0
+          244.6,
+          42.93,
+          13.8
         ],
         [
-          290.73,
-          147.0,
+          252.6,
+          42.93,
+          22.0
+        ],
+        [
+          255.39999999999998,
+          31.73,
+          48.0
+        ],
+        [
+          261.4,
+          31.73,
           56.0
-        ],
-        [
-          358.0,
-          87.73,
-          58.0
-        ],
-        [
-          358.0,
-          87.73,
-          54.0
         ]
       ],
       "waypoints_threejs": [
         [
-          2.1933,
-          0.75,
-          2.05
+          2.615,
+          0.345,
+          1.6392
         ],
         [
-          2.1933,
-          1.205,
-          2.155
+          2.735,
+          0.468,
+          1.6392
         ],
         [
-          2.21,
-          1.314,
-          2.1948
+          2.7808,
+          0.5253,
+          1.6442
         ],
         [
-          2.26,
-          1.3803,
-          2.2538
+          2.811,
+          0.5875,
+          1.6593
         ],
         [
-          2.3433,
-          1.4045,
-          2.3323
+          2.8262,
+          0.6548,
+          1.6843
         ],
         [
-          3.845,
-          1.449,
-          3.6553
+          2.8753,
+          1.1085,
+          1.88
         ],
         [
-          3.8618,
-          1.4453,
-          3.67
+          2.8872,
+          1.1683,
+          1.9017
         ],
         [
-          3.8718,
-          1.432,
-          3.6788
+          2.9105,
+          1.2255,
+          1.915
         ],
         [
-          3.875,
-          1.41,
-          3.6818
+          2.945,
+          1.28,
+          1.9192
         ],
         [
-          3.875,
-          1.35,
-          3.6818
+          3.035,
+          1.4,
+          1.9192
         ]
       ]
     },
@@ -4915,88 +5046,88 @@
       "fw_ref": "esp8266_smarthome.ino:18,64",
       "notes": "2-wire fork probe pair from LM393 2-pin header to YL-69 resistive prongs",
       "power_gnd_note_vi": "Cặp 2 dây nối trực tiếp từ mạch so sánh LM393 tới 2 nhánh đầu dò đất YL-69.",
-      "instruction_vi": "Nối trực tiếp chân Prong B của Đầu dò độ ẩm đất YL-69 tới chân LM393 Probe - (dây liên kết ngoài mạch Hub) bằng dây màu Cam (chiều dài thực tế ~13.40 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Nối trực tiếp chân Prong B của Đầu dò độ ẩm đất YL-69 tới chân LM393 Probe - (dây liên kết ngoài mạch Hub) bằng dây màu Cam (chiều dài thực tế ~5.80 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "a0_soil",
       "house3d_wire_key": "a0_soil",
-      "length_cm": 13.4,
-      "straight_cm": 9.33,
-      "routed_cm": 11.36,
-      "recommended_std_cm": 20,
-      "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
+      "length_cm": 5.8,
+      "straight_cm": 4.68,
+      "routed_cm": 4.91,
+      "recommended_std_cm": 10,
+      "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
-      "route_channel": "Garden rim channel (LM393 -> YL-69 Probe)",
+      "route_channel": "Tech Bay right edge (LM393 SUP14B -> YL-69 SUP19)",
       "waypoints_house_mm": [
         [
-          293.27,
-          153.0,
-          30.0
+          244.6,
+          45.47,
+          13.8
         ],
         [
-          293.27,
-          147.0,
+          252.6,
+          45.47,
+          22.0
+        ],
+        [
+          255.39999999999998,
+          34.27,
+          48.0
+        ],
+        [
+          261.4,
+          34.27,
           56.0
-        ],
-        [
-          358.0,
-          90.27,
-          58.0
-        ],
-        [
-          358.0,
-          90.27,
-          54.0
         ]
       ],
       "waypoints_threejs": [
         [
-          2.2567,
-          0.75,
-          2.05
+          2.615,
+          0.345,
+          1.5758
         ],
         [
-          2.2567,
-          1.205,
-          2.155
+          2.735,
+          0.468,
+          1.5758
         ],
         [
-          2.2735,
-          1.314,
-          2.1948
+          2.7808,
+          0.5253,
+          1.5808
         ],
         [
-          2.3235,
-          1.3805,
-          2.2535
+          2.811,
+          0.5875,
+          1.5958
         ],
         [
-          2.407,
-          1.4047,
-          2.3317
+          2.8262,
+          0.6548,
+          1.6208
         ],
         [
-          3.845,
-          1.449,
-          3.592
+          2.8753,
+          1.1085,
+          1.8165
         ],
         [
-          3.8618,
-          1.4453,
-          3.6065
+          2.8872,
+          1.1683,
+          1.8383
         ],
         [
-          3.8718,
-          1.432,
-          3.6153
+          2.9105,
+          1.2255,
+          1.8515
         ],
         [
-          3.875,
-          1.41,
-          3.6182
+          2.945,
+          1.28,
+          1.8558
         ],
         [
-          3.875,
-          1.35,
-          3.6182
+          3.035,
+          1.4,
+          1.8558
         ]
       ]
     },
@@ -5027,88 +5158,88 @@
       "fw_ref": "esp8266_smarthome.ino:14,60",
       "notes": "STRICTLY 3.3V so DO logic HIGH matches ESP8266 3.3V GPIO14",
       "power_gnd_note_vi": "Nguồn +3.3V BẮT BUỘC (tuyệt đối không cấp +5V để bảo vệ chân ESP8266; lọc nhiễu bằng tụ C8 100nF hàn trên PCB Hub + tụ 10µF của AMS1117 trên NodeMCU v2 Amica).",
-      "instruction_vi": "Cắm trực tiếp từ chân J15.1 (KY037_D5) trên PCB Hub tới chân + (VCC) của Cảm biến âm thanh KY-037/KY-038 (D5 · J15) (nối về 3V3 (U1.11/U2.6), Power (+3V3)) bằng dây màu Đỏ (chiều dài thực tế ~11.22 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J15.1 (KY037_D5) trên PCB Hub tới chân + (VCC) của Cảm biến âm thanh KY-037/KY-038 (D5 · J15) (nối về 3V3 (U1.11/U2.6), Power (+3V3)) bằng dây màu Đỏ (chiều dài thực tế ~8.65 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d5_ky037",
       "house3d_wire_key": "d5_ky037",
-      "length_cm": 11.22,
-      "straight_cm": 9.45,
-      "routed_cm": 9.51,
-      "recommended_std_cm": 20,
-      "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
+      "length_cm": 8.65,
+      "straight_cm": 6.8,
+      "routed_cm": 7.33,
+      "recommended_std_cm": 10,
+      "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay -> P05 front wall KY-037 cradle",
       "waypoints_house_mm": [
         [
-          163.0,
-          111.0,
-          34.6
+          135.0,
+          61.5,
+          25.6
         ],
         [
-          169.0,
-          172.0,
-          28.0
+          141.0,
+          96.0,
+          22.0
         ],
         [
-          165.46,
-          186.0,
+          161.46,
+          107.0,
           26.0
         ],
         [
-          165.46,
-          205.1,
+          161.46,
+          124.1,
           26.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.1
+          -0.125,
+          0.64,
+          1.175
         ],
         [
-          -0.8643,
-          0.7155,
-          1.7192
+          -0.009,
+          0.5705,
+          0.5085
         ],
         [
-          -0.8602,
-          0.7048,
-          1.6235
+          0.0292,
+          0.5628,
+          0.3893
         ],
         [
-          -0.8672,
-          0.6928,
-          1.5288
+          0.0983,
+          0.5673,
+          0.2928
         ],
         [
-          -0.8855,
-          0.68,
-          1.435
+          0.1985,
+          0.584,
+          0.2193
         ],
         [
-          -0.903,
-          0.67,
-          1.365
+          0.388,
+          0.621,
+          0.1173
         ],
         [
-          -0.9227,
-          0.659,
-          1.271
+          0.4705,
+          0.637,
+          0.054
         ],
         [
-          -0.9345,
-          0.6522,
-          1.1758
+          0.52,
+          0.6468,
+          -0.0297
         ],
         [
-          -0.9385,
+          0.5365,
           0.65,
-          1.0793
+          -0.1335
         ],
         [
-          -0.9385,
+          0.5365,
           0.65,
-          0.7475
+          -0.39
         ]
       ]
     },
@@ -5139,88 +5270,88 @@
       "fw_ref": "esp8266_smarthome.ino:14,60",
       "notes": "KY-037 ground (AO pin intentionally left NC / unconnected)",
       "power_gnd_note_vi": "Dây Mass chung (GND) nối về thanh GND chung của PCB Hub và NodeMCU v2 Amica.",
-      "instruction_vi": "Cắm trực tiếp từ chân J15.2 (KY037_D5) trên PCB Hub tới chân G (GND) của Cảm biến âm thanh KY-037/KY-038 (D5 · J15) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~11.49 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J15.2 (KY037_D5) trên PCB Hub tới chân G (GND) của Cảm biến âm thanh KY-037/KY-038 (D5 · J15) (nối về GND, Ground) bằng dây màu Đen (chiều dài thực tế ~9.18 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d5_ky037",
       "house3d_wire_key": "d5_ky037",
-      "length_cm": 11.49,
-      "straight_cm": 9.72,
-      "routed_cm": 9.74,
-      "recommended_std_cm": 20,
-      "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
+      "length_cm": 9.18,
+      "straight_cm": 7.13,
+      "routed_cm": 7.78,
+      "recommended_std_cm": 10,
+      "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay -> P05 front wall KY-037 cradle",
       "waypoints_house_mm": [
         [
-          163.0,
-          108.46,
-          34.6
+          135.0,
+          58.96,
+          25.6
         ],
         [
-          169.0,
-          172.0,
-          28.0
+          141.0,
+          96.0,
+          22.0
         ],
         [
-          168.0,
-          186.0,
+          164.0,
+          107.0,
           26.0
         ],
         [
-          168.0,
-          205.1,
+          164.0,
+          124.1,
           26.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.1635
+          -0.125,
+          0.64,
+          1.2385
         ],
         [
-          -0.8633,
-          0.7145,
-          1.7155
+          -0.0068,
+          0.569,
+          0.509
         ],
         [
-          -0.857,
-          0.7043,
-          1.6218
+          0.0307,
+          0.562,
+          0.3902
         ],
         [
-          -0.856,
-          0.6928,
-          1.5285
+          0.1008,
+          0.566,
+          0.2965
         ],
         [
-          -0.86,
-          0.68,
-          1.435
+          0.2033,
+          0.581,
+          0.2273
         ],
         [
-          -0.865,
-          0.67,
-          1.365
+          0.4475,
+          0.6235,
+          0.1105
         ],
         [
-          -0.8705,
-          0.659,
-          1.2715
+          0.5323,
+          0.6383,
+          0.051
         ],
         [
-          -0.874,
-          0.6522,
-          1.1775
+          0.583,
+          0.647,
+          -0.0305
         ],
         [
-          -0.875,
+          0.6,
           0.65,
-          1.0833
+          -0.1335
         ],
         [
-          -0.875,
+          0.6,
           0.65,
-          0.7475
+          -0.39
         ]
       ]
     },
@@ -5251,88 +5382,88 @@
       "fw_ref": "esp8266_smarthome.ino:94,1013",
       "notes": "Digital clap/loud-sound interrupt ONLY (RISING edge, debounce >= 400ms; no voice recording/streaming)",
       "power_gnd_note_vi": "Ngõ vào số 3.3V bắt xung vỗ tay/tiếng động (ngắt sườn lên, chống dội ≥400ms).",
-      "instruction_vi": "Cắm trực tiếp từ chân J15.3 (KY037_D5) trên PCB Hub tới chân DO của Cảm biến âm thanh KY-037/KY-038 (D5 · J15) (nối về D5 (U2.8), GPIO14) bằng dây màu Vàng (chiều dài thực tế ~11.80 cm, dùng dây chuẩn 20 cm).",
+      "instruction_vi": "Cắm trực tiếp từ chân J15.3 (KY037_D5) trên PCB Hub tới chân DO của Cảm biến âm thanh KY-037/KY-038 (D5 · J15) (nối về D5 (U2.8), GPIO14) bằng dây màu Vàng (chiều dài thực tế ~9.72 cm, dùng dây chuẩn 10 cm).",
       "wokwi_group": "d5_ky037",
       "house3d_wire_key": "d5_ky037",
-      "length_cm": 11.8,
-      "straight_cm": 9.98,
-      "routed_cm": 10.0,
-      "recommended_std_cm": 20,
-      "recommended_note_vi": "Dây tiêu chuẩn 20 cm",
+      "length_cm": 9.72,
+      "straight_cm": 7.47,
+      "routed_cm": 8.24,
+      "recommended_std_cm": 10,
+      "recommended_note_vi": "Dây tiêu chuẩn 10 cm",
       "within_30cm": true,
       "route_channel": "Tech Bay -> P05 front wall KY-037 cradle",
       "waypoints_house_mm": [
         [
-          163.0,
-          105.92,
-          34.6
+          135.0,
+          56.42,
+          25.6
         ],
         [
-          169.0,
-          172.0,
-          28.0
+          141.0,
+          96.0,
+          22.0
         ],
         [
-          170.54,
-          186.0,
+          166.54,
+          107.0,
           26.0
         ],
         [
-          170.54,
-          205.1,
+          166.54,
+          124.1,
           26.0
         ]
       ],
       "waypoints_threejs": [
         [
-          -1.0,
-          0.865,
-          3.227
+          -0.125,
+          0.64,
+          1.302
         ],
         [
-          -0.8628,
-          0.714,
-          1.716
+          -0.0048,
+          0.568,
+          0.5095
         ],
         [
-          -0.854,
-          0.704,
-          1.622
+          0.032,
+          0.5613,
+          0.3913
         ],
         [
-          -0.8445,
-          0.6928,
-          1.5285
+          0.1025,
+          0.5647,
+          0.2995
         ],
         [
-          -0.8345,
-          0.68,
-          1.435
+          0.2067,
+          0.5785,
+          0.2342
         ],
         [
-          -0.827,
-          0.67,
-          1.365
+          0.508,
+          0.6258,
+          0.1045
         ],
         [
-          -0.8182,
-          0.659,
-          1.2715
+          0.5945,
+          0.6393,
+          0.0483
         ],
         [
-          -0.8133,
-          0.6522,
-          1.1773
+          0.6463,
+          0.6473,
+          -0.031
         ],
         [
-          -0.8115,
+          0.6635,
           0.65,
-          1.0828
+          -0.1335
         ],
         [
-          -0.8115,
+          0.6635,
           0.65,
-          0.7475
+          -0.39
         ]
       ]
     }

@@ -484,7 +484,8 @@ def build_web_contract_payload() -> dict[str, Any]:
     wire_lengths_summary = {
         "slack_factor": wl_data.get("slack_factor", 1.18),
         "max_allowed_cm": wl_data.get("max_allowed_cm", 30.0),
-        "pcb_center_house_mm": wl_data.get("pcb_center_house_mm", [122.0, 104.0, 19.8]),
+        "pcb_center_house_mm": wl_data.get("pcb_center_house_mm", [94.0, 54.5, 10.8]),
+        "model_variant": "Demo 2 (SMALL24 / FINAL25)",
         "total_wires": wl_data.get("total_wires", len(wires_out)),
         "min_length_cm": wl_data.get("min_length_cm"),
         "max_length_cm": wl_data.get("max_length_cm"),

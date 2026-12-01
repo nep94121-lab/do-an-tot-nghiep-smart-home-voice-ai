@@ -22,14 +22,14 @@ window.SmartHome3D = (() => {
   let onDeviceClickCallback = null;
   let isSoftwareRenderer = false;
 
-  // Điều khiển góc nhìn Camera
+  // Điều khiển góc nhìn Camera (Demo 2 SMALL24: 280x217 mm)
   let camState = {
-    theta: 0.44,
-    phi: 1.02,
-    radius: 14.8,
-    targetX: 0.1,
+    theta: 0.4256,
+    phi: 1.0897,
+    radius: 10.9,
+    targetX: 0.0,
     targetY: 1.0,
-    targetZ: 0.6,
+    targetZ: 0.05,
     autoRotate: false,
   };
   let camGoal = { ...camState };
@@ -215,26 +215,26 @@ window.SmartHome3D = (() => {
   let labelsUserOverride = null; // null = tự động ẩn trên mobile & góc nhìn Mạch ESP
   let labelsVisible = true;
 
-  // 18 Nhãn 3D đồng bộ SSOT: 6 thiết bị chấp hành + đủ 14 mô-đun ngoại vi + NodeMCU v2 Amica + PCB Hub DIY v3.1 + LED trạng thái D4 STS
+  // 18 Nhãn 3D đồng bộ SSOT Demo 2 (SMALL24/FINAL25): 6 thiết bị chấp hành + đủ 14 mô-đun ngoại vi + NodeMCU v2 Amica + PCB Hub DIY v3.1 + LED trạng thái D4 STS
   const PIN_META = [
-    { id: "main_door", moduleId: "main_door", kind: "device", icon: "", shortName: "Cửa chính (D1)", pos: [-2.95, 1.65, 3.95] },
-    { id: "living_room_light", moduleId: "led_living", kind: "device", icon: "", shortName: "LED khách (D0·J4)", pos: [-0.11, 3.35, 0.08] },
-    { id: "bedroom_light", moduleId: "led_bedroom", kind: "device", icon: "", shortName: "LED ngủ (D4·J5)", pos: [-0.04, 3.35, -0.58] },
-    { id: "garden_pump", moduleId: "pump_unit", kind: "device", icon: "", shortName: "Bơm vườn (D6·J2)", pos: [2.23, 0.78, 3.65] },
-    { id: "alarm_siren", moduleId: "buzzer_alarm", kind: "device", icon: "", shortName: "Còi 5V (D8·J6)", pos: [-0.08, 3.38, 1.0] },
-    { id: "speaker_amp", moduleId: "pam8403_amp", kind: "device", icon: "", shortName: "PAM8403 (J11/J12)", pos: [0.53, 0.45, 4.58] },
-    { id: "sensor_soil_a0", moduleId: "soil_probe", kind: "sensor", cam: "garden", icon: "", shortName: "Đầu dò YL-69 (A0)", pos: [3.88, 1.1, 3.65] },
-    { id: "sensor_dht11_d2", moduleId: "dht11_sensor", kind: "sensor", cam: "living", icon: "", shortName: "DHT11 (D2·J13)", pos: [-0.11, 2.55, -1.28] },
-    { id: "sensor_ky037_d5", moduleId: "ky037_sound", kind: "sensor", cam: "board", icon: "", shortName: "KY-037 (D5·J15)", pos: [-0.88, 0.92, 1.0] },
-    { id: "board_esp8266", moduleId: "nodemcu", kind: "sensor", cam: "board", icon: "", shortName: "NodeMCU v2", pos: [-2.06, 1.08, 3.24] },
-    { id: "mod_hub_pcb", moduleId: "hub_pcb", kind: "module", cam: "board", icon: "", shortName: "PCB Hub v3.1 (53 FP)", defaultBadge: "15 cổng", pos: [-2.03, 0.72, 3.28] },
-    { id: "mod_status_led_d4", moduleId: "status_led_d4", kind: "module", cam: "board", icon: "", shortName: "D4 STS (SD3/GPIO10)", defaultBadge: "TẮT", pos: [-2.525, 0.805, 3.303] },
-    { id: "mod_sg90_servo", moduleId: "sg90_servo", kind: "module", cam: "door", icon: "", shortName: "Servo SG90 (D1·J3)", defaultBadge: "0° ĐÓNG", pos: [-3.29, 3.18, 0.84] },
-    { id: "mod_psu_5v", moduleId: "psu_5v", kind: "module", cam: "board", icon: "", shortName: "Nguồn 5V DC-022→J1", defaultBadge: "5V 2A", pos: [-4.25, 0.75, 5.45] },
-    { id: "mod_soil_lm393", moduleId: "soil_lm393", kind: "module", cam: "garden", icon: "", shortName: "LM393 Đất (A0·J14)", defaultBadge: "3.3V", pos: [2.85, 0.65, 1.55] },
-    { id: "mod_relay1_pump", moduleId: "relay1_pump", kind: "module", cam: "board", icon: "", shortName: "Rơ-le 1 Bơm (D6)", defaultBadge: "TẮT", pos: [0.58, 0.55, 2.48] },
-    { id: "mod_relay2_speaker", moduleId: "relay2_speaker", kind: "module", cam: "board", icon: "", shortName: "Rơ-le 2 Loa (D7)", defaultBadge: "TẮT", pos: [0.58, 0.55, 3.58] },
-    { id: "mod_speaker_mini", moduleId: "speaker_mini", kind: "module", cam: "board", icon: "", shortName: "Loa mini 28mm", defaultBadge: "8Ω BTL", pos: [0.5, 0.92, 5.49] },
+    { id: "main_door", moduleId: "main_door", kind: "device", icon: "", shortName: "Cửa chính (D1)", pos: [-0.95, 1.55, -0.1] },
+    { id: "living_room_light", moduleId: "led_living", kind: "device", icon: "", shortName: "LED khách (D0·J4)", pos: [1.325, 3.05, -0.913] },
+    { id: "bedroom_light", moduleId: "led_bedroom", kind: "device", icon: "", shortName: "LED ngủ (D4·J5)", pos: [1.475, 3.05, -1.562] },
+    { id: "garden_pump", moduleId: "pump_unit", kind: "device", icon: "", shortName: "Bơm 5V (D6·SUP15B)", pos: [2.448, 0.85, 0.852] },
+    { id: "alarm_siren", moduleId: "buzzer_alarm", kind: "device", icon: "", shortName: "Còi 5V (D8·J6)", pos: [1.4, 3.15, -0.182] },
+    { id: "speaker_amp", moduleId: "pam8403_amp", kind: "device", icon: "", shortName: "PAM8403 (J11/J12)", pos: [2.26, 0.42, 2.25] },
+    { id: "sensor_soil_a0", moduleId: "soil_probe", kind: "sensor", cam: "garden", icon: "", shortName: "Đầu dò YL-69 (A0)", pos: [3.035, 1.15, 1.888] },
+    { id: "sensor_dht11_d2", moduleId: "dht11_sensor", kind: "sensor", cam: "living", icon: "", shortName: "DHT11 (D2·J13)", pos: [1.275, 2.25, -1.988] },
+    { id: "sensor_ky037_d5", moduleId: "ky037_sound", kind: "sensor", cam: "board", icon: "", shortName: "KY-037 (D5·J15)", pos: [0.6, 0.9, -0.302] },
+    { id: "board_esp8266", moduleId: "nodemcu", kind: "sensor", cam: "board", icon: "", shortName: "NodeMCU v2", pos: [-1.189, 0.92, 1.32] },
+    { id: "mod_hub_pcb", moduleId: "hub_pcb", kind: "module", cam: "board", icon: "", shortName: "PCB Hub v3.1 (53 FP)", defaultBadge: "15 cổng", pos: [-1.15, 0.55, 1.35] },
+    { id: "mod_status_led_d4", moduleId: "status_led_d4", kind: "module", cam: "board", icon: "", shortName: "D4 STS (SD3/GPIO10)", defaultBadge: "TẮT", pos: [-1.65, 0.65, 1.383] },
+    { id: "mod_sg90_servo", moduleId: "sg90_servo", kind: "module", cam: "door", icon: "", shortName: "Servo SG90 (D1·J3)", defaultBadge: "0° ĐÓNG", pos: [-1.812, 3.18, -0.3] },
+    { id: "mod_psu_5v", moduleId: "psu_5v", kind: "module", cam: "board", icon: "", shortName: "Nguồn 5V DC-022→J1", defaultBadge: "5V 2A", pos: [-2.95, 0.78, 2.4] },
+    { id: "mod_soil_lm393", moduleId: "soil_lm393", kind: "module", cam: "garden", icon: "", shortName: "LM393 Đất (A0·J14)", defaultBadge: "3.3V", pos: [2.265, 0.52, 1.607] },
+    { id: "mod_relay1_pump", moduleId: "relay1_pump", kind: "module", cam: "board", icon: "", shortName: "Rơ-le 1 Bơm (D6)", defaultBadge: "TẮT", pos: [0.98, 0.68, 0.68] },
+    { id: "mod_relay2_speaker", moduleId: "relay2_speaker", kind: "module", cam: "board", icon: "", shortName: "Rơ-le 2 Loa (D7)", defaultBadge: "TẮT", pos: [0.98, 0.68, 1.39] },
+    { id: "mod_speaker_mini", moduleId: "speaker_mini", kind: "module", cam: "board", icon: "", shortName: "Loa mini 28mm", defaultBadge: "8Ω BTL", pos: [1.075, 0.85, 2.498] },
   ];
 
   function resetGlbHandles() {
@@ -1457,98 +1457,75 @@ window.SmartHome3D = (() => {
   }
 
   function buildHouseArchitectureFallback() {
-    // Đế móng ngôi nhà (mở rộng thềm trước cho Vườn cây & Trạm mạch ESP8266)
-    const baseGeo = new THREE.BoxGeometry(11.6, 0.16, 9.6);
+    // Đế phẳng Demo 2 (SMALL24: 280x217x3 mm, 0 chân đế, 0 hộp vườn/bể nước)
+    const baseGeo = new THREE.BoxGeometry(7.0, 0.08, 5.425);
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
     const base = new THREE.Mesh(baseGeo, baseMat);
-    base.position.set(0, -0.04, 0.9);
+    base.position.set(0, -0.04, 0);
     base.receiveShadow = true;
     scene.add(base);
 
-    // Sàn Phòng Khách (bên trái)
-    const lrFloorGeo = new THREE.PlaneGeometry(5.8, 7.2);
+    // Sàn Phòng Khách (bên trái, 190x100 mm)
+    const lrFloorGeo = new THREE.PlaneGeometry(4.65, 2.35);
     const lrFloorMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.65 });
     const lrFloor = new THREE.Mesh(lrFloorGeo, lrFloorMat);
     lrFloor.rotation.x = -Math.PI / 2;
-    lrFloor.position.set(-2.6, 0.05, 0);
+    lrFloor.position.set(-0.95, 0.015, -1.31);
     lrFloor.receiveShadow = true;
     scene.add(lrFloor);
 
-    // Sàn Phòng Ngủ (bên phải)
-    const brFloorGeo = new THREE.PlaneGeometry(5.2, 7.2);
+    // Sàn Phòng Ngủ (bên phải, 78x100 mm)
+    const brFloorGeo = new THREE.PlaneGeometry(1.85, 2.35);
     const brFloorMat = new THREE.MeshStandardMaterial({ color: 0x3d2e24, roughness: 0.7 });
     const brFloor = new THREE.Mesh(brFloorGeo, brFloorMat);
     brFloor.rotation.x = -Math.PI / 2;
-    brFloor.position.set(2.9, 0.05, 0);
+    brFloor.position.set(2.35, 0.015, -1.31);
     brFloor.receiveShadow = true;
     scene.add(brFloor);
 
-    // Bậc thềm trước cửa chính
-    const porchGeo = new THREE.BoxGeometry(2.6, 0.1, 1.5);
-    const porchMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
-    const porch = new THREE.Mesh(porchGeo, porchMat);
-    porch.position.set(-1.8, 0.02, 4.35);
-    porch.receiveShadow = true;
-    scene.add(porch);
-
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 });
     const wallTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
 
-    // Tường sau
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(11.2, 3.4, 0.2), wallMat);
-    backWall.position.set(0, 1.7, -3.6);
+    // Tường sau đặc 3 mm (268x135 mm)
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(6.7, 3.375, 0.08), wallMat);
+    backWall.position.set(0, 1.688, -2.525);
     backWall.castShadow = true;
     backWall.receiveShadow = true;
     scene.add(backWall);
 
-    // Tường trái
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 7.4), wallMat);
-    leftWall.position.set(-5.5, 1.7, 0);
+    // Tường trái & tường phải cắt bậc (100x135 mm)
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.375, 1.5), wallMat);
+    leftWall.position.set(-3.31, 1.688, -1.78);
     leftWall.castShadow = true;
-    leftWall.receiveShadow = true;
     scene.add(leftWall);
 
-    // Tường phải
-    const rightWallBack = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 4.2), wallMat);
-    rightWallBack.position.set(5.5, 1.7, -1.6);
+    const rightWallBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.375, 1.5), wallMat);
+    rightWallBack.position.set(3.31, 1.688, -1.78);
     scene.add(rightWallBack);
 
-    const rightWallFrontLow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 3.2), wallMat);
-    rightWallFrontLow.position.set(5.5, 0.55, 2.1);
+    const rightWallFrontLow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 1.0), wallMat);
+    rightWallFrontLow.position.set(3.31, 0.425, -0.55);
     scene.add(rightWallFrontLow);
 
-    // Vách ngăn giữa Phòng Khách & Phòng Ngủ
-    const midWallBack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.4, 3.2), wallMat);
-    midWallBack.position.set(0.3, 1.7, -2.0);
+    // Vách ngăn giữa Phòng Khách & Phòng Ngủ (X=196 -> tx=+1.4)
+    const midWallBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.375, 1.6), wallMat);
+    midWallBack.position.set(1.4, 1.688, -1.72);
     midWallBack.castShadow = true;
-    midWallBack.receiveShadow = true;
     scene.add(midWallBack);
 
-    const midWallFront = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.3, 2.3), wallMat);
-    midWallFront.position.set(0.3, 0.65, 2.45);
-    scene.add(midWallFront);
-
-    // Tường mặt tiền quanh Cửa Chính
-    const frontLeftPillar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.7, 0.22), wallMat);
-    frontLeftPillar.position.set(-4.2, 1.35, 3.6);
+    // Tường mặt tiền quanh Cửa Chính (1:1 DoorPortal)
+    const frontLeftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.0, 0.08), wallMat);
+    frontLeftPillar.position.set(-2.175, 1.5, -0.1);
     scene.add(frontLeftPillar);
 
-    const frontRightPillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.7, 0.22), wallMat);
-    frontRightPillar.position.set(-0.3, 1.35, 3.6);
-    scene.add(frontRightPillar);
-
-    const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.5, 0.24), wallTrimMat);
-    frontHeader.position.set(-2.2, 2.95, 3.6);
+    const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.4, 0.09), wallTrimMat);
+    frontHeader.position.set(-1.275, 2.8, -0.1);
     scene.add(frontHeader);
 
-    // Dầm trần treo Đèn
-    const beam1 = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.12, 0.22), wallTrimMat);
-    beam1.position.set(-2.6, 3.35, -0.2);
-    scene.add(beam1);
-
-    const beamBed = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 0.22), wallTrimMat);
-    beamBed.position.set(2.9, 3.35, -0.3);
-    scene.add(beamBed);
+    // Mặt nạ khoang kỹ thuật liền mảnh P15 (206x44 mm)
+    const p15Fascia = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.35, 0.08), wallTrimMat);
+    p15Fascia.position.set(-0.825, 0.175, 2.6);
+    scene.add(p15Fascia);
   }
 
   function buildSmartDevices() {
@@ -1780,72 +1757,74 @@ window.SmartHome3D = (() => {
    */
   function buildHardwareKit3D() {
     // =========================================================================
-    // A. BỒN CÂY SÂN VƯỜN + MÁY BƠM CHÌM MINI 5V TRẮNG (garden_pump D6) + CẢM BIẾN ĐẤT (A0)
+    // A. DEMO 2: GIÁ BƠM SUP15B + KHAY SÀN LM393 SUP14B + KẸP ĐỨNG YL-69 SUP19 (0 hộp vườn / 0 bể nước)
     // =========================================================================
     const gardenGroup = new THREE.Group();
-    gardenGroup.position.set(2.45, 0.04, 4.35);
+    gardenGroup.position.set(0, 0, 0);
+    gardenSoilMat = null;
 
-    gardenSoilMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.95 });
-    const soilBed = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.08, 1.02), gardenSoilMat);
-    soilBed.position.set(-0.2, 0.45, 0);
-    gardenGroup.add(soilBed);
-
-    // Cảm biến độ ẩm đất 2 nhánh vàng đồng + bo mạch xanh LM393 (A0)
+    // Kẹp đứng SUP19 + Đầu dò độ ẩm đất YL-69 2 nhánh (A0) tại (3.035, 0.875, 1.888)
     const soilSensorGroup = new THREE.Group();
     fallbackHandles.soilSensor = soilSensorGroup;
-    soilSensorGroup.position.set(-0.9, 0.52, 0.32);
+    soilSensorGroup.position.set(3.035, 0.55, 1.888);
+    const clipMat = new THREE.MeshStandardMaterial({ color: 0x2d9c6c, roughness: 0.45 });
+    const sup19Clip = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.45, 0.65), clipMat);
+    sup19Clip.position.set(0, -0.32, 0);
+    soilSensorGroup.add(sup19Clip);
     const goldForkMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.2 });
-    const forkLeft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.38, 0.015), goldForkMat);
-    forkLeft.position.set(-0.06, -0.05, 0);
+    const forkLeft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.95, 0.12), goldForkMat);
+    forkLeft.position.set(0, 0.1, -0.12);
     soilSensorGroup.add(forkLeft);
-    const forkRight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.38, 0.015), goldForkMat);
-    forkRight.position.set(0.06, -0.05, 0);
+    const forkRight = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.95, 0.12), goldForkMat);
+    forkRight.position.set(0, 0.1, 0.12);
     soilSensorGroup.add(forkRight);
     const probeTop = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.12, 0.03),
-      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4 })
+      new THREE.BoxGeometry(0.05, 0.42, 0.48),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
     );
-    probeTop.position.set(0, 0.16, 0);
+    probeTop.position.set(0, 0.75, 0);
     soilSensorGroup.add(probeTop);
 
+    // Khay sàn SUP14B + Mạch so sánh LM393 nằm ngang (A0·J14) tại (2.265, 0.22, 1.607)
     const lm393Group = new THREE.Group();
     setNodeName(lm393Group, "soil_lm393_board");
     fallbackHandles.soilLm393 = lm393Group;
-    lm393Group.position.set(-0.9, 0.52, 0.32);
+    lm393Group.position.set(2.265, 0.18, 1.607);
+    const sup14bTray = new THREE.Mesh(
+      new THREE.BoxGeometry(0.91, 0.2, 0.46),
+      new THREE.MeshStandardMaterial({ color: 0x2968c4, roughness: 0.45 })
+    );
+    sup14bTray.position.set(0, -0.08, 0);
+    lm393Group.add(sup14bTray);
     const lm393Board = new THREE.Mesh(
-      new THREE.BoxGeometry(0.26, 0.04, 0.34),
+      new THREE.BoxGeometry(0.8, 0.04, 0.35),
       new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 })
     );
-    lm393Board.position.set(-0.32, -0.02, 0);
     lm393Group.add(lm393Board);
     const lm393Pot = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.06, 0.08),
+      new THREE.BoxGeometry(0.24, 0.22, 0.12),
       new THREE.MeshStandardMaterial({ color: 0x38bdf8 })
     );
-    lm393Pot.position.set(-0.32, 0.03, -0.05);
+    lm393Pot.position.set(0.05, 0.13, 0);
     lm393Group.add(lm393Pot);
     lm393AlertLedMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
     const lm393Led = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), lm393AlertLedMat);
-    lm393Led.position.set(-0.25, 0.03, 0.08);
+    lm393Led.position.set(-0.22, 0.05, 0.08);
     lm393Group.add(lm393Led);
     gardenGroup.add(soilSensorGroup);
     gardenGroup.add(lm393Group);
 
-    // Bể nước trong suốt + Máy bơm chìm mini 5V màu trắng (Chân D6)
+    // Giá kẹp máy bơm SUP15B + Máy bơm chìm mini 5V màu trắng nằm ngang (Chân D6, không bể nước)
     const pumpFallbackGroup = new THREE.Group();
     fallbackHandles.pumpUnit = pumpFallbackGroup;
+    pumpFallbackGroup.position.set(2.448, 0.45, 0.852);
 
-    const tankMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.42, 0.56, 20),
-      new THREE.MeshStandardMaterial({
-        color: 0x0ea5e9,
-        transparent: true,
-        opacity: 0.38,
-        roughness: 0.15,
-      })
+    const cradleMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.275, 0.52, 0.75),
+      new THREE.MeshStandardMaterial({ color: 0x2494b8, roughness: 0.42 })
     );
-    tankMesh.position.set(1.15, 0.28, 0);
-    pumpFallbackGroup.add(tankMesh);
+    cradleMesh.position.set(0, -0.19, 0);
+    pumpFallbackGroup.add(cradleMesh);
 
     pumpBodyMat = new THREE.MeshStandardMaterial({
       color: 0xf8fafc,
@@ -1853,42 +1832,42 @@ window.SmartHome3D = (() => {
       emissiveIntensity: 0,
       roughness: 0.3,
     });
-    const pumpCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.38, 16), pumpBodyMat);
+    const pumpCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 16), pumpBodyMat);
     pumpCylinder.rotation.z = Math.PI / 2;
-    pumpCylinder.position.set(1.15, 0.22, 0);
+    pumpCylinder.position.set(-0.08, -0.02, 0);
     pumpFallbackGroup.add(pumpCylinder);
 
     pumpImpeller = new THREE.Mesh(
-      new THREE.BoxGeometry(0.04, 0.22, 0.22),
+      new THREE.BoxGeometry(0.05, 0.24, 0.24),
       new THREE.MeshBasicMaterial({ color: 0x0284c7 })
     );
-    pumpImpeller.position.set(1.35, 0.22, 0);
+    pumpImpeller.position.set(0.42, -0.02, 0);
     pumpFallbackGroup.add(pumpImpeller);
     gardenGroup.add(pumpFallbackGroup);
 
-    // Ống dẫn nước từ máy bơm vươn lên trên bồn cây
+    // Ống silicone Ø8 mm thoát ra qua rãnh Ø10 mm của giá bơm SUP15B
     const waterTubeGroup = new THREE.Group();
     fallbackHandles.waterTube = waterTubeGroup;
     const pipeVert = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.035, 0.035, 0.78, 12),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+      new THREE.CylinderGeometry(0.075, 0.075, 0.38, 12),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
     );
-    pipeVert.position.set(1.02, 0.62, 0);
+    pipeVert.position.set(2.62, 0.82, 0.852);
     waterTubeGroup.add(pipeVert);
 
     const pipeHoriz = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.035, 0.035, 1.35, 12),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+      new THREE.CylinderGeometry(0.075, 0.075, 0.65, 12),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
     );
     pipeHoriz.rotation.z = Math.PI / 2;
-    pipeHoriz.position.set(0.35, 0.98, 0);
+    pipeHoriz.position.set(2.94, 1.0, 0.852);
     waterTubeGroup.add(pipeHoriz);
 
     const nozzle = new THREE.Mesh(
-      new THREE.ConeGeometry(0.08, 0.14, 14),
+      new THREE.ConeGeometry(0.09, 0.16, 14),
       new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.4 })
     );
-    nozzle.position.set(-0.28, 0.94, 0);
+    nozzle.position.set(3.28, 0.92, 0.852);
     waterTubeGroup.add(nozzle);
     gardenGroup.add(waterTubeGroup);
 
@@ -1896,31 +1875,30 @@ window.SmartHome3D = (() => {
 
     registerClickable(pumpCylinder, "garden_pump");
     registerClickable(pumpImpeller, "garden_pump");
-    registerClickable(tankMesh, "garden_pump");
-    registerClickable(soilBed, "garden_pump");
+    registerClickable(cradleMesh, "garden_pump");
     registerClickable(pipeVert, "garden_pump");
     registerClickable(pipeHoriz, "garden_pump");
     registerClickable(nozzle, "garden_pump");
 
-    pumpPointLight = new THREE.PointLight(0x00f5d4, 0, 5.5);
-    pumpPointLight.position.set(2.3, 1.25, 4.35);
+    pumpPointLight = new THREE.PointLight(0x00f5d4, 0, 4.5);
+    pumpPointLight.position.set(2.55, 1.05, 0.85);
     scene.add(pumpPointLight);
 
-    const waterCount = 75;
+    const waterCount = 60;
     const wGeo = new THREE.BufferGeometry();
     const wPos = new Float32Array(waterCount * 3);
     for (let i = 0; i < waterCount; i++) {
       const t = Math.random();
-      const angle = (Math.random() - 0.5) * Math.PI * 1.4;
-      const spread = t * 0.95;
-      wPos[i * 3] = 2.17 + Math.cos(angle) * spread;
-      wPos[i * 3 + 1] = 1.0 - t * t * 0.52;
-      wPos[i * 3 + 2] = 4.35 + Math.sin(angle) * spread * 0.45;
+      const angle = (Math.random() - 0.5) * Math.PI * 1.2;
+      const spread = t * 0.42;
+      wPos[i * 3] = 3.32 + Math.cos(angle) * spread;
+      wPos[i * 3 + 1] = 0.86 - t * t * 0.45;
+      wPos[i * 3 + 2] = 0.852 + Math.sin(angle) * spread * 0.4;
     }
     wGeo.setAttribute("position", new THREE.BufferAttribute(wPos, 3));
     const wMat = new THREE.PointsMaterial({
       color: 0x38bdf8,
-      size: 0.11,
+      size: 0.09,
       transparent: true,
       opacity: 0.92,
     });
@@ -2772,15 +2750,15 @@ window.SmartHome3D = (() => {
     if (specCam) {
       Object.assign(camGoal, specCam);
     } else if (preset === "overview") {
-      Object.assign(camGoal, { theta: 0.44, phi: 0.94, radius: 14.8, targetX: 0.1, targetY: 1.0, targetZ: 0.6 });
+      Object.assign(camGoal, { theta: 0.4256, phi: 1.0897, radius: 10.9, targetX: 0.0, targetY: 1.0, targetZ: 0.05 });
     } else if (preset === "living") {
-      Object.assign(camGoal, { theta: 0.25, phi: 1.02, radius: 8.5, targetX: -2.3, targetY: 1.3, targetZ: -0.9 });
+      Object.assign(camGoal, { theta: 0.1249, phi: 1.0155, radius: 5.58, targetX: -0.95, targetY: 1.15, targetZ: -1.2 });
     } else if (preset === "bedroom") {
-      Object.assign(camGoal, { theta: -0.35, phi: 0.98, radius: 9.0, targetX: 2.8, targetY: 1.2, targetZ: -1.1 });
+      Object.assign(camGoal, { theta: 0.2909, phi: 1.0063, radius: 5.47, targetX: 2.3, targetY: 1.15, targetZ: -1.3 });
     } else if (preset === "door") {
-      Object.assign(camGoal, { theta: 0.12, phi: 1.12, radius: 6.8, targetX: -1.9, targetY: 1.5, targetZ: 3.4 });
+      Object.assign(camGoal, { theta: 0.2371, phi: 1.2406, radius: 4.16, targetX: -1.3, targetY: 1.55, targetZ: -0.2 });
     } else if (preset === "garden") {
-      Object.assign(camGoal, { theta: -0.28, phi: 1.05, radius: 6.2, targetX: 2.4, targetY: 0.65, targetZ: 4.35 });
+      Object.assign(camGoal, { theta: 0.4008, phi: 1.0112, radius: 4.86, targetX: 2.4, targetY: 0.5, targetZ: 1.35 });
     } else if (preset === "board") {
       const dynamicBoardCam = computeBoardPresetFromBounds();
       if (dynamicBoardCam) {
@@ -2788,7 +2766,7 @@ window.SmartHome3D = (() => {
       } else if (sceneSpecPresets.board) {
         Object.assign(camGoal, sceneSpecPresets.board);
       } else {
-        Object.assign(camGoal, { theta: -0.0852, phi: 0.8949, radius: 5.2747, targetX: -3.2, targetY: 0.45, targetZ: 2.6 });
+        Object.assign(camGoal, { theta: -0.0305, phi: 0.8211, radius: 4.48, targetX: -1.05, targetY: 0.45, targetZ: 1.35 });
       }
     } else if (preset === "wires") {
       toggleWiringConduits();
@@ -3254,12 +3232,12 @@ window.SmartHome3D = (() => {
         for (let i = 0; i < wArr.length; i += 3) {
           wArr[i + 1] -= 0.035;
           wArr[i] += (Math.random() - 0.52) * 0.025;
-          if (wArr[i + 1] < 0.46) {
-            const angle = (Math.random() - 0.5) * Math.PI * 1.4;
-            const r = Math.random() * 0.85;
-            wArr[i] = 2.17 + Math.cos(angle) * r;
-            wArr[i + 1] = 0.98;
-            wArr[i + 2] = 4.35 + Math.sin(angle) * r * 0.42;
+          if (wArr[i + 1] < 0.35) {
+            const angle = (Math.random() - 0.5) * Math.PI * 1.2;
+            const r = Math.random() * 0.42;
+            wArr[i] = 3.32 + Math.cos(angle) * r;
+            wArr[i + 1] = 0.86;
+            wArr[i + 2] = 0.852 + Math.sin(angle) * r * 0.4;
           }
         }
         pumpWaterParticles.geometry.attributes.position.needsUpdate = true;
@@ -3287,8 +3265,8 @@ window.SmartHome3D = (() => {
         w.mesh.visible = true;
         w.phase = (w.phase + 0.04) % 1.0;
         const t = w.phase;
-        w.mesh.position.set(-0.69, 1.41 + t * 0.35, 2.23 - t * 0.85);
-        w.mesh.lookAt(-1.2, 1.5, 0.5);
+        w.mesh.position.set(1.075, 0.6 + t * 0.28, 2.55 + t * 0.65);
+        w.mesh.lookAt(1.075, 0.72, 3.6);
         const s = 0.65 + t * 2.4;
         w.mesh.scale.set(s, s, s);
         w.mat.opacity = (1.0 - t) * 0.88;

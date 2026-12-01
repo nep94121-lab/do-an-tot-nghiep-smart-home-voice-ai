@@ -1,55 +1,73 @@
 {
-  "schema_version": "3.2",
+  "schema_version": "4.0-demo2",
+  "model_variant": "Demo 2 (SMALL24 / FINAL25)",
   "pcb_version": "3.1-DIY",
   "pcb_footprint_count": 53,
   "pcb_soldered_components": 49,
   "architecture": "pcb_direct_no_breadboard",
   "breadboard_used": false,
   "furniture_removed": true,
-  "wall_thinning_mm": 2.2,
-  "honeycomb_cutouts_enabled": true,
-  "honeycomb_cutout_count": 139,
+  "base_feet_count": 0,
+  "garden_box_removed": true,
+  "water_tank_removed": true,
+  "wall_thinning_mm": 3.0,
+  "honeycomb_cutouts_enabled": false,
+  "honeycomb_cutout_count": 0,
   "routed_wires_count": 40,
   "authoritative_module_count": 14,
   "contract_node_count": 20,
   "door_servo_mechanism": "coaxial_direct_drive_top_jamb",
+  "door_hinge_pivot_house_mm": [
+    73.0,
+    120.5
+  ],
   "door_hinge_pivot_three_mm": [
-    -126.0,
+    -67.0,
     0.0,
-    33.5
+    -12.0
   ],
   "sg90_horn_pivot_three_mm": [
-    -126.0,
+    -67.0,
     100.1,
-    33.5
+    -12.0
   ],
   "model_file": "web/models/smarthome_villa.glb",
   "blend_file": "hardware/blender/smarthome_open_house.blend",
   "kicad_pcb_source": "hardware/kicad/smarthome_hub/3d/smarthome_hub.glb",
   "wire_routes_source": "hardware/wire_lengths.json",
-  "units": "glTF meters (uniformly scaled 25x from 1:1 physical tabletop millimeters; synced to mica_design.py & wire_lengths.json)",
+  "units": "glTF meters (uniformly scaled 25x from 1:1 physical Demo 2 tabletop millimeters; synced to small2_demo_spec.py & wire_lengths.json)",
   "scale_mm_to_gltf": 0.025,
   "physical_scale_ratio": 25.0,
   "house_to_three_transform": {
-    "tx_mm": "hx - 203.0",
+    "tx_mm": "hx - 140.0",
     "ty_mm": "hz",
-    "tz_mm": "235.0 - hy"
+    "tz_mm": "108.5 - hy"
   },
   "physical_dimensions_mm": {
-    "tabletop_plinth": [
-      406.0,
-      9.0,
-      390.0
+    "flat_base_total": [
+      280.0,
+      3.0,
+      217.0
     ],
-    "tech_bay_deck": [
-      250.0,
-      1.2,
-      164.0
+    "p01a_base_tech": [
+      280.0,
+      3.0,
+      103.0
+    ],
+    "p01b_base_house": [
+      280.0,
+      3.0,
+      117.9
     ],
     "open_cutaway_house": [
-      386.0,
-      149.5,
-      190.0
+      268.0,
+      135.0,
+      100.0
+    ],
+    "p15_tech_fascia": [
+      206.0,
+      44.0,
+      3.0
     ],
     "kicad_pcb_hub": [
       100.0,
@@ -86,6 +104,11 @@
       18.5,
       26.0
     ],
+    "sup07_dual_relay_caddy": [
+      54.4,
+      11.4,
+      58.8
+    ],
     "pam8403_module": [
       21.0,
       3.1,
@@ -97,9 +120,14 @@
       5.2
     ],
     "pump_unit": [
-      24.0,
+      45.0,
       33.0,
-      45.0
+      24.0
+    ],
+    "sup15b_pump_cradle": [
+      51.0,
+      22.0,
+      30.0
     ],
     "buzzer_alarm": [
       12.0,
@@ -123,8 +151,8 @@
     ],
     "soil_lm393_board": [
       32.0,
-      14.0,
-      12.1
+      12.0,
+      14.0
     ],
     "sensor_mic_ky037": [
       35.0,
@@ -134,214 +162,214 @@
   },
   "bounding_box_gltf": {
     "min": [
-      -5.075,
-      -0.225,
-      -3.875
+      -3.5228,
+      -0.075,
+      -2.7125
     ],
     "max": [
-      5.075,
-      3.7375,
-      6.4469
+      3.5612,
+      3.43,
+      3.3821
     ],
     "extents": [
-      10.15,
-      3.9625,
-      10.3219
+      7.0839,
+      3.505,
+      6.0946
     ]
   },
   "camera_presets": {
     "overview": {
-      "theta": 0.4569,
-      "phi": 1.0271,
-      "radius": 15.5602,
+      "theta": 0.4256,
+      "phi": 1.0944,
+      "radius": 10.9032,
       "targetX": 0.0,
-      "targetY": 0.95,
-      "targetZ": 1.05,
+      "targetY": 1.0,
+      "targetZ": 0.05,
       "eye_gltf": [
-        5.875,
-        9.0,
-        13.0
+        4.0,
+        6.0,
+        8.875
       ],
       "target_gltf": [
         0.0,
-        0.95,
-        1.05
+        1.0,
+        0.05
       ]
     },
     "living": {
-      "theta": 0.2831,
-      "phi": 1.0403,
-      "radius": 8.3009,
-      "targetX": -2.375,
-      "targetY": 1.3,
-      "targetZ": -1.25,
+      "theta": 0.125,
+      "phi": 0.9789,
+      "radius": 5.5562,
+      "targetX": -0.95,
+      "targetY": 1.15,
+      "targetZ": -1.2,
       "eye_gltf": [
         -0.375,
-        5.5,
-        5.625
+        4.25,
+        3.375
       ],
       "target_gltf": [
-        -2.375,
-        1.3,
-        -1.25
+        -0.95,
+        1.15,
+        -1.2
       ]
     },
     "bedroom": {
-      "theta": 0.2475,
-      "phi": 1.0289,
-      "radius": 8.3372,
-      "targetX": 2.375,
-      "targetY": 1.2,
+      "theta": 0.2909,
+      "phi": 0.9986,
+      "radius": 5.4943,
+      "targetX": 2.3,
+      "targetY": 1.15,
       "targetZ": -1.3,
       "eye_gltf": [
+        3.625,
         4.125,
-        5.5,
-        5.625
+        3.125
       ],
       "target_gltf": [
-        2.375,
-        1.2,
+        2.3,
+        1.15,
         -1.3
       ]
     },
     "door": {
-      "theta": 0.2141,
-      "phi": 1.272,
-      "radius": 4.9257,
-      "targetX": -2.7,
-      "targetY": 1.8,
-      "targetZ": 0.9,
+      "theta": 0.2373,
+      "phi": 1.246,
+      "radius": 4.1523,
+      "targetX": -1.3,
+      "targetY": 1.55,
+      "targetZ": -0.2,
       "eye_gltf": [
-        -1.7,
-        3.25,
-        5.5
+        -0.375,
+        2.875,
+        3.625
       ],
       "target_gltf": [
-        -2.7,
-        1.8,
-        0.9
+        -1.3,
+        1.55,
+        -0.2
       ]
     },
     "garden": {
-      "theta": 0.3129,
-      "phi": 0.9794,
-      "radius": 5.3808,
-      "targetX": 3.125,
-      "targetY": 0.75,
-      "targetZ": 3.5,
+      "theta": 0.4009,
+      "phi": 1.0013,
+      "radius": 4.8684,
+      "targetX": 2.4,
+      "targetY": 0.5,
+      "targetZ": 1.35,
       "eye_gltf": [
-        4.5,
-        3.75,
-        7.75
+        4.0,
+        3.125,
+        5.125
       ],
       "target_gltf": [
-        3.125,
-        0.75,
-        3.5
+        2.4,
+        0.5,
+        1.35
       ]
     },
     "board": {
-      "theta": -0.0287,
-      "phi": 0.8595,
-      "radius": 5.7446,
-      "targetX": -1.375,
-      "targetY": 0.625,
-      "targetZ": 3.275,
+      "theta": -0.0305,
+      "phi": 0.8212,
+      "radius": 4.4764,
+      "targetX": -1.05,
+      "targetY": 0.45,
+      "targetZ": 1.35,
       "eye_gltf": [
-        -1.5,
-        4.375,
-        7.625
+        -1.15,
+        3.5,
+        4.625
       ],
       "target_gltf": [
-        -1.375,
-        0.625,
-        3.275
+        -1.05,
+        0.45,
+        1.35
       ]
     }
   },
   "contract_nodes": {
     "door_pivot": {
       "gltf_xyz": [
-        -3.15,
+        -1.675,
         0.0,
-        0.8375
+        -0.3
       ],
       "physical_mm": [
-        -126.0,
+        -67.0,
         0.0,
-        33.5
+        -12.0
       ]
     },
     "main_door_leaf": {
       "gltf_xyz": [
-        -2.425,
+        -0.95,
         1.3,
-        1.0375
+        -0.1
       ],
       "physical_mm": [
-        -97.0,
+        -38.0,
         52.0,
-        41.5
+        -4.0
       ]
     },
     "SG90_DoorServo": {
       "gltf_xyz": [
-        -3.2875,
+        -1.8125,
         2.9662,
-        0.8375
+        -0.3
       ],
       "physical_mm": [
-        -131.5,
+        -72.5,
         118.65,
-        33.5
+        -12.0
       ]
     },
     "sg90_horn_pivot": {
       "gltf_xyz": [
-        -3.15,
+        -1.675,
         2.5025,
-        0.8375
+        -0.3
       ],
       "physical_mm": [
-        -126.0,
+        -67.0,
         100.1,
-        33.5
+        -12.0
       ]
     },
     "led_living_room": {
       "gltf_xyz": [
-        -0.1125,
-        3.15,
-        0.075
+        1.3625,
+        2.85,
+        -0.9125
       ],
       "physical_mm": [
-        -4.5,
-        126.0,
-        3.0
+        54.5,
+        114.0,
+        -36.5
       ]
     },
     "led_bedroom": {
       "gltf_xyz": [
-        -0.0375,
-        3.15,
-        -0.575
+        1.4375,
+        2.85,
+        -1.5625
       ],
       "physical_mm": [
-        -1.5,
-        126.0,
-        -23.0
+        57.5,
+        114.0,
+        -62.5
       ]
     },
     "pump_unit": {
       "gltf_xyz": [
-        2.225,
-        0.4125,
-        3.65
+        2.4475,
+        0.5325,
+        0.8525
       ],
       "physical_mm": [
-        89.0,
-        16.5,
-        146.0
+        97.9,
+        21.3,
+        34.1
       ]
     },
     "water_tube": {
@@ -358,172 +386,172 @@
     },
     "relay1_pump": {
       "gltf_xyz": [
-        0.575,
+        0.98,
         0.2,
-        2.475
+        0.68
       ],
       "physical_mm": [
-        23.0,
+        39.2,
         8.0,
-        99.0
+        27.2
       ]
     },
     "relay2_speaker": {
       "gltf_xyz": [
-        0.575,
+        0.98,
         0.2,
-        3.575
+        1.39
       ],
       "physical_mm": [
-        23.0,
+        39.2,
         8.0,
-        143.0
+        55.6
       ]
     },
     "buzzer_alarm": {
       "gltf_xyz": [
-        -0.075,
-        3.15,
-        1.0
+        1.4,
+        2.95,
+        -0.1375
       ],
       "physical_mm": [
-        -3.0,
-        126.0,
-        40.0
+        56.0,
+        118.0,
+        -5.5
       ]
     },
     "speaker_mini": {
       "gltf_xyz": [
-        0.5,
-        0.65,
-        5.485
+        1.075,
+        0.6,
+        2.4975
       ],
       "physical_mm": [
-        20.0,
-        26.0,
-        219.4
+        43.0,
+        24.0,
+        99.9
       ]
     },
     "pam8403_module": {
       "gltf_xyz": [
-        0.525,
-        0.0375,
-        4.575
+        2.26,
+        0.12,
+        2.25
       ],
       "physical_mm": [
-        21.0,
-        1.5,
-        183.0
+        90.4,
+        4.8,
+        90.0
       ]
     },
     "sensor_dht11": {
       "gltf_xyz": [
-        -0.1125,
-        2.3,
-        -1.275
+        1.3625,
+        2.0,
+        -1.9875
       ],
       "physical_mm": [
-        -4.5,
-        92.0,
-        -51.0
+        54.5,
+        80.0,
+        -79.5
       ]
     },
     "sensor_soil": {
       "gltf_xyz": [
-        3.875,
-        0.8,
-        3.65
+        3.035,
+        0.875,
+        1.8875
       ],
       "physical_mm": [
-        155.0,
-        32.0,
-        146.0
+        121.4,
+        35.0,
+        75.5
       ]
     },
     "soil_lm393_board": {
       "gltf_xyz": [
-        2.225,
-        0.6,
-        2.075
+        2.265,
+        0.12,
+        1.6075
       ],
       "physical_mm": [
-        89.0,
-        24.0,
-        83.0
+        90.6,
+        4.8,
+        64.3
       ]
     },
     "sensor_mic_ky037": {
       "gltf_xyz": [
-        -0.875,
+        0.6,
         0.65,
-        1.0
+        -0.1375
       ],
       "physical_mm": [
-        -35.0,
+        24.0,
         26.0,
-        40.0
+        -5.5
       ]
     },
     "psu_5v_dc_jack": {
       "gltf_xyz": [
-        -4.325,
+        -2.95,
         0.55,
-        5.3875
+        2.4
       ],
       "physical_mm": [
-        -173.0,
+        -118.0,
         22.0,
-        215.5
+        96.0
       ]
     },
     "kicad_pcb_hub": {
       "gltf_xyz": [
-        -2.025,
-        0.475,
-        3.275
+        -1.15,
+        0.25,
+        1.35
       ],
       "physical_mm": [
-        -81.0,
-        19.0,
-        131.0
+        -46.0,
+        10.0,
+        54.0
       ]
     },
     "nodemcu_esp8266": {
       "gltf_xyz": [
-        -2.0642,
-        0.7275,
-        3.2445
+        -1.1892,
+        0.5025,
+        1.3195
       ],
       "physical_mm": [
-        -82.57,
-        29.1,
-        129.78
+        -47.57,
+        20.1,
+        52.78
       ]
     }
   },
   "onboard_status_led_nodes": {
     "status_led_d4": {
       "gltf_xyz": [
-        -2.525,
-        0.8049,
-        3.303
+        -1.65,
+        0.5799,
+        1.378
       ],
       "physical_mm": [
-        -101.0,
-        32.2,
-        132.12
+        -66.0,
+        23.19,
+        55.12
       ]
     },
     "resistor_r11": {
       "gltf_xyz": [
-        -2.5375,
-        0.5774,
-        3.022
+        -1.6625,
+        0.3524,
+        1.097
       ],
       "physical_mm": [
-        -101.5,
-        23.09,
-        120.88
+        -66.5,
+        14.1,
+        43.88
       ]
     }
   },
@@ -533,6 +561,9 @@
     "ir_vs1838b",
     "ir_led_940nm",
     "breadboard",
+    "garden_box",
+    "water_tank",
+    "base_feet",
     "LivingSofa",
     "LivingPillow",
     "CoffeeTable",

@@ -473,6 +473,12 @@
       'Tech Bay front audio/power tray (J11/J12 -> PAM8403)': 'Khay dây âm thanh & nguồn phía trước (J11/J12 → PAM8403)',
       'Tech Bay center channel -> P09 water tank wire notch (Y=99) -> Pump': 'Rãnh giữa khoang kỹ thuật → Khe dây bể nước P09 (Y=99 mm) → Bơm tưới cây',
       'Tech Bay rear dry tray -> P13 dry rear LM393 cradle': 'Rãnh khô phía sau khoang kỹ thuật → Giá đỡ khô LM393 sau vách P13',
+      'P05 open front cutaway (Z=52) -> P06_WALL_MID Living Room chase': 'Khoảng mở mặt tiền P05 (Z=52 mm) → Vách giữa P06 phía phòng khách',
+      'Tech Bay -> P05 Cable_Servo_D1 (X=44, Z=110) -> Coaxial top-jamb SG90': 'Khoang kỹ thuật → Lỗ dây Cable_Servo_D1 trên P05 (X=44, Z=110 mm) → Servo SG90 đồng tâm đỉnh bản lề',
+      'Tech Bay corridor -> SUP14B LM393 floor tray': 'Hành lang khoang kỹ thuật → Khay sàn đặt mạch LM393 (SUP14B)',
+      'Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)': 'Bó dây trực tiếp trong khoang kỹ thuật (PCB Hub SUP06 ↔ Khay đôi Rơ-le SUP07)',
+      'Tech Bay rear corridor (Y=98) -> SUP15B Pump wire notch (-X)': 'Hành lang sau khoang kỹ thuật (Y=98 mm) → Khe dây giá bơm SUP15B (-X)',
+      'Tech Bay right edge (LM393 SUP14B -> YL-69 SUP19)': 'Mép phải đế kỹ thuật (LM393 trên SUP14B → Kẹp đầu dò đất YL-69 trên SUP19)',
       'Direct routed path': 'Đường dây đi thẳng trong khoang kỹ thuật',
     };
 

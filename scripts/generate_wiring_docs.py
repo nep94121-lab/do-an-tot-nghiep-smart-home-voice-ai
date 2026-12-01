@@ -172,17 +172,18 @@ def generate_wiring_table_md(out_path: Path, stats: dict[str, object]) -> None:
     wl_by_id: dict[str, dict[str, object]] = {
         str(item["wire_id"]): item for item in (wl_data.get("wires") or []) if isinstance(item, dict) and "wire_id" in item  # type: ignore[union-attr]
     }
-    min_cm = wl_data.get("min_length_cm", 3.84)
-    max_cm = wl_data.get("max_length_cm", 27.48)
-    tot_cm = wl_data.get("total_length_cm", 646.50)
+    min_cm = wl_data.get("min_length_cm", 4.00)
+    max_cm = wl_data.get("max_length_cm", 25.26)
+    tot_cm = wl_data.get("total_length_cm", 568.50)
 
     lines: list[str] = []
-    lines.append("# Complete Hardware Wiring Reference Table — Smart Home Voice AI (PCB-Direct Hub DIY v3 — Zero Breadboard)")
+    lines.append("# Complete Hardware Wiring Reference Table — Smart Home Voice AI (Demo 2 SMALL24 · PCB Hub DIY v3.1)")
     lines.append("")
     lines.append("> **Single Source of Truth (SSOT):** Auto-generated deterministically by `scripts/generate_wiring_docs.py` directly from `hardware/wiring_contract.py` + `hardware/wire_lengths.json`.")
-    lines.append("> **Architecture Policy:** **100% PCB-Direct (ZERO white breadboard)**. NodeMCU **v2 Amica** (`48.26 × 25.40 mm`, CP2102, 0.9\" row spacing) plugs directly into sockets `U1/U2` on the `100.0 × 80.0 × 1.6 mm` Hub DIY v3.1 PCB (`53 footprints` = `49` soldered parts + `4` M3 mounting holes, `0 ERC / 0 DRC`), with **ALL `C1–C9`, `D1–D4` (incl. dedicated `D4` status LED on `SD3/GPIO10`) & `R1–R11` soldered directly on-board**.")
+    lines.append("> **Demo 2 Physical Layout (`280 × 217 mm` Flat Base, 0 Feet, 0 Garden Box/Water Tank):** Compact solid 3.0 mm house (`268 × 100 × 135 mm`, 1:1 coaxial SG90 door at pivot `(73.0, 120.5)`) at rear + packed Tech Base at front: PCB Hub DIY v3.1 directly on `SUP06`, side-by-side dual relays in `SUP07_DUAL_RELAY_CADDY`, horizontal pump in `SUP15B_PUMP_CRADLE` (Dia 10 mm tube exit), `LM393` floor tray `SUP14B`, vertical `YL-69` clip `SUP19`, `PAM8403` tray `SUP08`, and single-piece front fascia `P15` (`206 × 44 mm`, DC-022 + 28 mm speaker).")
+    lines.append("> **Architecture Policy:** **100% PCB-Direct (ZERO white breadboard)**. NodeMCU **v2 Amica** (`48.26 × 25.40 mm`, CP2102, 0.9\" row spacing) plugs directly into sockets `U1/U2` on the `100.0 × 80.0 × 1.6 mm` Hub DIY v3.1 PCB (`53 footprints` = `49` soldered parts + `4` M3 mounting holes, `0 ERC / 0 DRC`), with **ALL `C1–C9`, `D1–D4` (incl. dedicated `D4` status LED on `SD3/GPIO10` + `R11 220Ω`) & `R1–R11` soldered directly on-board**.")
     lines.append(f"> **Verified Wiring Totals:** **{stats['total_wires']} physical wires** = **{stats['hub_wires']} Hub PCB plug-in wires** (`J1`..`J15`, 100% of all {stats['hub_pins']} connector pins) + **{stats['offboard_wires']} off-board inter-module wires** (`PAM8403 → Mini Speaker ×2`, `LM393 → YL-69 Soil Probe ×2`).")
-    lines.append(f"> **Computed 3D Routed Wire Lengths (+18% Slack):** Min **`{min_cm} cm`**, Max **`{max_cm} cm`**, Total **`{tot_cm} cm`** — **40/40 wires `<= 30.0 cm`** (see [`WIRE_LIST_LENGTHS.md`](WIRE_LIST_LENGTHS.md), [`DIMENSIONS_AUDIT.md`](DIMENSIONS_AUDIT.md), and [`diy_pcb/`](diy_pcb/)).")
+    lines.append(f"> **Computed Demo 2 3D Routed Wire Lengths (+18% Slack):** Min **`{float(min_cm):.2f} cm`**, Max **`{float(max_cm):.2f} cm`**, Total **`{float(tot_cm):.2f} cm`** — **40/40 wires `<= 30.0 cm`** (see [`WIRE_LIST_LENGTHS.md`](WIRE_LIST_LENGTHS.md), [`DIMENSIONS_AUDIT.md`](DIMENSIONS_AUDIT.md), and [`diy_pcb/`](diy_pcb/)).")
     lines.append("> **Removed Legacy Parts Policy (Strict Confirmation):** **NO breadboard, NO fan, NO AC, NO IR** (`VS1838B`, `IR LED 940nm`, cooling fan, or AC mains relay do NOT exist anywhere in firmware, KiCad schematic/PCB, 3D models, or wiring harnesses).")
     lines.append("> **Companion 2D Vector Diagram:** [`wiring_diagram_2d.svg`](wiring_diagram_2d.svg) · [`wiring_diagram_2d.pdf`](wiring_diagram_2d.pdf) · [`wiring_diagram_2d.png`](wiring_diagram_2d.png)")
     lines.append("")
@@ -340,8 +341,8 @@ def generate_wiring_table_md(out_path: Path, stats: dict[str, object]) -> None:
     )
     lines.append("")
     lines.append(
-        f"- **Coaxial Top-Jamb SG90 Direct-Drive Door (`{tm['mechanism']}`):** Unified hinge & servo shaft axis at "
-        f"`{SG90_MECHANICAL_SPECS['hinge_pivot_xy_mm']}` mm (`P07_SERVO_SHELF` at `Z={SG90_MECHANICAL_SPECS['shelf_z_range_mm'][0]}..{SG90_MECHANICAL_SPECS['shelf_z_range_mm'][1]} mm`, "
+        f"- **Coaxial Top-Jamb SG90 Direct-Drive Door (`{tm['mechanism']}`):** Unified 1:1 hinge & servo shaft axis in Demo 2 at "
+        f"`(73.0, 120.5)` mm (`P07_SERVO_SHELF` at `Z={SG90_MECHANICAL_SPECS['shelf_z_range_mm'][0]}..{SG90_MECHANICAL_SPECS['shelf_z_range_mm'][1]} mm`, "
         f"`SUP11_SG90_SNAP_SADDLE`, `SUP10_DOOR_MORTISE_HINGE` ×2, `SUP10B_DOOR_HORN_COUPLER`, end-stops `{SG90_MECHANICAL_SPECS['endstop_deg_range'][0]}°..+{SG90_MECHANICAL_SPECS['endstop_deg_range'][1]}°`)."
     )
     lines.append(
@@ -878,21 +879,25 @@ def build_clean_wiring_diagram() -> VectorScene:
     s.rect(10, 10, W - 20, H - 20, fill="#FAFBFC", stroke="#1E293B", stroke_width=1.5, rx=3.0)
     s.rect(14, 14, W - 28, H - 28, fill="none", stroke="#CBD5E1", stroke_width=0.6, rx=2.0)
 
+    min_cm = float(wl_data.get("min_length_cm", 4.00))
+    max_cm = float(wl_data.get("max_length_cm", 25.26))
+    tot_cm = float(wl_data.get("total_length_cm", 568.50))
+
     s.rect(16, 16, W - 32, 36, fill="#0F172A", rx=3.0)
     s.rect(16, 16, 6, 36, fill="#0EA5E9", rx=1.5)
     s.text(
         30, 27.5,
-        "SMART HOME VOICE AI — PCB-DIRECT 2D WIRING DIAGRAM (HUB DIY v3.1 PCB + ALL PLUG-IN MODULES · ZERO BREADBOARD)",
-        size=10.1, color="#FFFFFF", bold=True, align="left",
+        "SMART HOME VOICE AI — DEMO 2 (SMALL24) 2D WIRING DIAGRAM (PCB HUB DIY v3.1 + D4/R11 · ZERO BREADBOARD)",
+        size=9.7, color="#FFFFFF", bold=True, align="left",
     )
     s.text(
         30, 42.5,
-        "40 Physical Wires (36 Hub J1–J15 + 4 Inter-Module · 40/40 <=30cm: 3.8–27.5cm)  |  On-Board C1–C9 & D1–D2  |  5V/3.3V DC — NO Breadboard · NO Fan · NO AC · NO IR",
-        size=6.55, color="#CBD5E1", align="left",
+        f"40 Wires (36 Hub J1–J15 + 4 Inter-Module · {min_cm:.2f}–{max_cm:.2f} cm, Total {tot_cm:.2f} cm, 40/40 <=30cm) | Flat Base 280×217mm · 0 Garden Box · NO Fan/AC/IR",
+        size=6.35, color="#CBD5E1", align="left",
     )
-    s.rect(1002, 22, 174, 24, fill="#1E293B", stroke="#38BDF8", stroke_width=0.8, rx=3.0)
-    s.text(1089, 30.0, "SSOT: hardware/wiring_contract.py", size=6.1, color="#38BDF8", bold=True, mono=True, align="center")
-    s.text(1089, 39.5, "KiCad 100×80mm v3.1  |  NodeMCU v2", size=5.6, color="#E2E8F0", align="center")
+    s.rect(998, 22, 178, 24, fill="#1E293B", stroke="#38BDF8", stroke_width=0.8, rx=3.0)
+    s.text(1087, 30.0, "Demo 2: 280×217mm · 0 Feet", size=6.0, color="#38BDF8", bold=True, mono=True, align="center")
+    s.text(1087, 39.5, "KiCad 100×80mm v3.1 | 53 FP", size=5.6, color="#E2E8F0", align="center")
 
     # ------------------------------------------------------------------
     # 1. CENTRAL HUB PCB (100.0 × 80.0 mm 1-Layer DIY)
@@ -1185,14 +1190,14 @@ def build_clean_wiring_diagram() -> VectorScene:
     mod_pins: dict[tuple[str, str], PinPoint] = {}
 
     # === TOP ROW (y = 62..164) ===
-    # T1. YL-69 Soil Fork Probe
+    # T1. YL-69 Soil Fork Probe (Demo 2: vertical SUP19 clip on right tech base, 0 garden box)
     draw_module_card(
         s, 24, 62, 148, 96,
         title="YL-69 Soil Fork Probe",
-        subtitle="Resistive 2-Prong",
+        subtitle="SUP19 Vertical Clip · Right",
         dims="60×20×1.6 mm",
         accent="#0F766E", header_bg="#CCFBF1",
-        extra_note="2-Wire Pair → LM393",
+        extra_note="0 Garden Box · 2W → LM393",
     )
     s.rect(34, 107, 46, 7.5, fill="#0D9488", stroke="#115E59", stroke_width=0.7, rx=2.0)
     s.rect(34, 122, 46, 7.5, fill="#0D9488", stroke="#115E59", stroke_width=0.7, rx=2.0)
@@ -1203,12 +1208,12 @@ def build_clean_wiring_diagram() -> VectorScene:
         s.text(px - 6.0, py, f"{pname} ({wid})", size=5.2, color="#0F172A", bold=True, mono=True, align="right")
         mod_pins[("soil_probe", pname)] = PinPoint(px, py, "right")
 
-    # T2. Soil LM393 Comparator Module
+    # T2. Soil LM393 Comparator Module (Demo 2: horizontal SUP14B floor tray on P01A)
     draw_module_card(
         s, 206, 62, 228, 102,
         title="LM393 Soil Comparator",
-        subtitle="Analog Soil Breakout",
-        dims="32×14×12.1 mm",
+        subtitle="SUP14B Floor Tray · Right Base",
+        dims="32×14×12.0 mm",
         accent="#15803D", header_bg="#DCFCE7",
         badge="3.3V ONLY!", badge_bg="#FEE2E2", badge_fg="#B91C1C",
         extra_note="AO: <40% ON / >=70% OFF",
@@ -1233,11 +1238,11 @@ def build_clean_wiring_diagram() -> VectorScene:
             s.text(px, py - 18.5, wid, size=4.8, color="#475569", mono=True, align="center")
             mod_pins[("soil_lm393", pname)] = PinPoint(px, py, "down")
 
-    # T3. DHT11 3-Pin Breakout
+    # T3. DHT11 3-Pin Breakout (House Top — P06 Mid Wall SUP12)
     draw_module_card(
         s, 446, 62, 152, 102,
         title="DHT11 Temp & Humidity",
-        subtitle="3-Pin Breakout · 3.3V",
+        subtitle="House P06 (SUP12) · 3.3V",
         dims="28×14×7.1 mm",
         accent="#2563EB", header_bg="#DBEAFE",
         extra_note="R3 10kΩ Pull-Up on Hub",
@@ -1253,14 +1258,14 @@ def build_clean_wiring_diagram() -> VectorScene:
         s.text(px, py - 18.5, wid, size=4.8, color="#475569", mono=True, align="center")
         mod_pins[("dht11_sensor", pname)] = PinPoint(px, py, "down")
 
-    # T4. Living Room 5mm LED (D0)
+    # T4. Living Room 5mm LED (House Top — P06 SUP17)
     draw_module_card(
         s, 610, 62, 148, 102,
         title="5mm LED — Living Room",
-        subtitle="Active-HIGH · R1 220Ω",
+        subtitle="House P06 (SUP17) · R1 220Ω",
         dims="Ø5.8×8.6 mm",
         accent="#CA8A04", header_bg="#FEF9C3",
-        extra_note="D0 (GPIO16) · Living Light",
+        extra_note="D0 (GPIO16) · Active-HIGH",
     )
     for px, pname, wid, col in [(652.0, "Anode(+)", "W06", "Yellow"), (714.0, "Cathode(-)", "W07", "Black")]:
         py = 164.0
@@ -1269,11 +1274,11 @@ def build_clean_wiring_diagram() -> VectorScene:
         s.text(px, py - 18.5, wid, size=4.8, color="#475569", mono=True, align="center")
         mod_pins[("led_living", pname)] = PinPoint(px, py, "down")
 
-    # T5. Bedroom 5mm LED (D4 Active-LOW)
+    # T5. Bedroom 5mm LED (House Top — P06 SUP17, D4 Active-LOW)
     draw_module_card(
         s, 770, 62, 174, 102,
         title="5mm LED — Bedroom",
-        subtitle="Active-LOW (Boot-Safe)",
+        subtitle="House P06 (SUP17) · Boot-Safe",
         dims="Ø5.8×8.6 mm",
         accent="#9333EA", header_bg="#F3E8FF",
         badge="ACTIVE-LOW", badge_bg="#F3E8FF", badge_fg="#6B21A8",
@@ -1286,58 +1291,58 @@ def build_clean_wiring_diagram() -> VectorScene:
         s.text(px, py - 18.5, wid, size=4.8, color="#475569", mono=True, align="center")
         mod_pins[("led_bedroom", pname)] = PinPoint(px, py, "down")
 
-    # === TOP-RIGHT: BOOT-SAFETY & ELECTRICAL PROTECTION CHECKLIST ===
+    # === TOP-RIGHT: BOOT-SAFETY & DEMO 2 LAYOUT NOTES ===
     s.rect(956, 62, 220, 122, fill="#FFFBEB", stroke="#D97706", stroke_width=1.4, rx=6.0)
     s.rect(956, 62, 220, 20, fill="#FEF3C7", stroke="#D97706", stroke_width=1.1, rx=6.0)
     s.rect(957, 76, 218, 6, fill="#FEF3C7")
     s.line(956, 82, 1176, 82, stroke="#D97706", stroke_width=0.9)
-    s.text(1066, 72.0, "BOOT-SAFETY & PROTECTION NOTES", size=6.6, color="#92400E", bold=True, align="center")
+    s.text(1066, 72.0, "DEMO 2 & BOOT-SAFETY NOTES", size=6.5, color="#92400E", bold=True, align="center")
     safety_notes = [
+        "• Demo 2: 280×217 flat base (0 feet, 0 garden box)",
+        "• House top (268×100×135) · Packed Tech Base bot",
         "• SD3 (GPIO10): D4 Red LED + R11 220Ω (DIO)",
-        "• D3 (GPIO0): R4 10k PU; firmware strictly INPUT",
-        "• D4 (GPIO2): Active-LOW + R7 10k pull-up",
+        "• D3 (GPIO0): R4 10k PU; D4 (G2): Act-LO + R7 10k",
         "• D8 (GPIO15): R10 1k→Q1 S8050 + R9 10k PD",
         "• LM393 (J14) & KY-037 (J15): 3.3V ONLY!",
         "• PAM8403 BTL: NEVER tie L_OUT- to GND!",
-        "• Pump/Buzz: D1/D2 1N4007 + C1/C2 470µF",
-        "• On-Board: C8 100nF(+3V3), C9 100µF(AMP)",
-        "• PCB-Direct: NO Breadboard · NO Fan/AC/IR",
+        "• On-Board: C1–C9 (incl. C8/C9), D1/D2 1N4007",
+        f"• 40 wires {min_cm:.2f}–{max_cm:.2f}cm ({tot_cm:.1f}cm) · NO Fan/AC/IR",
     ]
     for i, note in enumerate(safety_notes):
         is_warn = ("3.3V ONLY" in note) or ("NEVER" in note) or ("NO Fan" in note)
-        s.text(963, 90.0 + i * 10.2, note, size=5.25, color="#B91C1C" if is_warn else "#1E293B", bold=is_warn, align="left")
+        s.text(962, 90.0 + i * 10.2, note, size=5.05, color="#B91C1C" if is_warn else "#1E293B", bold=is_warn, align="left")
 
     # === LEFT COLUMN (x = 24..252) ===
-    # L1. Mini Submersible Pump (3-6V)
+    # L1. Mini Submersible Pump (3-6V) — Demo 2 SUP15B Cradle (0 water tank)
     draw_module_card(
         s, 24, 214, 228, 122,
         title="Mini Submersible Pump (3–6V)",
-        subtitle="Garden Pump · Switched +5V",
+        subtitle="SUP15B Cradle (0 Water Tank)",
         dims="45×24×33 mm",
         accent="#0284C7", header_bg="#E0F2FE",
         badge="D1 1N4007", badge_bg="#FEE2E2", badge_fg="#B91C1C",
         extra_note="Switched via Relay 1 (J8→J2)",
     )
-    s.text(32, 264, "• Nozzle OD 7.5mm · 6/8mm silicone tube", size=5.35, color="#334155")
-    s.text(32, 276, "• Hub D1 1N4007 flyback + C2 470µF", size=5.35, color="#334155")
+    s.text(32, 264, "• Right Tech Base · Dia 10mm tube exit slot", size=5.3, color="#334155")
+    s.text(32, 276, "• Hub D1 1N4007 flyback + C2 470µF", size=5.3, color="#334155")
     for py, pname, wid, col in [(306.0, "Pump +", "W15", "Red"), (324.0, "Pump -", "W16", "Black")]:
         px = 252.0
         draw_pin_dot(s, px, py, color_name=col, r=3.6)
         s.text(px - 7.0, py, f"{pname} ({wid})", size=5.5, color="#0F172A", bold=True, mono=True, align="right")
         mod_pins[("pump_unit", pname)] = PinPoint(px, py, "right")
 
-    # L2. External 5V 2A Power Supply
+    # L2. External 5V 2A Power Supply (DC-022 on Single-Piece P15 Front Fascia)
     draw_module_card(
         s, 24, 374, 228, 114,
         title="External 5V 2A Power Supply",
-        subtitle="DC-005 + Screw Breakout",
-        dims="34×22×16 mm",
+        subtitle="DC-022 on Single-Piece P15",
+        dims="206×44mm Fascia",
         accent="#DC2626", header_bg="#FEE2E2",
         badge="5V DC 2A", badge_bg="#FEE2E2", badge_fg="#991B1B",
-        extra_note="Feeds Hub J1 (5.08mm Phoenix)",
+        extra_note="SUP16 Collar → Hub J1 (5.08mm)",
     )
     s.text(32, 422, "• Main +5V rail: NodeMCU VIN, SG90,", size=5.35, color="#334155")
-    s.text(32, 434, "  Relays 1 & 2, Pump, PAM8403 Amp", size=5.35, color="#334155")
+    s.text(32, 434, "  Dual Relays SUP07, Pump, PAM8403", size=5.35, color="#334155")
     for py, pname, wid, col in [(452.0, "+5V", "W01", "Red"), (472.0, "GND", "W02", "Black")]:
         px = 252.0
         draw_pin_dot(s, px, py, color_name=col, r=3.6)
@@ -1382,14 +1387,14 @@ def build_clean_wiring_diagram() -> VectorScene:
     s.text(165, 788.0, "VERIFIED: 36 Hub + 4 Off-Board = 40 Wires | NO Fan · NO AC · NO IR", size=5.25, color="#166534", bold=True, align="center")
 
     # === RIGHT COLUMN (x = 956..1176, W = 220) ===
-    # R1. SG90 Micro Servo (Main Door, J3)
+    # R1. SG90 Micro Servo (Main Door, J3 — 1:1 coaxial pivot (73.0, 120.5))
     draw_module_card(
         s, 956, 196, 220, 98,
         title="SG90 Micro Servo (Main Door)",
-        subtitle="50Hz PWM · 0° Closed / 90° Open",
+        subtitle="1:1 Coaxial (73,120.5) · P07/SUP11",
         dims="22.8×12.2×22.5 mm",
         accent="#EA580C", header_bg="#FFEDD5",
-        extra_note="Decoupled by Hub C1 470µF",
+        extra_note="0°/90° · Decoupled Hub C1 470µF",
     )
     for py, pname, wid, col in [
         (246.0, "PWM (Orange)", "W03", "Orange"),
@@ -1401,11 +1406,11 @@ def build_clean_wiring_diagram() -> VectorScene:
         s.text(px + 7.0, py, f"({wid}) {pname}", size=5.4, color="#0F172A", bold=True, mono=True, align="left")
         mod_pins[("sg90_servo", pname)] = PinPoint(px, py, "left")
 
-    # R2. KY-037 / KY-038 Sound Sensor (J15)
+    # R2. KY-037 / KY-038 Sound Sensor (House P05 Front Ledge SUP13)
     draw_module_card(
         s, 956, 306, 220, 114,
         title="KY-037 / KY-038 Sound Sensor",
-        subtitle="ECM-9767 Mic + LM393",
+        subtitle="House P05 (SUP13) · LM393",
         dims="35×15×13.1 mm",
         accent="#CA8A04", header_bg="#FEF9C3",
         badge="3.3V ONLY!", badge_bg="#FEE2E2", badge_fg="#B91C1C",
@@ -1424,11 +1429,11 @@ def build_clean_wiring_diagram() -> VectorScene:
         if wid:
             mod_pins[("ky037_sound", pname)] = PinPoint(px, py, "left")
 
-    # R3. Relay 1 — Blue 5V 1-ch (Garden Pump: J7 coil + J8 COM/NO)
+    # R3. Relay 1 — Blue 5V 1-ch (SUP07 Dual Caddy Rear Bay)
     draw_module_card(
         s, 956, 428, 220, 148,
-        title="Relay 1 — Blue 5V 1-ch (Pump)",
-        subtitle="Songle SRD-05VDC · Active-HIGH",
+        title="Relay 1 — Blue 5V (SUP07 Rear)",
+        subtitle="Side-by-Side Dual Caddy (2mm div)",
         dims="50×26×18.5 mm",
         accent="#2563EB", header_bg="#DBEAFE",
         badge="J7 + J8", badge_bg="#DBEAFE", badge_fg="#1D4ED8",
@@ -1459,11 +1464,11 @@ def build_clean_wiring_diagram() -> VectorScene:
         if wid:
             mod_pins[("relay1_pump", pname)] = PinPoint(px, py, "left")
 
-    # R4. Active 5V Buzzer (TMB12A05, J6)
+    # R4. Active 5V Buzzer (House P05 Center Pillar SUP18)
     draw_module_card(
         s, 956, 586, 220, 82,
         title="Active 5V Buzzer (TMB12A05)",
-        subtitle="Alarm Siren · Active-HIGH (D8)",
+        subtitle="House P05 Pillar (SUP18) · D8",
         dims="Ø12.0×9.5 mm",
         accent="#DC2626", header_bg="#FEE2E2",
         badge="Q1+R9/R10+D2", badge_bg="#FEF3C7", badge_fg="#92400E",
@@ -1475,12 +1480,12 @@ def build_clean_wiring_diagram() -> VectorScene:
         s.text(px + 7.0, py, f"({wid}) {pname}", size=5.4, color="#0F172A", bold=True, mono=True, align="left")
         mod_pins[("buzzer_alarm", pname)] = PinPoint(px, py, "left")
 
-    # === BOTTOM ROW (y = 682..798, H = 116) — Top Pin Strip + Bottom Title Bar ===
-    # B1. Relay 2 — Red Opto 5V (Jumper = H)
+    # === BOTTOM ROW (y = 682..798, H = 116) — Packed Tech Base Front ===
+    # B1. Relay 2 — Red Opto 5V (SUP07 Dual Caddy Front Bay)
     draw_bottom_card(
         326, 682, 308, 116,
-        title="Relay 2 — Red Opto 5V (Speaker Amp)",
-        subtitle="SRD-05VDC + PC817 Opto · Manual Switch Only",
+        title="Relay 2 — Red Opto 5V (SUP07 Front Bay)",
+        subtitle="Side-by-Side w/ RLY1 · Manual Switch Only",
         dims="50×26×18.5 mm",
         accent="#DC2626", header_bg="#FEE2E2",
         badge="JUMPER = H", badge_bg="#FEE2E2", badge_fg="#991B1B",
@@ -1506,10 +1511,10 @@ def build_clean_wiring_diagram() -> VectorScene:
             s.text(px, py + 21.0, wid, size=4.8, color="#475569", mono=True, align="center")
             mod_pins[("relay2_speaker", pname)] = PinPoint(px, py, "up")
 
-    # B2. PAM8403 Mini Audio Amplifier
+    # B2. PAM8403 Mini Audio Amplifier (SUP08 Front Tray)
     draw_bottom_card(
         650, 682, 260, 116,
-        title="PAM8403 Mini Audio Amplifier",
+        title="PAM8403 Audio Amp (SUP08 Tray)",
         subtitle="3W Class-D BTL · Switched 5V",
         dims="21×18×3.1 mm",
         accent="#0F766E", header_bg="#CCFBF1",
@@ -1548,11 +1553,11 @@ def build_clean_wiring_diagram() -> VectorScene:
         if wid:
             mod_pins[("pam8403_amp", pname)] = PinPoint(px, py, "right")
 
-    # B3. Mini Speaker (28mm 8Ω 0.5W)
+    # B3. Mini Speaker (28mm 8Ω 0.5W — Single-Piece P15 Front Fascia SUP09)
     draw_bottom_card(
         956, 682, 220, 116,
-        title="Mini Speaker (28mm 8Ω 0.5W)",
-        subtitle="PUI Audio AS02808MR-R",
+        title="Mini Speaker (P15 Fascia SUP09)",
+        subtitle="PUI AS02808MR-R · 8Ω 0.5W",
         dims="Ø28.0×5.2 mm",
         accent="#78350F", header_bg="#FEF3C7",
     )
