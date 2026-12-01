@@ -58,11 +58,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Strictly ignore /api/*, /ws, and large manual-v6 media/PDF downloads
+  // Strictly ignore /api/*, /ws, and large manual-v6/v7 media/PDF downloads
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname === '/ws' ||
     url.pathname.startsWith('/manual-v6/') ||
+    url.pathname.startsWith('/manual-v7/') ||
     url.pathname === '/huong-dan-lap/download.pdf'
   ) {
     return;

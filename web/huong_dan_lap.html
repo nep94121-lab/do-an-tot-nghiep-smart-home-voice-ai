@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f2448" />
-  <title>Hướng dẫn lắp mô hình 3D (v6) · Nhà thông minh</title>
+  <title>Hướng dẫn lắp mô hình 3D Demo 2 (v7) · Nhà thông minh</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -18,15 +18,15 @@
         <span>Nhà thông minh</span>
       </a>
       <div class="title-block">
-        <h1>Hướng dẫn lắp mô hình 3D <span class="ver-pill">v6</span></h1>
-        <p class="subtitle" id="manualSubtitle">76 trang · 64 bước kiểu Lego · Chương 6 Cửa + Servo SG90</p>
+        <h1>Hướng dẫn lắp mô hình 3D Demo 2 <span class="ver-pill">v7</span></h1>
+        <p class="subtitle" id="manualSubtitle">56 trang · 44 bước kiểu Lego · 34 mã khắc chìm 01–34 · Chương 5 Cửa + Servo SG90</p>
       </div>
     </div>
     <div class="topbar-actions">
       <button type="button" class="btn btn-outline" id="btnToggleChapters" aria-expanded="false" aria-controls="chapterDrawer">
         Mục lục
       </button>
-      <a class="btn btn-primary" id="btnDownloadPdf" href="/huong-dan-lap/download.pdf" download="HUONG_DAN_LAP_MO_HINH_3D_LEGO_v6.pdf">
+      <a class="btn btn-primary" id="btnDownloadPdf" href="/huong-dan-lap/download.pdf" download="HUONG_DAN_LAP_MO_HINH_3D_LEGO_v7.pdf">
         <span id="pdfBtnLabel">Tải PDF</span>
       </a>
     </div>
@@ -38,7 +38,7 @@
 
   <main class="manual-main" id="manualMain">
     <div class="stage-meta-bar">
-      <span class="chapter-badge" id="currentChapterBadge">Bìa sách · Trang 01 / 76</span>
+      <span class="chapter-badge" id="currentChapterBadge">Bìa sách · Trang 01 / 56</span>
       <span class="gesture-hint" id="gestureHint">Chạm ảnh để phóng to · Vuốt trái/phải đổi trang</span>
     </div>
 
@@ -60,8 +60,8 @@
           <img
             id="manualPageImg"
             class="manual-page-img"
-            src="/manual-v6/pages/page_01.webp"
-            alt="Hướng dẫn lắp mô hình 3D v6 - Trang 1 trên 76"
+            src="/manual-v7/pages/page_01.webp"
+            alt="Hướng dẫn lắp mô hình 3D Demo 2 v7 - Trang 1 trên 56"
             width="1600"
             height="1131"
             decoding="async"
@@ -74,7 +74,7 @@
     <section class="controls-bar" id="viewerControls" aria-label="Điều khiển trang và phóng to">
       <div class="nav-group">
         <button type="button" class="btn btn-nav" id="btnPrevPage" aria-label="Trang trước">
-          ← Trước
+          Trước
         </button>
 
         <form class="page-jump-form" id="pageJumpForm" novalidate>
@@ -84,21 +84,21 @@
             id="pageInput"
             class="page-input"
             min="1"
-            max="76"
+            max="56"
             value="1"
             inputmode="numeric"
-            aria-label="Nhập số trang từ 1 đến 76"
+            aria-label="Nhập số trang từ 1 đến 56"
           />
-          <span class="page-total" id="pageTotalLabel">/ 76</span>
+          <span class="page-total" id="pageTotalLabel">/ 56</span>
         </form>
 
         <button type="button" class="btn btn-nav" id="btnNextPage" aria-label="Trang sau">
-          Sau →
+          Sau
         </button>
       </div>
 
       <div class="tool-group">
-        <button type="button" class="btn btn-tool" id="btnZoomOut" aria-label="Thu nhỏ">−</button>
+        <button type="button" class="btn btn-tool" id="btnZoomOut" aria-label="Thu nhỏ">-</button>
         <button type="button" class="btn btn-tool btn-zoom-label" id="btnZoomReset" aria-label="Đặt lại mức phóng 100%">100%</button>
         <button type="button" class="btn btn-tool" id="btnZoomIn" aria-label="Phóng to">+</button>
         <button type="button" class="btn btn-tool btn-fs" id="btnFullscreen" aria-pressed="false" aria-label="Toàn màn hình">
@@ -113,9 +113,9 @@
         id="pageRangeSlider"
         class="page-slider"
         min="1"
-        max="76"
+        max="56"
         value="1"
-        aria-label="Thanh trượt chọn trang 1 đến 76"
+        aria-label="Thanh trượt chọn trang 1 đến 56"
       />
     </div>
 
@@ -127,7 +127,7 @@
         <a href="/guest_guide">Hướng dẫn Khách</a>
         <a href="/archify">Tài liệu kiến trúc</a>
       </div>
-      <p class="footer-note">Trang công khai · Sách v6 gồm 76 trang (64 bước lắp khớp mộng, 51 loại / 83 chi tiết in 3D).</p>
+      <p class="footer-note">Trang công khai · Sách v7 (Demo 2) gồm 56 trang (44 bước lắp khớp mộng, 34 mã khắc chìm 01–34 / 53 chi tiết / 7 bàn in).</p>
     </footer>
   </main>
 
@@ -135,8 +135,8 @@
   <aside class="chapter-drawer" id="chapterDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
     <div class="drawer-head">
       <div>
-        <h2 id="drawerTitle">Mục lục sách lắp 3D (v6)</h2>
-        <p class="drawer-sub">Chọn chương để nhảy thẳng tới đúng trang</p>
+        <h2 id="drawerTitle">Mục lục sách lắp 3D Demo 2 (v7)</h2>
+        <p class="drawer-sub">Chọn chương hoặc Bảng tra mã để nhảy thẳng tới đúng trang</p>
       </div>
       <button type="button" class="btn btn-tool" id="btnCloseChapters" aria-label="Đóng mục lục">Đóng</button>
     </div>

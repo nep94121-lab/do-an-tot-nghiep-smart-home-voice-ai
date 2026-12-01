@@ -227,6 +227,18 @@ body {
   background: var(--accent-soft);
 }
 
+.chapter-chip.is-index {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.chapter-chip.is-index.is-active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
 .chapter-chip.is-highlight {
   border-color: var(--orange-border);
   background: var(--orange-soft);

@@ -1,21 +1,21 @@
-(function initManualV6Viewer() {
+(function initManualV7Viewer() {
   "use strict";
 
-  const DEFAULT_TOTAL_PAGES = 76;
-  const STORAGE_PAGE_KEY = "smarthome_manual_v6_page";
+  const DEFAULT_TOTAL_PAGES = 56;
+  const STORAGE_PAGE_KEY = "smarthome_manual_v7_page";
   const ZOOM_LEVELS = [1, 1.5, 2, 3];
 
   const DEFAULT_CHAPTERS = [
-    { id: "cover", code: "Bìa", short: "Bìa", title: "Bìa sách · Hướng dẫn lắp mô hình 3D (v6)", start_page: 1, end_page: 1, steps: "", highlight: false },
-    { id: "inventory", code: "Kiểm kê", short: "Kiểm kê", title: "Danh mục kiểm kê 83 chi tiết in 3D (51 loại / 16 bàn in)", start_page: 2, end_page: 4, steps: "", highlight: false },
-    { id: "ch1", code: "Chương 1", short: "Ch.1 Nền", title: "Chương 1: Lắp khung nền & chân đế", start_page: 5, end_page: 14, steps: "Bước 01–09", highlight: false },
-    { id: "ch2", code: "Chương 2", short: "Ch.2 Tường", title: "Chương 2: Dựng hệ tường nhà & khóa góc", start_page: 15, end_page: 25, steps: "Bước 10–19", highlight: false },
-    { id: "ch3", code: "Chương 3", short: "Ch.3 Khoang KT", title: "Chương 3: Khoang kỹ thuật & mạch trung tâm", start_page: 26, end_page: 36, steps: "Bước 20–29", highlight: false },
-    { id: "ch4", code: "Chương 4", short: "Ch.4 Đèn & CB", title: "Chương 4: Đèn LED 5 mm, còi 5V & cảm biến tường", start_page: 37, end_page: 41, steps: "Bước 30–33", highlight: false },
-    { id: "ch5", code: "Chương 5", short: "Ch.5 Vườn", title: "Chương 5: Khu vườn thông minh & bể nước", start_page: 42, end_page: 50, steps: "Bước 34–41", highlight: false },
-    { id: "ch6", code: "Chương 6", short: "Ch.6 Cửa + Servo", title: "Chương 6 (Trọng tâm): Cửa chính & Servo SG90 đồng tâm", start_page: 51, end_page: 64, steps: "Bước 42–54 (13 bước)", highlight: true },
-    { id: "ch7", code: "Chương 7", short: "Ch.7 Mặt nạ & Dây", title: "Chương 7: Mặt nạ kỹ thuật P15 & đi dây theo nhóm mô-đun", start_page: 65, end_page: 75, steps: "Bước 55–64", highlight: false },
-    { id: "final", code: "Hoàn thiện", short: "Nghiệm thu", title: "Hoàn thiện mô hình & kiểm tra nghiệm thu trước cấp nguồn", start_page: 76, end_page: 76, steps: "", highlight: false },
+    { id: "cover", code: "Bìa", short: "Bìa", title: "Bìa sách · Hướng dẫn lắp Demo 2 (v7)", start_page: 1, end_page: 1, steps: "", highlight: false },
+    { id: "parts_index", code: "Bảng tra mã", short: "Bảng tra mã", title: "Bảng tra mã chi tiết khắc chìm SSOT 01–34 (24A/24B)", start_page: 2, end_page: 4, steps: "34 mã / 53 chi tiết", highlight: false },
+    { id: "inventory", code: "Kiểm kê", short: "7 bàn & 16 MĐ", title: "Kiểm kê 7 bàn in 220×220 mm (~499 g PLA) & 16 mô-đun điện tử", start_page: 5, end_page: 5, steps: "PLATE01–07", highlight: false },
+    { id: "ch1", code: "Chương 1", short: "Ch.1 Đế phẳng", title: "Chương 1: Lắp đế phẳng không chân đế (P01A + P01B)", start_page: 6, end_page: 9, steps: "Bước 01–03", highlight: false },
+    { id: "ch2", code: "Chương 2", short: "Ch.2 Tường nhà", title: "Chương 2: Dựng hệ tường nhà & khóa kẹp góc", start_page: 10, end_page: 17, steps: "Bước 04–10", highlight: false },
+    { id: "ch3", code: "Chương 3", short: "Ch.3 Đèn & CB", title: "Chương 3: Đèn LED 5 mm, còi 5V & cảm biến tường", start_page: 18, end_page: 22, steps: "Bước 11–14", highlight: false },
+    { id: "ch4", code: "Chương 4", short: "Ch.4 Khoang KT", title: "Chương 4: Khoang kỹ thuật gọn trên đế P01A", start_page: 23, end_page: 31, steps: "Bước 15–22", highlight: false },
+    { id: "ch5", code: "Chương 5", short: "Ch.5 Cửa + Servo", title: "Chương 5 (Trọng tâm): Cửa chính & Servo SG90 đồng tâm", start_page: 32, end_page: 45, steps: "Bước 23–35 (13 bước)", highlight: true },
+    { id: "ch6", code: "Chương 6", short: "Ch.6 Mặt nạ & Dây", title: "Chương 6: Mặt nạ P15 liền mảnh & đi 40 dây theo nhóm", start_page: 46, end_page: 55, steps: "Bước 36–44", highlight: false },
+    { id: "final", code: "Nghiệm thu", short: "Nghiệm thu", title: "Hoàn thiện mô hình & kiểm tra an toàn trước cấp nguồn 5V 2A", start_page: 56, end_page: 56, steps: "", highlight: false },
   ];
 
   const state = {
@@ -71,7 +71,7 @@
   }
 
   function pageImageUrl(pageNum) {
-    return `/manual-v6/pages/page_${pad2(pageNum)}.webp`;
+    return `/manual-v7/pages/page_${pad2(pageNum)}.webp`;
   }
 
   function findChapterForPage(pageNum) {
@@ -178,7 +178,8 @@
       for (const ch of state.chapters) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = `chapter-chip${ch.highlight ? " is-highlight" : ""}`;
+        const isIdx = ch.id === "parts_index";
+        btn.className = `chapter-chip${ch.highlight ? " is-highlight" : ""}${isIdx ? " is-index" : ""}`;
         btn.setAttribute("role", "tab");
         btn.dataset.chapterId = ch.id;
         btn.dataset.startPage = String(ch.start_page);
@@ -195,7 +196,8 @@
       for (const ch of state.chapters) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = `drawer-item${ch.highlight ? " is-highlight" : ""}`;
+        const isIdx = ch.id === "parts_index";
+        btn.className = `drawer-item${ch.highlight ? " is-highlight" : ""}${isIdx ? " is-index" : ""}`;
         btn.dataset.chapterId = ch.id;
         btn.dataset.startPage = String(ch.start_page);
         const rangeText =
@@ -264,7 +266,7 @@
     const url = pageImageUrl(pageNum);
     hideError();
     showLoading(true);
-    dom.pageImg.alt = `Hướng dẫn lắp mô hình 3D v6 - Trang ${pageNum} trên ${state.totalPages}`;
+    dom.pageImg.alt = `Hướng dẫn lắp mô hình 3D Demo 2 v7 - Trang ${pageNum} trên ${state.totalPages}`;
 
     const onLoad = () => {
       if (seq !== state.loadSeq) return;
@@ -502,7 +504,6 @@
       }
     });
 
-    // Preserve current page and re-clamp pan cleanly on screen rotation or resize
     const handleViewportChange = () => {
       applyTransform();
       persistPage(state.currentPage);
@@ -512,7 +513,7 @@
   }
 
   function hydrateManifest() {
-    fetch("/api/manual-v6/manifest", { cache: "no-cache" })
+    fetch("/api/manual-v7/manifest", { cache: "no-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data || !data.ok) return;
@@ -540,7 +541,7 @@
   goToPage(parseInitialPage());
   hydrateManifest();
 
-  window.ManualV6Viewer = {
+  const api = {
     goToPage,
     setZoom,
     toggleFullscreen,
@@ -549,6 +550,9 @@
       totalPages: state.totalPages,
       zoom: state.zoom,
       isFullscreen: state.isFullscreen,
+      version: "v7",
     }),
   };
+  window.ManualV7Viewer = api;
+  window.ManualV6Viewer = api;
 })();
