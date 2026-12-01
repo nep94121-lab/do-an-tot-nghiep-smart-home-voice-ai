@@ -37,11 +37,11 @@
     3.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 27688.239,
+  "volume_mm3": 27740.501,
   "solids": 1,
   "valid": true,
   "engraved_ok": true,
-  "engrave_text": "P04 | 100x138x3mm",
+  "engrave_text": "08",
   "dovetail_count": 0,
   "mortise_count": 0,
   "stripped_fastener_holes": [],
@@ -67,7 +67,24 @@
     "relay_psu_closed": true,
     "cutout_centers_local_uv": []
   },
+  "ssot_code": "08",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 2.3,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 5.5,
+    "actual_width_mm": 7.691,
+    "em_used_mm": 5.75,
+    "engrave_mode": "deboss",
+    "face": "+Z",
+    "face_coord_mm": 3.0,
+    "u_mm": 64.67,
+    "v_mm": 71.15,
+    "depth_mm": 0.7,
+    "stroke_offset_mm": 0.0,
+    "volume_removed_mm3": 16.624,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/P04_WALL_RIGHT.step",
   "stl_file": "parts/P04_WALL_RIGHT.stl",
-  "stl_facets": 5968
+  "stl_facets": 1682
 }

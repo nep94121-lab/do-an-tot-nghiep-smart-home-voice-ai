@@ -31,7 +31,7 @@
     8.2
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 1118.969,
+  "volume_mm3": 1114.254,
   "solids": 1,
   "expected_solids": 1,
   "valid": true,
@@ -43,9 +43,26 @@
   ],
   "notes": "Kep chu U ranh 3.20 mm truot khoa mep moi noi chia manh, chong cong venh khong can vit/keo.",
   "engraved_ok": true,
-  "engrave_text": "SUP03",
+  "engrave_text": "18",
   "print_rotation_for_world": "rot_x_180",
+  "ssot_code": "18",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 1.6,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 4.2,
+    "actual_width_mm": 5.64,
+    "em_used_mm": 4.329,
+    "engrave_mode": "deboss",
+    "face": "-Y",
+    "face_coord_mm": 0.0,
+    "u_mm": 13.0,
+    "v_mm": 4.2,
+    "depth_mm": 0.6,
+    "stroke_offset_mm": 0.08,
+    "volume_removed_mm3": 6.866,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/SUP03_SEAM_U_CLIP.step",
   "stl_file": "parts/SUP03_SEAM_U_CLIP.stl",
-  "stl_facets": 2586
+  "stl_facets": 1680
 }

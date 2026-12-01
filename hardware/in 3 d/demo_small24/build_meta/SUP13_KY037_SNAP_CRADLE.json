@@ -33,7 +33,7 @@
     11.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 3301.711,
+  "volume_mm3": 3293.921,
   "solids": 1,
   "expected_solids": 1,
   "valid": true,
@@ -45,9 +45,26 @@
   ],
   "notes": "Gia ranh kep cam bien KY-037 cam mong vao mat trong P05, thang tam micro voi lo 10.5 mm.",
   "engraved_ok": true,
-  "engrave_text": "SUP13",
+  "engrave_text": "28",
   "print_rotation_for_world": "rot_x_90",
+  "ssot_code": "28",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 1.4,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 4.5,
+    "actual_width_mm": 6.373,
+    "em_used_mm": 4.642,
+    "engrave_mode": "deboss",
+    "face": "-Y",
+    "face_coord_mm": 0.0,
+    "u_mm": 23.0,
+    "v_mm": 4.0,
+    "depth_mm": 0.6,
+    "stroke_offset_mm": 0.08,
+    "volume_removed_mm3": 9.563,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/SUP13_KY037_SNAP_CRADLE.step",
   "stl_file": "parts/SUP13_KY037_SNAP_CRADLE.stl",
-  "stl_facets": 2112
+  "stl_facets": 2404
 }

@@ -34,6 +34,10 @@ META_DIR = PRINT3D_ROOT / "build_meta"
 FONT_DIR = "C:/Windows/Fonts/"
 PRIMARY_FONT = "consolab.ttf"
 FALLBACK_FONT = "arialbd.ttf"
+BOLD_ENGRAVE_FONT = "arialbd.ttf"
+
+# When True, legacy safe_engrave_top_face() is bypassed so Demo 2 can apply one SSOT code cleanly.
+SKIP_LEGACY_ENGRAVE: bool = False
 
 
 def _wires_to_faces_with_holes(wires: list[Any]) -> list[Any]:
@@ -139,6 +143,8 @@ def safe_engrave_top_face(
     engrave_depth: float,
 ) -> tuple[Any, bool]:
     """Cut crisp engraved text into flat top face at Z = z_top, verifying single valid solid."""
+    if SKIP_LEGACY_ENGRAVE:
+        return shape, False
     for font_file in (PRIMARY_FONT, FALLBACK_FONT):
         txt_solid = make_text_extrusion(
             line1=engrave.line1,
@@ -190,6 +196,237 @@ def safe_engrave_top_face(
             except Exception:
                 continue
     return cur, cut_any
+
+
+def make_calibrated_text_prism(
+    text: str,
+    target_cap_h: float,
+    z_lo: float,
+    z_hi: float,
+    stroke_offset_mm: float = 0.0,
+    rotated_90: bool = False,
+    font_file: str = BOLD_ENGRAVE_FONT,
+) -> tuple[Any | None, dict[str, float]]:
+    """Build bold 3D text centered at XY=(0,0) extruded on Z=[z_lo, z_hi], calibrated to exact cap height."""
+    txt = text.strip()
+    if not txt:
+        return None, {}
+    em_guess = float(target_cap_h) / 0.716
+    try:
+        char_wires_list = Part.makeWireString(txt, FONT_DIR, font_file, em_guess, 0.0)
+    except Exception:
+        char_wires_list = Part.makeWireString(txt, FONT_DIR, PRIMARY_FONT, em_guess, 0.0)
+
+    raw_faces: list[Any] = []
+    for cwires in char_wires_list:
+        faces = _wires_to_faces_with_holes(cwires)
+        for f in faces:
+            if stroke_offset_mm > 1e-4:
+                try:
+                    off = f.makeOffset2D(float(stroke_offset_mm), 0, False, False, False)
+                    if off.Faces:
+                        raw_faces.extend(off.Faces)
+                        continue
+                except Exception:
+                    pass
+            raw_faces.append(f)
+
+    if not raw_faces:
+        return None, {}
+
+    flat_comp = Part.makeCompound(raw_faces)
+    bb0 = flat_comp.BoundBox
+    actual_h = max(bb0.YLength, 1e-3)
+    scale = float(target_cap_h) / actual_h
+
+    mat = FreeCAD.Matrix()
+    mat.scale(scale, scale, 1.0)
+    scaled_faces: list[Any] = []
+    for f in raw_faces:
+        try:
+            sf = f.transformGeometry(mat) if abs(scale - 1.0) > 1e-3 else f.copy()
+            scaled_faces.append(sf)
+        except Exception:
+            scaled_faces.append(f.copy())
+
+    scaled_comp = Part.makeCompound(scaled_faces)
+    bb1 = scaled_comp.BoundBox
+    cx0 = 0.5 * (bb1.XMin + bb1.XMax)
+    cy0 = 0.5 * (bb1.YMin + bb1.YMax)
+
+    dz = float(z_hi - z_lo)
+    solids: list[Any] = []
+    for sf in scaled_faces:
+        sf_c = sf.copy()
+        sf_c.translate(FreeCAD.Vector(-cx0, -cy0, float(z_lo)))
+        try:
+            ext = sf_c.extrude(FreeCAD.Vector(0.0, 0.0, dz))
+            if ext.Volume > 1e-5:
+                solids.append(ext)
+        except Exception:
+            continue
+    if not solids:
+        return None, {}
+
+    comp = Part.makeCompound(solids)
+    if rotated_90:
+        comp.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 90.0)
+    bb2 = comp.BoundBox
+    metrics = {
+        "actual_cap_h_mm": round(float(bb2.YLength if not rotated_90 else bb2.XLength), 3),
+        "actual_width_mm": round(float(bb2.XLength if not rotated_90 else bb2.YLength), 3),
+        "em_used_mm": round(float(em_guess * scale), 3),
+    }
+    return comp, metrics
+
+
+def _orient_prism_to_face(prism: Any, face: str, u: float, v: float, face_coord: float) -> Any:
+    """Orient an XY-centered Z=[-depth, +overcut] prism onto a target axis-aligned face."""
+    p = prism.copy()
+    if face == "+Z":
+        p.translate(FreeCAD.Vector(u, v, face_coord))
+    elif face == "-Z":
+        p.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(1, 0, 0), 180.0)
+        p.translate(FreeCAD.Vector(u, v, face_coord))
+    elif face == "-Y":
+        p.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(1, 0, 0), 90.0)
+        p.translate(FreeCAD.Vector(u, face_coord, v))
+    elif face == "+Y":
+        p.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(1, 0, 0), 90.0)
+        p.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 180.0)
+        p.translate(FreeCAD.Vector(u, face_coord, v))
+    elif face == "-X":
+        p.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(1, 0, 0), 90.0)
+        p.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), -90.0)
+        p.translate(FreeCAD.Vector(face_coord, u, v))
+    elif face == "+X":
+        p.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(1, 0, 0), 90.0)
+        p.rotate(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(0, 0, 1), 90.0)
+        p.translate(FreeCAD.Vector(face_coord, u, v))
+    else:
+        raise ValueError(f"Unsupported engrave face: {face}")
+    return p
+
+
+def safe_engrave_face(
+    shape: Any,
+    text: str,
+    face: str,
+    u: float,
+    v: float,
+    cap_h_mm: float,
+    depth_mm: float,
+    stroke_offset_mm: float = 0.0,
+    rotated_90: bool = False,
+    face_coord: float | None = None,
+    allow_emboss_fallback: bool = True,
+) -> tuple[Any, bool, str, dict[str, Any]]:
+    """Deboss (default) or emboss (fallback only) calibrated bold SSOT code onto an axis-aligned face."""
+    bb = shape.BoundBox
+    if face_coord is None:
+        face_coord = {
+            "+Z": bb.ZMax, "-Z": bb.ZMin,
+            "+Y": bb.YMax, "-Y": bb.YMin,
+            "+X": bb.XMax, "-X": bb.XMin,
+        }[face]
+
+    expected_solids = len(shape.Solids)
+    orig_vol = float(shape.Volume)
+
+    for font_file in (BOLD_ENGRAVE_FONT, PRIMARY_FONT):
+        for off in (stroke_offset_mm, 0.0) if stroke_offset_mm > 1e-4 else (0.0,):
+            prism, metrics = make_calibrated_text_prism(
+                text=text,
+                target_cap_h=cap_h_mm,
+                z_lo=-float(depth_mm),
+                z_hi=0.30,
+                stroke_offset_mm=off,
+                rotated_90=rotated_90,
+                font_file=font_file,
+            )
+            if prism is None:
+                continue
+            cutter = _orient_prism_to_face(prism, face, u, v, float(face_coord))
+            try:
+                cut_shape = shape.cut(cutter)
+                vol_delta = orig_vol - float(cut_shape.Volume)
+                if (
+                    len(cut_shape.Solids) == expected_solids
+                    and cut_shape.isValid()
+                    and vol_delta > 0.05
+                    and float(cut_shape.Volume) > orig_vol * 0.70
+                ):
+                    metrics.update({
+                        "engrave_mode": "deboss",
+                        "face": face,
+                        "face_coord_mm": round(float(face_coord), 3),
+                        "u_mm": round(float(u), 3),
+                        "v_mm": round(float(v), 3),
+                        "depth_mm": round(float(depth_mm), 3),
+                        "stroke_offset_mm": round(float(off), 3),
+                        "volume_removed_mm3": round(vol_delta, 3),
+                        "font_file": font_file,
+                    })
+                    return cut_shape, True, "deboss", metrics
+            except Exception:
+                pass
+
+            # Per-solid incremental cut fallback for multi-character boolean resilience
+            cur = shape
+            cut_any = False
+            for sub in cutter.Solids:
+                try:
+                    cand = cur.cut(sub)
+                    if len(cand.Solids) == expected_solids and cand.isValid() and float(cand.Volume) < float(cur.Volume) - 1e-3:
+                        cur = cand
+                        cut_any = True
+                except Exception:
+                    continue
+            if cut_any and (orig_vol - float(cur.Volume)) > 0.05:
+                metrics.update({
+                    "engrave_mode": "deboss",
+                    "face": face,
+                    "face_coord_mm": round(float(face_coord), 3),
+                    "u_mm": round(float(u), 3),
+                    "v_mm": round(float(v), 3),
+                    "depth_mm": round(float(depth_mm), 3),
+                    "stroke_offset_mm": round(float(off), 3),
+                    "volume_removed_mm3": round(orig_vol - float(cur.Volume), 3),
+                    "font_file": font_file,
+                })
+                return cur, True, "deboss", metrics
+
+    if allow_emboss_fallback:
+        emb_h = min(float(depth_mm), 0.45)
+        prism, metrics = make_calibrated_text_prism(
+            text=text,
+            target_cap_h=cap_h_mm,
+            z_lo=-0.20,
+            z_hi=emb_h,
+            stroke_offset_mm=0.0,
+            rotated_90=rotated_90,
+            font_file=BOLD_ENGRAVE_FONT,
+        )
+        if prism is not None:
+            boss = _orient_prism_to_face(prism, face, u, v, float(face_coord))
+            try:
+                fused = shape.fuse(boss)
+                if len(fused.Solids) == expected_solids and fused.isValid() and float(fused.Volume) > orig_vol + 0.02:
+                    metrics.update({
+                        "engrave_mode": "emboss",
+                        "face": face,
+                        "face_coord_mm": round(float(face_coord), 3),
+                        "u_mm": round(float(u), 3),
+                        "v_mm": round(float(v), 3),
+                        "depth_mm": round(emb_h, 3),
+                        "volume_added_mm3": round(float(fused.Volume) - orig_vol, 3),
+                        "font_file": BOLD_ENGRAVE_FONT,
+                    })
+                    return fused, True, "emboss", metrics
+            except Exception:
+                pass
+
+    return shape, False, "none", {"face": face, "u_mm": u, "v_mm": v}
 
 
 def fits_bed_rotatable(bbox_mm: list[float], cfg: pd_mod.PrintConfig) -> bool:

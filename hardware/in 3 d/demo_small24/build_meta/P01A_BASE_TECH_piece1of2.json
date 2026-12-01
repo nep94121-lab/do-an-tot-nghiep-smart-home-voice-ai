@@ -37,11 +37,11 @@
     3.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 44922.099,
+  "volume_mm3": 44997.249,
   "solids": 1,
   "valid": true,
   "engraved_ok": true,
-  "engrave_text": "P01A p1/2 | 149x103x3mm",
+  "engrave_text": "01",
   "dovetail_count": 2,
   "mortise_count": 4,
   "stripped_fastener_holes": [],
@@ -67,7 +67,24 @@
     "relay_psu_closed": true,
     "cutout_centers_local_uv": []
   },
+  "ssot_code": "01",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 2.3,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 5.5,
+    "actual_width_mm": 6.809,
+    "em_used_mm": 5.75,
+    "engrave_mode": "deboss",
+    "face": "+Z",
+    "face_coord_mm": 3.0,
+    "u_mm": 74.5,
+    "v_mm": 49.509,
+    "depth_mm": 0.7,
+    "stroke_offset_mm": 0.0,
+    "volume_removed_mm3": 12.957,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/P01A_BASE_TECH_piece1of2.step",
   "stl_file": "parts/P01A_BASE_TECH_piece1of2.stl",
-  "stl_facets": 6028
+  "stl_facets": 834
 }

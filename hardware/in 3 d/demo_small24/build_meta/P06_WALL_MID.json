@@ -37,11 +37,11 @@
     3.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 25990.027,
+  "volume_mm3": 26049.366,
   "solids": 1,
   "valid": true,
   "engraved_ok": true,
-  "engrave_text": "P06 | 100x138x3mm",
+  "engrave_text": "11",
   "dovetail_count": 0,
   "mortise_count": 6,
   "stripped_fastener_holes": [
@@ -73,7 +73,24 @@
     "relay_psu_closed": true,
     "cutout_centers_local_uv": []
   },
+  "ssot_code": "11",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 2.3,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 5.5,
+    "actual_width_mm": 6.23,
+    "em_used_mm": 5.849,
+    "engrave_mode": "deboss",
+    "face": "+Z",
+    "face_coord_mm": 3.0,
+    "u_mm": 50.0,
+    "v_mm": 101.811,
+    "depth_mm": 0.7,
+    "stroke_offset_mm": 0.0,
+    "volume_removed_mm3": 9.925,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/P06_WALL_MID.step",
   "stl_file": "parts/P06_WALL_MID.stl",
-  "stl_facets": 7356
+  "stl_facets": 1060
 }

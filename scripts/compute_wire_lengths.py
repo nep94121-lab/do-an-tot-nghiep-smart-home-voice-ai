@@ -34,6 +34,9 @@ if str(REPO_ROOT) not in sys.path:
 MICA_DIR = REPO_ROOT / "hardware" / "mica"
 if str(MICA_DIR) not in sys.path:
     sys.path.insert(0, str(MICA_DIR))
+PRINT3D_SCRIPTS_DIR = REPO_ROOT / "hardware" / "in 3 d" / "scripts"
+if str(PRINT3D_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(PRINT3D_SCRIPTS_DIR))
 
 from hardware.component_dimensions_ssot import COMPONENT_DIM_MAP  # noqa: E402
 from hardware.wiring_contract import (  # noqa: E402
@@ -42,6 +45,7 @@ from hardware.wiring_contract import (  # noqa: E402
     WIRING_TABLE,
 )
 import mica_design as md  # noqa: E402
+import small2_demo_spec as s2  # noqa: E402
 
 SLACK_FACTOR = 1.18  # +18% slack + bend allowance (within 15-20% requirement)
 MAX_ALLOWED_CM = 30.0
@@ -49,14 +53,13 @@ DUPONT_EXIT_Z_MM = 14.0  # Vertical height above FR4 top where wire exits Dupont
 PHOENIX_EXIT_Z_MM = 6.5  # Horizontal wire exit center for Phoenix MKDS 5.08mm terminal
 FILLET_RADIUS_MM = 8.0   # Minimum bend radius for 22-26 AWG jumper/Dupont wires
 
-# Printed house world frame (mm): X in [0..406], Y in [0..390], Z in [-3..147]
+# Demo 2 official printed house world frame (mm): X in [0..280], Y in [0..217], Z in [-3..135]
 # Three.js / Blender tabletop frame (mm):
-#   tx = house_x - 203.0
+#   tx = house_x - 140.0
 #   ty = house_z
-#   tz = 235.0 - house_y   (front Tech Bay Y=10 -> tz=+225, rear wall Y=382 -> tz=-147)
-# Note: we also output exact Blender scene coordinates matching SCENE_SPEC.json (`scale_mm_to_gltf = 0.025`).
-HOUSE_TO_THREE_OFFSET_X = -203.0
-HOUSE_TO_THREE_OFFSET_Y_INV = 235.0
+#   tz = 108.5 - house_y   (front Tech Bay Y=0 -> tz=+108.5, rear wall Y=211 -> tz=-102.5)
+HOUSE_TO_THREE_OFFSET_X = -140.0
+HOUSE_TO_THREE_OFFSET_Y_INV = 108.5
 SCALE_MM_TO_GLTF = 0.025
 
 
@@ -107,19 +110,19 @@ def fillet_polyline(pts: list[tuple[float, float, float]], radius: float = FILLE
 
 
 def pcb_pin_house_xyz(hub_ref: str, hub_pin: str, pcb_center: tuple[float, float, float]) -> tuple[float, float, float]:
-    """Convert KiCad PCB local pin (origin top-left 0..100, 0..80) to house world mm.
+    """Convert KiCad PCB local pin (origin top-left 0..100, 0..80) to Demo 2 house world mm.
 
-    Note on PCB orientation on SUP06 / P16_PCB_PLATE:
+    PCB orientation on SUP06 directly mounted on P01A (Demo 2, no P16 riser):
       - PCB X runs left->right (+X): world_x = pcb_x0 + rel_x
       - KiCad local rel_y=0 is NORTH/REAR edge (J14/J4/J3/J13 facing house),
-        rel_y=80 is SOUTH/FRONT edge (J10/J11/J12/J6 + NodeMCU Micro-USB facing P15 open cutaway):
+        rel_y=80 is SOUTH/FRONT edge (J10/J11/J12/J6 + NodeMCU Micro-USB facing P15 cutaway):
         world_y = pcb_y0 + (80.0 - rel_y)
-      - FR4 top surface sits at Z = pcb_z_bot + 1.6 = 19.0 + 1.6 = 20.6 mm.
+      - FR4 top surface sits at Z = PCB_Z0 + 1.6 = 10.0 + 1.6 = 11.6 mm.
     """
     conn = HUB_CONNECTOR_MAP[hub_ref]
     pcb_x0 = pcb_center[0] - 50.0
     pcb_y0 = pcb_center[1] - 40.0
-    z_fr4_top = 20.6
+    z_fr4_top = float(s2.DEMO2_DIMS["PCB_Z0"]) + 1.6
     for pnum, rx, ry, _net in conn.pins:
         if pnum == hub_pin:
             wx = pcb_x0 + rx
@@ -162,8 +165,9 @@ def get_module_pin_house_xyz(hw_map: dict[str, md.HardwarePartSpec], module_id: 
         return (cx - 21.5, cy + dy, 16.0)
     if module_id == "pump_unit":
         cx, cy, cz = C("HW_PUMP")
+        # Demo 2 SUP15B pump cradle: wire notch exits -X toward Relay 1 / J2
         dy = -2.5 if "+" in module_pin else 2.5
-        return (cx - 10.0, cy + dy, cz + 12.0)
+        return (round(cx - 22.5, 2), round(cy + dy, 2), round(cz - 2.0, 2))
     if module_id == "buzzer_alarm":
         cx, cy, cz = C("HW_BUZZER")
         dx = -3.8 if "+" in module_pin else 3.8
@@ -172,9 +176,9 @@ def get_module_pin_house_xyz(hw_map: dict[str, md.HardwarePartSpec], module_id: 
         cx, cy, cz = C("HW_RELAY2")
         if "COM" in module_pin or "NO" in module_pin:
             dy = -2.54 if "COM" in module_pin else 2.54
-            return (cx + 18.0, cy + dy, 21.0)
+            return (cx + 18.0, cy + dy, 19.0)
         dy = -2.54 if "DC+" in module_pin else (0.0 if "DC-" in module_pin else 2.54)
-        return (cx - 21.5, cy + dy, 16.0)
+        return (cx - 21.5, cy + dy, 14.0)
     if module_id == "pam8403_amp":
         cx, cy, cz = C("HW_PAM8403")
         if "5V+" in module_pin:
@@ -194,12 +198,14 @@ def get_module_pin_house_xyz(hw_map: dict[str, md.HardwarePartSpec], module_id: 
         return (cx, cy + dy, cz - 12.0)
     if module_id == "soil_lm393":
         cx, cy, cz = C("HW_LM393")
-        dx = -2.54 if "VCC" in module_pin else (0.0 if "GND" in module_pin else 2.54)
-        return (cx + dx, cy, cz + 6.0)
+        # Demo 2 SUP14B horizontal floor tray: 4-pin header faces -X toward PCB
+        dy = -2.54 if "VCC" in module_pin else (0.0 if "GND" in module_pin else 2.54)
+        return (round(cx - 14.0, 2), round(cy + dy, 2), round(cz + 3.0, 2))
     if module_id == "soil_probe":
         cx, cy, cz = C("HW_SOIL_PROBE")
+        # Demo 2 SUP19 vertical probe clip: 2-pin header sits at top of vertical probe (Z~56)
         dy = -1.27 if "A" in module_pin else 1.27
-        return (cx, cy + dy, cz + 22.0)
+        return (round(cx, 2), round(cy + dy, 2), round(cz + 21.0, 2))
     if module_id == "ky037_sound":
         cx, cy, cz = C("HW_KY037")
         dx = -2.54 if "+" in module_pin else (0.0 if "G (" in module_pin else 2.54)
@@ -214,88 +220,74 @@ def build_routed_waypoints(
     module_id: str,
     hw_map: dict[str, md.HardwarePartSpec],
 ) -> tuple[list[tuple[float, float, float]], str]:
-    """Compute realistic obstacle-avoiding 3D waypoints through actual cable channels/holes."""
-    pcb_c = hw_map["HW_PCB"].center_xyz
-    # Nominal tech-bay floor cable tray elevation (between P01A top Z=0 and P16 bottom Z=6, or above deck at Z=24)
+    """Compute obstacle-avoiding 3D waypoints through Demo 2 packed tech-base channels & wall cutouts."""
+    D = s2.DEMO2_DIMS
     sx, sy, sz = start
     ex, ey, ez = end
+    yf = D["Y_F"]  # 111.0
 
     if hub_ref == "PAM8403" and module_id == "speaker_mini":
-        # Direct short pair from PAM8403 front edge to Speaker behind P15_TECH_FASCIA
-        return [start, (sx, (sy + ey) / 2.0, 14.0), end], "Tech Bay front channel (PAM8403 -> P15 Speaker)"
+        return [start, ((sx + ex) / 2.0, min(sy, ey) + 4.0, 14.0), end], "Tech Bay front channel (PAM8403 -> P15 Speaker)"
 
     if hub_ref == "LM393" and module_id == "soil_probe":
-        # Over P13 rear garden wall rim (Z=56) directly into YL-69 probe top (Z=54)
-        return [start, (sx, sy - 6.0, 56.0), (ex, ey, 58.0), end], "Garden rim channel (LM393 -> YL-69 Probe)"
+        return [start, (sx + 8.0, sy, 22.0), (ex - 6.0, ey, 48.0), end], "Tech Bay right edge (LM393 SUP14B -> YL-69 SUP19)"
 
     if module_id == "psu_5v":
-        # J1 left terminal -> front-left tray -> DC-022 rear terminals
-        return [start, (sx - 12.0, sy, sz), (ex + 8.0, ey + 18.0, 22.0), end], "Tech Bay left power channel (J1 -> DC-022)"
+        return [start, (sx - 10.0, sy, sz), (ex + 8.0, ey + 14.0, 20.0), end], "Tech Bay left power channel (J1 -> DC-022)"
 
     if module_id == "sg90_servo":
-        # J3 top header -> climb Tech Bay -> through P05 Cable_Servo_D1 (X=48, Y=192..195, Z=110, Dia 10mm)
-        # passing upper-left of hole (Z=112.5..113.0, strictly clearing P07_SERVO_SHELF top Z=111.5) -> SG90 left exit (59.5, 201.5, 124.0)
-        off = round(ey - 201.5, 2)
+        # Demo 2 1:1 door shifted (-4, -81): P05 Cable_Servo_D1 at X=44, Y=111..114, Z=110
+        off = round(ey - D["DOOR_PIVOT_Y"], 2)
         return [
             start,
-            (92.0 + off, 168.0, 56.0),
-            (47.2 + off, 188.0, 112.5),
-            (47.2 + off, 196.5, 113.0),
+            (86.0 + off, 98.0, 48.0),
+            (43.2 + off, yf - 4.0, 112.5),
+            (43.2 + off, yf + 4.5, 113.0),
             end,
-        ], "Tech Bay -> P05 Cable_Servo_D1 (X=48, Z=110) -> Coaxial top-jamb SG90"
+        ], "Tech Bay -> P05 Cable_Servo_D1 (X=44, Z=110) -> Coaxial top-jamb SG90"
 
     if module_id in ("led_living", "dht11_sensor"):
-        # Route from PCB north edge -> cleanly over P05 open front cutaway above KY037_Ledge (H=48mm, X=148..188) -> P06_WALL_MID Living Room face
-        if ey > 320.0:
-            return [start, (182.0, 175.0, 56.0), (182.0, 198.0, 56.0), (ex, ey - 10.0, 24.0), end], "P05 open cutaway -> P02 rear wall"
+        # Route from PCB rear edge -> over P05 open front cutaway above KY037 ledge -> P06_WALL_MID Living Room face
         return [
             start,
-            (min(max(sx + 20.0, 152.0), 184.0), 178.0, 54.0),
-            (184.0, 196.0, 56.0),
-            (194.0, min(ey, 240.0), max(68.0, ez - 18.0)),
+            (min(max(sx + 14.0, 146.0), 180.0), 102.0, 46.0),
+            (182.0, yf + 6.0, 52.0),
+            (190.0, min(ey, 165.0), max(64.0, ez - 16.0)),
             end,
-        ], "P05 open front cutaway (Z=56 above KY037 ledge) -> P06_WALL_MID Living Room chase"
+        ], "P05 open front cutaway (Z=52) -> P06_WALL_MID Living Room chase"
 
     if module_id == "led_bedroom":
-        # Route through P05 Cable_Front_BR (X=224, Y=192, Z=17) -> climb P06_WALL_MID Bedroom face
-        if ey > 320.0:
-            return [start, (224.0, 175.0, 22.0), (224.0, 196.0, 18.0), (ex, ey - 10.0, 18.0), end], "P05 Cable_Front_BR -> floor -> P02 rear wall"
+        # Route through P05 Cable_Front_BR (X=224, Y=111, Z=17) -> climb P06_WALL_MID Bedroom face
         return [
             start,
-            (min(max(sx + 25.0, 175.0), 224.0), 178.0, 26.0),
-            (224.0, 195.0, 18.0),
-            (204.0, min(ey, 240.0), 48.0),
+            (min(max(sx + 25.0, 175.0), 218.0), 100.0, 24.0),
+            (D["CABLE_FRONT_BR_U"], yf + 5.0, 20.0),
+            (204.0, min(ey, 158.0), 54.0),
             end,
         ], "P05 Cable_Front_BR (X=224) -> P06_WALL_MID Bedroom vertical chase"
 
     if module_id == "buzzer_alarm":
-        # J6 bottom-right -> right side of PCB -> up center pillar P05 to Buzzer at Z=126
-        return [start, (sx + 10.0, sy + 12.0, 28.0), (ex, 182.0, 32.0), (ex, 190.0, ez - 6.0), end], "Tech Bay -> P05 center pillar vertical chase -> Buzzer"
+        return [start, (sx + 10.0, sy + 14.0, 24.0), (ex, 102.0, 32.0), (ex, yf - 2.0, ez - 6.0), end], "Tech Bay -> P05 center pillar vertical chase -> Buzzer"
 
     if module_id == "ky037_sound":
-        # J15 right edge -> straight north into P05 KY-037 rear
-        return [start, (sx + 6.0, 172.0, 28.0), (ex, 186.0, ez), end], "Tech Bay -> P05 front wall KY-037 cradle"
+        return [start, (sx + 6.0, 96.0, 22.0), (ex, yf - 4.0, ez), end], "Tech Bay -> P05 front wall KY-037 cradle"
 
     if module_id in ("relay1_pump", "relay2_speaker"):
-        # Short direct tech-bay jumpers between PCB right/bottom headers and Relay 1/2 caddies
         mid_x = (sx + ex) / 2.0
         mid_y = (sy + ey) / 2.0
         arch_z = max(sz, ez) + 6.0
-        return [start, (mid_x, mid_y, arch_z), end], "Tech Bay direct inter-board harness"
+        return [start, (mid_x, mid_y, arch_z), end], "Tech Bay direct inter-board harness (SUP06 -> SUP07_DUAL)"
 
     if module_id == "pam8403_amp":
-        # J11/J12 bottom edge -> front tech-bay floor tray -> PAM8403 tray
-        return [start, (sx, sy - 14.0, 22.0), (ex - 12.0, ey, 14.0), end], "Tech Bay front audio/power tray (J11/J12 -> PAM8403)"
+        return [start, (sx, sy - 6.0, 18.0), (ex - 16.0, ey + 2.0, 14.0), end], "Tech Bay front audio/power tray (J11/J12 -> PAM8403)"
 
     if module_id == "pump_unit":
-        # J2 left terminal -> across tech bay channel -> over P09_GARDEN_LEFT wire notch (X=266, Y=99, Z=50) -> pump
-        return [start, (186.0, 114.0, 26.0), (266.0, 99.0, 52.0), end], "Tech Bay center channel -> P09 water tank wire notch (Y=99) -> Pump"
+        # J2 left terminal -> rear tech-bay corridor (Y=98) -> SUP15B pump wire notch (-X)
+        return [start, (sx, 96.0, 22.0), (150.0, 98.0, 24.0), (208.0, 86.0, 22.0), end], "Tech Bay rear corridor (Y=98) -> SUP15B Pump wire notch (-X)"
 
     if module_id == "soil_lm393":
-        # J14 top-left -> along north tray (Y=160) -> straight across to dry rear P13 LM393 cradle
-        if ey >= 140.0:
-            return [start, (sx, 158.0, 28.0), (ex, 158.0, 28.0), end], "Tech Bay rear dry tray -> P13 dry rear LM393 cradle"
-        return [start, (sx, 162.0, 28.0), (256.0, 162.0, 28.0), (256.0, 20.0, 24.0), end], "Tech Bay perimeter -> P12 front garden wall -> LM393"
+        # J14 rear-left -> corridor along rear of PCB (Y=96) -> right between SUP07_DUAL & P05 -> SUP14B LM393
+        return [start, (sx, 96.0, 22.0), (150.0, 96.0, 22.0), (210.0, 52.0, 18.0), end], "Tech Bay corridor -> SUP14B LM393 floor tray"
 
     return [start, ((sx + ex) / 2.0, (sy + ey) / 2.0, max(sz, ez) + 8.0), end], "Direct routed path"
 
@@ -316,7 +308,7 @@ def recommend_standard_cm(length_with_slack_cm: float, module_id: str, wire_type
 
 
 def compute_all_wires() -> dict[str, Any]:
-    hw_map = {h.part_id: h for h in md.HARDWARE_PARTS}
+    hw_map = {h.part_id: h for h in s2.build_small2_demo_hardware_parts()}
     pcb_center = hw_map["HW_PCB"].center_xyz
     pam_c = hw_map["HW_PAM8403"].center_xyz
     lm_c = hw_map["HW_LM393"].center_xyz
@@ -329,12 +321,13 @@ def compute_all_wires() -> dict[str, Any]:
             start_xyz = pcb_pin_house_xyz(w.hub_ref, w.hub_pin, pcb_center)
             hub_edge = HUB_CONNECTOR_MAP[w.hub_ref].edge
         elif w.hub_ref == "PAM8403":
-            dx = 4.5 if "+" in w.hub_pin else 7.5
+            dx = -4.5 if "+" in w.hub_pin else -7.5
             start_xyz = (round(pam_c[0] + dx, 2), round(pam_c[1] - 7.2, 2), 8.0)
             hub_edge = "offboard_pam8403"
         elif w.hub_ref == "LM393":
-            dx = -1.27 if w.hub_pin == "P1" else 1.27
-            start_xyz = (round(lm_c[0] + dx, 2), round(lm_c[1] - 5.0, 2), round(lm_c[2] + 6.0, 2))
+            # Demo 2 SUP14B horizontal LM393: 2-pin probe header faces +X toward SUP19 YL-69 clip
+            dy = -1.27 if w.hub_pin == "P1" else 1.27
+            start_xyz = (round(lm_c[0] + 14.0, 2), round(lm_c[1] + dy, 2), round(lm_c[2] + 3.0, 2))
             hub_edge = "offboard_lm393"
         else:
             raise KeyError(f"Unhandled hub_ref {w.hub_ref}")
@@ -444,7 +437,7 @@ def write_outputs(data: dict[str, Any]) -> None:
     lines = [
         "# Danh Sách 40 Dây Nối & Chiều Dài Thực Tế 3D (PCB Trực Tiếp — Không Breadboard)",
         "",
-        "> **Nguồn tính tự động:** `scripts/compute_wire_lengths.py` tính từ tọa độ chân thực trên `smarthome_hub.kicad_pcb` (`J1–J15`) và vị trí giá đỡ module thực trong nhà in 3D v2 (`hardware/mica/mica_design.py` + `hardware/in 3 d/`), đã cộng **+18% độ chùng & bán kính uốn `R >= 8 mm`**.",
+        "> **Nguồn tính tự động:** `scripts/compute_wire_lengths.py` tính từ tọa độ chân thực trên `smarthome_hub.kicad_pcb` (`J1–J15`, PCB Hub DIY v3.1) và vị trí 16 module phần cứng trong **mô hình Demo 2 chính thức (`280 x 217 mm`, `small2_demo_spec.py`)**, đã cộng **+18% độ chùng & bán kính uốn `R >= 8 mm`**.",
         "",
         f"- **Tổng số dây:** **{data['total_wires']} dây** (36 dây từ PCB Hub `J1–J15` + 4 dây nối giữa module `PAM8403→Loa` và `LM393→Đầu dò đất`).",
         f"- **Chiều dài tính toán (đã cộng 18% độ chùng):** Ngắn nhất **`{data['min_length_cm']:.2f} cm`**, Dài nhất **`{data['max_length_cm']:.2f} cm`**, Tổng cộng **`{data['total_length_cm']:.2f} cm`** (`{data['total_length_cm']/100:.2f} m`).",

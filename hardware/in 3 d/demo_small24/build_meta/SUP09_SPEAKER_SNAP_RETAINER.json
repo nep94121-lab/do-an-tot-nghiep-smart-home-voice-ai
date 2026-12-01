@@ -31,7 +31,7 @@
     12.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 3366.3,
+  "volume_mm3": 3361.254,
   "solids": 1,
   "expected_solids": 1,
   "valid": true,
@@ -43,9 +43,26 @@
   ],
   "notes": "Thanh ep lung giu loa 28 mm bang 2 chot mong gam thang vao ranh P15_TECH_FASCIA.",
   "engraved_ok": true,
-  "engrave_text": "SUP09",
+  "engrave_text": "23",
   "print_rotation_for_world": "rot_x_90_center_xz",
+  "ssot_code": "23",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 13.4,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 4.0,
+    "actual_width_mm": 5.648,
+    "em_used_mm": 4.06,
+    "engrave_mode": "deboss",
+    "face": "-Y",
+    "face_coord_mm": 0.0,
+    "u_mm": 3.9,
+    "v_mm": 4.5,
+    "depth_mm": 0.6,
+    "stroke_offset_mm": 0.08,
+    "volume_removed_mm3": 7.277,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/SUP09_SPEAKER_SNAP_RETAINER.step",
   "stl_file": "parts/SUP09_SPEAKER_SNAP_RETAINER.stl",
-  "stl_facets": 2840
+  "stl_facets": 3662
 }

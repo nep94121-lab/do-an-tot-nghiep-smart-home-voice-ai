@@ -37,11 +37,11 @@
     3.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 15866.135,
+  "volume_mm3": 15884.521,
   "solids": 1,
   "valid": true,
   "engraved_ok": true,
-  "engrave_text": "P15 | 206x47x3mm",
+  "engrave_text": "14",
   "dovetail_count": 0,
   "mortise_count": 4,
   "stripped_fastener_holes": [],
@@ -89,7 +89,24 @@
     "relay_psu_closed": true,
     "cutout_centers_local_uv": []
   },
+  "ssot_code": "14",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 2.3,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 5.5,
+    "actual_width_mm": 7.709,
+    "em_used_mm": 5.849,
+    "engrave_mode": "deboss",
+    "face": "+Z",
+    "face_coord_mm": 3.0,
+    "u_mm": 15.5,
+    "v_mm": 11.275,
+    "depth_mm": 0.7,
+    "stroke_offset_mm": 0.0,
+    "volume_removed_mm3": 12.471,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/P15_TECH_FASCIA.step",
   "stl_file": "parts/P15_TECH_FASCIA.stl",
-  "stl_facets": 8826
+  "stl_facets": 4662
 }

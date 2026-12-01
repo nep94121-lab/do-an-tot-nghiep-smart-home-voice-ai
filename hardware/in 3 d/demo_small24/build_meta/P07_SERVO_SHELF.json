@@ -37,11 +37,11 @@
     13.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 3182.724,
+  "volume_mm3": 3182.43,
   "solids": 1,
   "valid": true,
   "engraved_ok": true,
-  "engrave_text": "P07 | 49x29x13",
+  "engrave_text": "12",
   "dovetail_count": 0,
   "mortise_count": 2,
   "stripped_fastener_holes": [
@@ -70,7 +70,24 @@
     "relay_psu_closed": true,
     "cutout_centers_local_uv": []
   },
+  "ssot_code": "12",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 2.3,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 4.8,
+    "actual_width_mm": 6.546,
+    "em_used_mm": 5.105,
+    "engrave_mode": "deboss",
+    "face": "+Z",
+    "face_coord_mm": 3.0,
+    "u_mm": 12.0,
+    "v_mm": 6.5,
+    "depth_mm": 0.7,
+    "stroke_offset_mm": 0.0,
+    "volume_removed_mm3": 9.635,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/P07_SERVO_SHELF.step",
   "stl_file": "parts/P07_SERVO_SHELF.stl",
-  "stl_facets": 3754
+  "stl_facets": 804
 }

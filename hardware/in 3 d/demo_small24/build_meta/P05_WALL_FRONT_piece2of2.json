@@ -37,11 +37,11 @@
     3.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 5827.993,
+  "volume_mm3": 5852.36,
   "solids": 1,
   "valid": true,
   "engraved_ok": true,
-  "engrave_text": "P05 p2/2 | 65x37x3mm",
+  "engrave_text": "10",
   "dovetail_count": 1,
   "mortise_count": 0,
   "stripped_fastener_holes": [
@@ -75,7 +75,24 @@
     "relay_psu_closed": true,
     "cutout_centers_local_uv": []
   },
+  "ssot_code": "10",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 2.3,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 5.5,
+    "actual_width_mm": 7.38,
+    "em_used_mm": 5.75,
+    "engrave_mode": "deboss",
+    "face": "+Z",
+    "face_coord_mm": 3.0,
+    "u_mm": 45.225,
+    "v_mm": 26.004,
+    "depth_mm": 0.7,
+    "stroke_offset_mm": 0.0,
+    "volume_removed_mm3": 12.957,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/P05_WALL_FRONT_piece2of2.step",
   "stl_file": "parts/P05_WALL_FRONT_piece2of2.stl",
-  "stl_facets": 6300
+  "stl_facets": 914
 }

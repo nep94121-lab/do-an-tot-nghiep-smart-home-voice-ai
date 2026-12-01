@@ -1,0 +1,786 @@
+{
+  "schema_version": "demo2_ssot_v1",
+  "model_name": "Demo 2 (SMALL24 / FINAL25)",
+  "total_unique_parts": 34,
+  "total_instances": 53,
+  "plate_count": 7,
+  "bed_mm": [
+    220.0,
+    220.0,
+    250.0
+  ],
+  "parts": [
+    {
+      "code": "01",
+      "engrave_text": "01",
+      "part_id": "P01A_BASE_TECH_piece1of2",
+      "kind": "panel",
+      "vi_name": "Đế kỹ thuật mảnh 1/2 (trái)",
+      "qty": 1,
+      "plates": [
+        "PLATE01"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, vùng trống không đè mộng",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "02",
+      "engrave_text": "02",
+      "part_id": "P01A_BASE_TECH_piece2of2",
+      "kind": "panel",
+      "vi_name": "Đế kỹ thuật mảnh 2/2 (phải)",
+      "qty": 1,
+      "plates": [
+        "PLATE01"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, vùng trống không đè mộng",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "03",
+      "engrave_text": "03",
+      "part_id": "P01B_BASE_HOUSE_piece1of2",
+      "kind": "panel",
+      "vi_name": "Đế sàn nhà mảnh 1/2 (phòng khách)",
+      "qty": 1,
+      "plates": [
+        "PLATE02"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, góc sàn thoáng",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "04",
+      "engrave_text": "04",
+      "part_id": "P01B_BASE_HOUSE_piece2of2",
+      "kind": "panel",
+      "vi_name": "Đế sàn nhà mảnh 2/2 (phòng ngủ)",
+      "qty": 1,
+      "plates": [
+        "PLATE03"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, góc sàn phòng ngủ",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "05",
+      "engrave_text": "05",
+      "part_id": "P02_WALL_BACK_piece1of2",
+      "kind": "panel",
+      "vi_name": "Tường sau mảnh 1/2 (trái)",
+      "qty": 1,
+      "plates": [
+        "PLATE06"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0 (mặt trong tường)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "06",
+      "engrave_text": "06",
+      "part_id": "P02_WALL_BACK_piece2of2",
+      "kind": "panel",
+      "vi_name": "Tường sau mảnh 2/2 (phải)",
+      "qty": 1,
+      "plates": [
+        "PLATE05"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0 (mặt trong tường)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "07",
+      "engrave_text": "07",
+      "part_id": "P03_WALL_LEFT",
+      "kind": "panel",
+      "vi_name": "Tường hồi trái",
+      "qty": 1,
+      "plates": [
+        "PLATE05"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, xa mộng góc",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "08",
+      "engrave_text": "08",
+      "part_id": "P04_WALL_RIGHT",
+      "kind": "panel",
+      "vi_name": "Tường hồi phải",
+      "qty": 1,
+      "plates": [
+        "PLATE06"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, xa mộng góc",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "09",
+      "engrave_text": "09",
+      "part_id": "P05_WALL_FRONT_piece1of2",
+      "kind": "panel",
+      "vi_name": "Tường mặt tiền mảnh 1/2 (cửa chính)",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, xa khung cửa & lỗ cảm biến",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "10",
+      "engrave_text": "10",
+      "part_id": "P05_WALL_FRONT_piece2of2",
+      "kind": "panel",
+      "vi_name": "Tường mặt tiền mảnh 2/2 (góc phải)",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, tâm mảng đặc",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "11",
+      "engrave_text": "11",
+      "part_id": "P06_WALL_MID",
+      "kind": "panel",
+      "vi_name": "Tường ngăn phòng khách / phòng ngủ",
+      "qty": 1,
+      "plates": [
+        "PLATE07"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, xa ô DHT11 & lỗ LED",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "12",
+      "engrave_text": "12",
+      "part_id": "P07_SERVO_SHELF",
+      "kind": "panel",
+      "vi_name": "Kệ giữ Servo SG90 đồng tâm",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "+Z",
+      "engrave_uv": [
+        12.0,
+        6.5
+      ],
+      "cap_h_mm": 4.8,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt phẳng đế kệ Z=3.0 (in ngửa, xa hốc SG90)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "13",
+      "engrave_text": "13",
+      "part_id": "P08_DOOR_LEAF",
+      "kind": "panel",
+      "vi_name": "Cánh cửa chính đặc 3 mm",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0 (mặt trong cửa, xa rãnh bản lề)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "14",
+      "engrave_text": "14",
+      "part_id": "P15_TECH_FASCIA",
+      "kind": "panel",
+      "vi_name": "Mặt nạ kỹ thuật liền mảnh (DC-022, loa)",
+      "qty": 1,
+      "plates": [
+        "PLATE02"
+      ],
+      "engrave_face": "auto_panel_top",
+      "engrave_uv": null,
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt trên tấm Z=3.0, dải đặc giữa USB & loa",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "15",
+      "engrave_text": "15",
+      "part_id": "SUP01_CORNER_CLIP_WALL",
+      "kind": "support",
+      "vi_name": "Kẹp góc tường cao 90°",
+      "qty": 2,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        12.0,
+        6.0
+      ],
+      "cap_h_mm": 5.0,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt ngoài thẳng đứng Y=0 (24x12 mm, nhìn thấy khi lắp)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.4
+    },
+    {
+      "code": "16",
+      "engrave_text": "16",
+      "part_id": "SUP01B_T_CLIP_WALL",
+      "kind": "support",
+      "vi_name": "Kẹp chữ T đỉnh vách ngăn P06",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        14.0,
+        6.0
+      ],
+      "cap_h_mm": 5.0,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt ngoài thẳng đứng Y=0 (28x12 mm, nhìn thấy khi lắp)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.4
+    },
+    {
+      "code": "17",
+      "engrave_text": "17",
+      "part_id": "SUP02_CORNER_CLIP_LOW",
+      "kind": "support",
+      "vi_name": "Kẹp góc tường thấp",
+      "qty": 2,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        9.0,
+        4.3
+      ],
+      "cap_h_mm": 4.2,
+      "depth_mm": 0.5,
+      "wall_t_mm": 1.9,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt ngoài thẳng đứng Y=0 (18x8.5 mm, còn 1.4 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.4
+    },
+    {
+      "code": "18",
+      "engrave_text": "18",
+      "part_id": "SUP03_SEAM_U_CLIP",
+      "kind": "support",
+      "vi_name": "Kẹp chữ U khóa mối ghép tường",
+      "qty": 2,
+      "plates": [
+        "PLATE04",
+        "PLATE05"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        13.0,
+        4.2
+      ],
+      "cap_h_mm": 4.2,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.2,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt ngoài thẳng đứng Y=0 (26x8.2 mm, còn 1.6 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.6
+    },
+    {
+      "code": "19",
+      "engrave_text": "19",
+      "part_id": "SUP05B_CARRIER_TENON_PEG",
+      "kind": "support",
+      "vi_name": "Chốt mộng rời nối khay xuống P01A",
+      "qty": 15,
+      "plates": [
+        "PLATE04",
+        "PLATE05",
+        "PLATE07"
+      ],
+      "engrave_face": "+Z",
+      "engrave_uv": [
+        3.0,
+        3.0
+      ],
+      "cap_h_mm": 3.0,
+      "depth_mm": 0.4,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt phẳng đỉnh chốt Z=3.0 (6x6x3 mm, còn 2.6 mm; ngoại lệ nổi nếu cần)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.6
+    },
+    {
+      "code": "20",
+      "engrave_text": "20",
+      "part_id": "SUP06_HUB_PCB_SNAP_CARRIER",
+      "kind": "support",
+      "vi_name": "Khay gài bo mạch PCB Hub DIY v3.1",
+      "qty": 1,
+      "plates": [
+        "PLATE03"
+      ],
+      "engrave_face": "+Z",
+      "engrave_uv": [
+        52.0,
+        9.5
+      ],
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Dải sàn trước phẳng Z=3.0 (còn 2.3 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.3
+    },
+    {
+      "code": "21",
+      "engrave_text": "21",
+      "part_id": "SUP07_DUAL_RELAY_CADDY",
+      "kind": "support",
+      "vi_name": "Khay đôi 2 module Relay 5V xếp sát",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        27.2,
+        5.0
+      ],
+      "cap_h_mm": 5.0,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt hông ngoài trước Y=0 (54.4x9.8 mm, còn 1.4 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.4
+    },
+    {
+      "code": "22",
+      "engrave_text": "22",
+      "part_id": "SUP08_PAM8403_SNAP_TRAY",
+      "kind": "support",
+      "vi_name": "Khay gài mạch loa PAM8403",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        18.0,
+        3.1
+      ],
+      "cap_h_mm": 3.8,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.3,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt hông ngoài trước Y=0 (36x6.0 mm, còn 1.7 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.7
+    },
+    {
+      "code": "23",
+      "engrave_text": "23",
+      "part_id": "SUP09_SPEAKER_SNAP_RETAINER",
+      "kind": "support",
+      "vi_name": "Ngàm ép giữ loa mini 28 mm",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        3.9,
+        4.5
+      ],
+      "cap_h_mm": 4.0,
+      "depth_mm": 0.6,
+      "wall_t_mm": 14.0,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt hông ngoài chân trái Y=0 (7.8x9.0 mm, đặc 14 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 13.4
+    },
+    {
+      "code": "24",
+      "engrave_text": "24A | 24B",
+      "part_id": "SUP10_DOOR_MORTISE_HINGE",
+      "kind": "support",
+      "vi_name": "Bộ bản lề mộng cửa (2 lá: 24A khung P05, 24B cánh P08)",
+      "qty": 2,
+      "plates": [
+        "PLATE04",
+        "PLATE05"
+      ],
+      "engrave_face": "+Z",
+      "engrave_uv": null,
+      "cap_h_mm": 3.0,
+      "depth_mm": 0.5,
+      "wall_t_mm": 6.0,
+      "stroke_offset_mm": 0.06,
+      "engrave_note": "Khắc 24A trên lá khung và 24B trên lá cánh tại mặt ngoài +Z/hông (còn >= 2.5 mm)",
+      "sub_engraves": [
+        {
+          "solid_index": 0,
+          "text": "24A",
+          "face": "+Z",
+          "uv": [
+            3.5,
+            4.5
+          ],
+          "cap_h_mm": 2.4,
+          "depth_mm": 0.5,
+          "wall_t_mm": 6.0,
+          "stroke_offset_mm": 0.08
+        },
+        {
+          "solid_index": 1,
+          "text": "24B",
+          "face": "+Z",
+          "uv": [
+            18.0,
+            4.5
+          ],
+          "cap_h_mm": 2.4,
+          "depth_mm": 0.5,
+          "wall_t_mm": 6.0,
+          "stroke_offset_mm": 0.08
+        }
+      ],
+      "remaining_wall_mm": 5.5
+    },
+    {
+      "code": "25",
+      "engrave_text": "25",
+      "part_id": "SUP10B_DOOR_HORN_COUPLER",
+      "kind": "support",
+      "vi_name": "Ngàm chữ U truyền động tay đòn SG90",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-X",
+      "engrave_uv": [
+        9.28,
+        2.25
+      ],
+      "cap_h_mm": 3.1,
+      "depth_mm": 0.6,
+      "wall_t_mm": 5.0,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt ngoài hông trái X=0 (8.55x4.5 mm đặc, còn 4.4 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 4.4
+    },
+    {
+      "code": "26",
+      "engrave_text": "26",
+      "part_id": "SUP11_SG90_SNAP_SADDLE",
+      "kind": "support",
+      "vi_name": "Ngàm chụp khóa 2 tai Servo SG90",
+      "qty": 1,
+      "plates": [
+        "PLATE05"
+      ],
+      "engrave_face": "+Z",
+      "engrave_uv": [
+        22.5,
+        2.0
+      ],
+      "cap_h_mm": 3.0,
+      "depth_mm": 0.6,
+      "wall_t_mm": 3.0,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Sống lưng phẳng phía sau Z=3.0 (dải rộng 4.0 mm, còn 2.4 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.4
+    },
+    {
+      "code": "27",
+      "engrave_text": "27",
+      "part_id": "SUP12_DHT11_SNAP_CRADLE",
+      "kind": "support",
+      "vi_name": "Giá gài cảm biến nhiệt ẩm DHT11",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        14.0,
+        4.0
+      ],
+      "cap_h_mm": 4.5,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.0,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt hông đáy ngoài Y=0 (28x8.0 mm, còn 1.4 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.4
+    },
+    {
+      "code": "28",
+      "engrave_text": "28",
+      "part_id": "SUP13_KY037_SNAP_CRADLE",
+      "kind": "support",
+      "vi_name": "Giá gài cảm biến âm thanh KY-037",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        23.0,
+        4.0
+      ],
+      "cap_h_mm": 4.5,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.0,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt hông đáy ngoài Y=0 (46x8.0 mm, còn 1.4 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.4
+    },
+    {
+      "code": "29",
+      "engrave_text": "29",
+      "part_id": "SUP14B_LM393_BASE_TRAY",
+      "kind": "support",
+      "vi_name": "Khay sàn mạch so sánh ẩm LM393",
+      "qty": 1,
+      "plates": [
+        "PLATE05"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        18.2,
+        5.0
+      ],
+      "cap_h_mm": 5.0,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.0,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt hông ngoài trước Y=0 (36.4x10.0 mm, còn 1.4 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.4
+    },
+    {
+      "code": "30",
+      "engrave_text": "30",
+      "part_id": "SUP15B_PUMP_CRADLE",
+      "kind": "support",
+      "vi_name": "Giá kẹp ngang máy bơm chìm 5V",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        25.5,
+        11.0
+      ],
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 2.7,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt hông ngoài trước Y=0 (51x22 mm, còn 2.0 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 2.0
+    },
+    {
+      "code": "31",
+      "engrave_text": "31",
+      "part_id": "SUP16_DC022_STRAIN_RELIEF",
+      "kind": "support",
+      "vi_name": "Vòng đỡ giắc nguồn DC-022",
+      "qty": 1,
+      "plates": [
+        "PLATE05"
+      ],
+      "engrave_face": "-X",
+      "engrave_uv": [
+        8.2,
+        6.75
+      ],
+      "cap_h_mm": 5.0,
+      "depth_mm": 0.7,
+      "wall_t_mm": 7.4,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt hông ngoài chân trái X=0 (16.4x13.5 mm, đặc 7.4 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 6.7
+    },
+    {
+      "code": "32",
+      "engrave_text": "32",
+      "part_id": "SUP17_LED5MM_RETAINING_COLLAR",
+      "kind": "support",
+      "vi_name": "Vòng giữ LED 5 mm trên tường P06",
+      "qty": 2,
+      "plates": [
+        "PLATE04",
+        "PLATE05"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        11.0,
+        2.5
+      ],
+      "cap_h_mm": 3.2,
+      "depth_mm": 0.6,
+      "wall_t_mm": 2.5,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt hông ngoài Y=0 (22x5.0 mm, còn 1.9 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 1.9
+    },
+    {
+      "code": "33",
+      "engrave_text": "33",
+      "part_id": "SUP18_BUZZER_SNAP_COLLAR",
+      "kind": "support",
+      "vi_name": "Vòng chụp còi báo động TMB12A05",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-Y",
+      "engrave_uv": [
+        8.5,
+        4.75
+      ],
+      "cap_h_mm": 4.0,
+      "depth_mm": 0.6,
+      "wall_t_mm": 4.0,
+      "stroke_offset_mm": 0.08,
+      "engrave_note": "Mặt ngoài tai giữ Y=0 (10x9.5 mm, đặc 4.0 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 3.4
+    },
+    {
+      "code": "34",
+      "engrave_text": "34",
+      "part_id": "SUP19_SOIL_PROBE_CLIP",
+      "kind": "support",
+      "vi_name": "Kẹp đứng cắm đầu dò đất YL-69",
+      "qty": 1,
+      "plates": [
+        "PLATE04"
+      ],
+      "engrave_face": "-X",
+      "engrave_uv": [
+        13.0,
+        9.0
+      ],
+      "cap_h_mm": 5.5,
+      "depth_mm": 0.7,
+      "wall_t_mm": 4.25,
+      "stroke_offset_mm": 0.0,
+      "engrave_note": "Mặt hông ngoài phẳng X=0 (26x18 mm, đặc 4.25 mm)",
+      "sub_engraves": [],
+      "remaining_wall_mm": 3.55
+    }
+  ]
+}

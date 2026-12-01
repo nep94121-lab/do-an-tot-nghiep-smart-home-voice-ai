@@ -37,11 +37,11 @@
     3.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 47224.74,
+  "volume_mm3": 47296.938,
   "solids": 1,
   "valid": true,
   "engraved_ok": true,
-  "engrave_text": "P01B p1/2 | 142x118x3mm",
+  "engrave_text": "03",
   "dovetail_count": 4,
   "mortise_count": 0,
   "stripped_fastener_holes": [],
@@ -61,7 +61,24 @@
     "relay_psu_closed": true
   },
   "notes": "Compact rectangular rear house base (280x118 mm with 3 coplanar male dovetails, solid 3.0 mm, 2 pieces).",
+  "ssot_code": "03",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 2.3,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 5.5,
+    "actual_width_mm": 7.706,
+    "em_used_mm": 5.75,
+    "engrave_mode": "deboss",
+    "face": "+Z",
+    "face_coord_mm": 3.0,
+    "u_mm": 71.0,
+    "v_mm": 61.063,
+    "depth_mm": 0.7,
+    "stroke_offset_mm": 0.0,
+    "volume_removed_mm3": 15.013,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/P01B_BASE_HOUSE_piece1of2.step",
   "stl_file": "parts/P01B_BASE_HOUSE_piece1of2.stl",
-  "stl_facets": 6054
+  "stl_facets": 1532
 }

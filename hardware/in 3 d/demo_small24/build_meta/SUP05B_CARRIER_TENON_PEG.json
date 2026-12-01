@@ -108,7 +108,7 @@
     3.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 106.691,
+  "volume_mm3": 104.351,
   "solids": 1,
   "expected_solids": 1,
   "valid": true,
@@ -119,10 +119,27 @@
     0.24
   ],
   "notes": "Chot mong roi in nam phang khong support, ep khit khoa khung SUP06/SUP07/SUP08 vao ranh tam day.",
-  "engraved_ok": false,
-  "engrave_text": "",
+  "engraved_ok": true,
+  "engrave_text": "19",
   "print_rotation_for_world": "rot_x_90",
+  "ssot_code": "19",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 2.6,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 3.0,
+    "actual_width_mm": 4.006,
+    "em_used_mm": 3.066,
+    "engrave_mode": "deboss",
+    "face": "+Z",
+    "face_coord_mm": 3.0,
+    "u_mm": 3.0,
+    "v_mm": 3.0,
+    "depth_mm": 0.4,
+    "stroke_offset_mm": 0.08,
+    "volume_removed_mm3": 2.339,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/SUP05B_CARRIER_TENON_PEG.step",
   "stl_file": "parts/SUP05B_CARRIER_TENON_PEG.stl",
-  "stl_facets": 48
+  "stl_facets": 1452
 }

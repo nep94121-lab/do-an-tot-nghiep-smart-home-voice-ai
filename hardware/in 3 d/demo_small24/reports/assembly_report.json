@@ -1,6 +1,6 @@
 {
   "assembly_passed": true,
-  "elapsed_sec": 138.12,
+  "elapsed_sec": 56.59,
   "panel_instances_checked": 14,
   "support_instances_checked": 41,
   "hardware_bodies_checked": 17,
@@ -109,16 +109,16 @@
     "closed_minus2_p08_collisions": [],
     "torque_margin": {
       "mechanism": "coaxial_direct_drive_top_jamb",
-      "door_mass_g": 17.55,
+      "door_mass_g": 17.61,
       "door_width_mm": 56.0,
       "sg90_stall_torque_kg_cm": 1.8,
-      "dynamic_torque_kg_cm": 0.0094,
-      "friction_torque_kg_cm": 0.00355,
+      "dynamic_torque_kg_cm": 0.00943,
+      "friction_torque_kg_cm": 0.00357,
       "external_disturbance_torque_kg_cm": 0.11417,
-      "nominal_required_torque_kg_cm": 0.01295,
-      "worst_case_required_torque_kg_cm": 0.1271,
-      "nominal_safety_margin_x": 139.0,
-      "worst_case_safety_margin_x": 14.16,
+      "nominal_required_torque_kg_cm": 0.013,
+      "worst_case_required_torque_kg_cm": 0.1272,
+      "nominal_safety_margin_x": 138.5,
+      "worst_case_safety_margin_x": 14.15,
       "passes_min_5x_margin": true
     }
   },

@@ -32,7 +32,7 @@
     10.0
   ],
   "print_z_min": 0.0,
-  "volume_mm3": 3932.061,
+  "volume_mm3": 3923.461,
   "solids": 1,
   "expected_solids": 1,
   "valid": true,
@@ -44,9 +44,26 @@
   ],
   "notes": "Khay cai san gon cho LM393 thay the vach vuon P13, giu khe day 2 dau va 2 chot mong SUP05B.",
   "engraved_ok": true,
-  "engrave_text": "S14B LM393",
+  "engrave_text": "29",
   "print_rotation_for_world": "identity",
+  "ssot_code": "29",
+  "engrave_mode": "deboss",
+  "remaining_wall_mm": 1.4,
+  "engrave_metrics": {
+    "actual_cap_h_mm": 5.0,
+    "actual_width_mm": 7.098,
+    "em_used_mm": 5.227,
+    "engrave_mode": "deboss",
+    "face": "-Y",
+    "face_coord_mm": 0.0,
+    "u_mm": 18.2,
+    "v_mm": 5.0,
+    "depth_mm": 0.6,
+    "stroke_offset_mm": 0.0,
+    "volume_removed_mm3": 11.193,
+    "font_file": "arialbd.ttf"
+  },
   "step_file": "parts/SUP14B_LM393_BASE_TRAY.step",
   "stl_file": "parts/SUP14B_LM393_BASE_TRAY.stl",
-  "stl_facets": 3562
+  "stl_facets": 1318
 }

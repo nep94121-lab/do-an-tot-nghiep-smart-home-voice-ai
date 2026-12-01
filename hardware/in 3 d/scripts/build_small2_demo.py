@@ -34,8 +34,113 @@ import build_mounts_v2 as bmv2
 import build_panels_v2 as bpv2
 import cad_common as cc
 import kicad_pcb_ssot as pcb_ssot
+import part_codes_ssot as ssot_mod
 import print_domain as pd_mod
 import small2_demo_spec as s2
+
+
+def _apply_demo2_ssot_engraving(
+    shape_print: Any,
+    part_id: str,
+    meta: dict[str, Any],
+    piece: pd_mod.PanelPieceSpec | None = None,
+) -> tuple[Any, dict[str, Any]]:
+    """Apply crisp SSOT debossed part code (01..34, 24A/24B) in print coordinates."""
+    entry = ssot_mod.PART_CODE_BY_ID[part_id]
+    bb = shape_print.BoundBox
+
+    # Multi-solid part (SUP10 door hinge: Leaf A = 24A, Leaf B = 24B)
+    if entry.sub_engraves:
+        solids = list(shape_print.Solids)
+        # Sort solids left-to-right by XMin so solid 0 is Leaf A and solid 1 is Leaf B
+        solids.sort(key=lambda s: float(s.BoundBox.XMin))
+        new_solids: list[Any] = []
+        sub_results: list[dict[str, Any]] = []
+        all_ok = len(solids) == len(entry.sub_engraves)
+        for sub_spec in entry.sub_engraves:
+            idx = int(sub_spec["solid_index"])
+            if idx >= len(solids):
+                all_ok = False
+                continue
+            s_cur = solids[idx]
+            su, sv = sub_spec["uv"]
+            s_out, ok_s, mode_s, met_s = cc.safe_engrave_face(
+                s_cur,
+                text=str(sub_spec["text"]),
+                face=str(sub_spec["face"]),
+                u=float(su),
+                v=float(sv),
+                cap_h_mm=float(sub_spec["cap_h_mm"]),
+                depth_mm=float(sub_spec["depth_mm"]),
+                stroke_offset_mm=float(sub_spec.get("stroke_offset_mm", 0.0)),
+                face_coord=6.0 if str(sub_spec["face"]) == "+Z" else None,
+            )
+            new_solids.append(s_out)
+            sub_results.append({"text": sub_spec["text"], "ok": ok_s, "mode": mode_s, **met_s})
+            all_ok = all_ok and ok_s
+        if new_solids:
+            shape_print = Part.makeCompound(new_solids)
+        meta["ssot_code"] = entry.code
+        meta["engrave_text"] = entry.engrave_text
+        meta["engraved_ok"] = bool(all_ok)
+        meta["engrave_mode"] = "deboss" if all(r.get("mode") == "deboss" for r in sub_results) else "mixed"
+        meta["remaining_wall_mm"] = entry.remaining_wall_mm
+        meta["engrave_metrics"] = {"sub_engraves": sub_results}
+        meta["volume_mm3"] = round(float(shape_print.Volume), 3)
+        meta["solids"] = len(shape_print.Solids)
+        meta["valid"] = bool(shape_print.isValid()) and all(s.isValid() and s.Volume > 1e-3 for s in shape_print.Solids)
+        return shape_print, meta
+
+    face = entry.engrave_face
+    face_coord: float | None = None
+    rotated_90 = False
+    if face == "auto_panel_top":
+        face = "+Z"
+        face_coord = 3.0
+        lmin = meta.get("local_bbox_min", [0.0, 0.0, 0.0])
+        if piece is not None:
+            u = float(piece.engrave.cx) - float(lmin[0])
+            v = float(piece.engrave.cy) - float(lmin[1])
+            rotated_90 = bool(piece.engrave.rotated_90)
+        else:
+            u, v = 0.5 * bb.XLength, 0.5 * bb.YLength
+    else:
+        assert entry.engrave_uv is not None
+        u, v = float(entry.engrave_uv[0]), float(entry.engrave_uv[1])
+        if part_id in ("P07_SERVO_SHELF", "SUP06_HUB_PCB_SNAP_CARRIER", "SUP11_SG90_SNAP_SADDLE"):
+            face_coord = 3.0
+
+    shape_eng, eng_ok, eng_mode, eng_met = cc.safe_engrave_face(
+        shape_print,
+        text=entry.engrave_text,
+        face=face,
+        u=u,
+        v=v,
+        cap_h_mm=entry.cap_h_mm,
+        depth_mm=entry.depth_mm,
+        stroke_offset_mm=entry.stroke_offset_mm,
+        rotated_90=rotated_90,
+        face_coord=face_coord,
+        allow_emboss_fallback=True,
+    )
+    # Re-normalize so ZMin stays 0.0 even if emboss fallback happened
+    bb2 = shape_eng.BoundBox
+    if abs(bb2.XMin) > 1e-4 or abs(bb2.YMin) > 1e-4 or abs(bb2.ZMin) > 1e-4:
+        shape_eng.translate(FreeCAD.Vector(-bb2.XMin, -bb2.YMin, -bb2.ZMin))
+        bb2 = shape_eng.BoundBox
+
+    meta["ssot_code"] = entry.code
+    meta["engrave_text"] = entry.engrave_text
+    meta["engraved_ok"] = bool(eng_ok)
+    meta["engrave_mode"] = eng_mode
+    meta["remaining_wall_mm"] = entry.remaining_wall_mm
+    meta["engrave_metrics"] = eng_met
+    meta["print_bbox_mm"] = [round(bb2.XLength, 3), round(bb2.YLength, 3), round(bb2.ZLength, 3)]
+    meta["print_z_min"] = round(bb2.ZMin, 4)
+    meta["volume_mm3"] = round(float(shape_eng.Volume), 3)
+    meta["solids"] = len(shape_eng.Solids)
+    meta["valid"] = bool(shape_eng.isValid()) and all(s.isValid() and s.Volume > 1e-3 for s in shape_eng.Solids)
+    return shape_eng, meta
 
 
 def parse_args() -> argparse.Namespace:
@@ -44,8 +149,9 @@ def parse_args() -> argparse.Namespace:
         argv = argv[argv.index("--") + 1 :]
     else:
         argv = [a for a in argv if not a.endswith(".py")]
-    ap = argparse.ArgumentParser(description="Build SMALL24 Demo 2 solid ultra-compact STLs/STEPs")
+    ap = argparse.ArgumentParser(description="Build SMALL24 Demo 2 solid ultra-compact STLs/STEPs with SSOT debossed codes")
     ap.add_argument("--out-dir", type=str, default=str(s2.DEFAULT_DEMO2_OUT_DIR))
+    ap.add_argument("--sync-repo-meta", action="store_true", help="Copy build_meta JSONs into hardware/in 3 d/demo_small24/build_meta")
     args, _ = ap.parse_known_args(argv)
     return args
 
@@ -452,27 +558,36 @@ def main() -> int:
     base_cache: dict[str, tuple[Any, dict[str, Any]]] = {}
     failures: list[str] = []
 
-    print(f"=== SMALL24 DEMO 2 GATE G1 CAD BUILD -> {out_dir} ===", flush=True)
+    print(f"=== SMALL24 DEMO 2 GATE G1 CAD BUILD (SSOT DEBOSSED 01..34) -> {out_dir} ===", flush=True)
+    cc.SKIP_LEGACY_ENGRAVE = True
+    ssot_mod.export_ssot_json(meta_dir / "part_codes_ssot.json")
+    if args.sync_repo_meta:
+        ssot_mod.export_ssot_json()
+
     for piece in pieces:
         shape, meta = build_demo2_panel_piece_solid(piece, panel_map[piece.source_panel_id], cfg, mortise_map, base_cache)
+        shape, meta = _apply_demo2_ssot_engraving(shape, piece.part_id, meta, piece=piece)
         step_p, stl_p, facets = cc.export_part_step_stl(shape, piece.part_id, parts_dir=parts_dir)
         meta["step_file"] = f"parts/{step_p.name}"
         meta["stl_file"] = f"parts/{stl_p.name}"
         meta["stl_facets"] = facets
         cc.save_part_meta(piece.part_id, meta, meta_dir=meta_dir)
+        if args.sync_repo_meta:
+            cc.save_part_meta(piece.part_id, meta, meta_dir=s2.DEMO2_REPO_META_DIR)
 
         lw = meta.get("lightweight", {})
         ok = bool(
             meta["valid"]
             and meta["solids"] == 1
             and meta["bed_fit"]
+            and meta["engraved_ok"]
             and abs(meta["print_z_min"]) < 1e-3
             and int(lw.get("cutout_count", -1)) == 0
             and abs(float(lw.get("web_thickness_mm", 0.0)) - 3.0) < 1e-3
         )
         print(
-            f"[{'OK' if ok else 'FAIL'}] {piece.part_id:30s} bbox={meta['print_bbox_mm']} "
-            f"vol={meta['volume_mm3']:8.1f} hex={lw.get('cutout_count')} eng={meta['engraved_ok']} facets={facets}",
+            f"[{'OK' if ok else 'FAIL'}] #{meta.get('ssot_code','??'):2s} {piece.part_id:28s} bbox={meta['print_bbox_mm']} "
+            f"mode={meta.get('engrave_mode')} cap={meta.get('engrave_metrics',{}).get('actual_cap_h_mm')} eng={meta['engraved_ok']} facets={facets}",
             flush=True,
         )
         if not ok:
@@ -480,21 +595,25 @@ def main() -> int:
 
     for sup in supports:
         shape, meta = build_demo2_mount_solid(sup, cfg)
+        shape, meta = _apply_demo2_ssot_engraving(shape, sup.part_id, meta, piece=None)
         step_p, stl_p, facets = cc.export_part_step_stl(shape, sup.part_id, linear_deflection=0.04, parts_dir=parts_dir)
         meta["step_file"] = f"parts/{step_p.name}"
         meta["stl_file"] = f"parts/{stl_p.name}"
         meta["stl_facets"] = facets
         cc.save_part_meta(sup.part_id, meta, meta_dir=meta_dir)
+        if args.sync_repo_meta:
+            cc.save_part_meta(sup.part_id, meta, meta_dir=s2.DEMO2_REPO_META_DIR)
 
         ok = bool(
             meta["valid"]
             and meta["solids"] == meta["expected_solids"]
             and meta["bed_fit"]
+            and meta["engraved_ok"]
             and abs(meta["print_z_min"]) <= 0.005
         )
         print(
-            f"[{'OK' if ok else 'FAIL'}] {sup.part_id:30s} bbox={meta['print_bbox_mm']} "
-            f"solids={meta['solids']} vol={meta['volume_mm3']:8.1f} eng={meta['engraved_ok']} facets={facets}",
+            f"[{'OK' if ok else 'FAIL'}] #{meta.get('ssot_code','??'):2s} {sup.part_id:28s} bbox={meta['print_bbox_mm']} "
+            f"solids={meta['solids']} mode={meta.get('engrave_mode')} cap={meta.get('engrave_metrics',{}).get('actual_cap_h_mm')} eng={meta['engraved_ok']} facets={facets}",
             flush=True,
         )
         if not ok:
