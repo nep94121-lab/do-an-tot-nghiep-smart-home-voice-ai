@@ -54,5 +54,19 @@ hardware/wifi_local.json
 
 # Generated optimized image cache for graduation report
 docs/bao_cao/assets/optimized/
-
-
+# PowerShell cache & local transient files (added in CLEAN26)
+Microsoft/
+*.bak
+*.tmp
+~$*
+*.orig
+*.swp
+*.swo
+desktop.ini
+*.db-wal
+*.db-shm
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.agents/teamwork/**/*.log
