@@ -27,7 +27,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.edu.hust.seee.smarthome.ui.main.LineIcon
+import vn.edu.hust.seee.smarthome.ui.main.models.CompoundAction
+import vn.edu.hust.seee.smarthome.ui.main.models.CompoundCondition
+import vn.edu.hust.seee.smarthome.ui.main.models.DEFAULT_DEVICE_CATALOG
 import vn.edu.hust.seee.smarthome.ui.main.models.HardwareDevice
+import vn.edu.hust.seee.smarthome.ui.main.models.formatDeviceActionLabel
 
 @Composable
 fun AccountMenuRow(
@@ -145,14 +149,40 @@ fun DeviceRowCard(
             )
           }
         }
+        val pinMeta = dev.gpio.ifBlank {
+          DEFAULT_DEVICE_CATALOG.firstOrNull { it.id == dev.serverId }?.gpio.orEmpty()
+        }
+        val roomMeta = if (dev.serverId == "alarm_siren") "Toàn nhà" else dev.pinInfo
+        val statusText = if (isOn) dev.onLabel else dev.offLabel
         Text(
-          text = "${dev.pinInfo} · ${if (isOn) dev.onLabel else dev.offLabel}",
+          text = buildString {
+            append(roomMeta)
+            if (pinMeta.isNotBlank()) {
+              append(" · ")
+              append(pinMeta)
+            }
+            append(" · ")
+            append(statusText)
+          },
           color = textSecondary,
           fontSize = 11.sp,
           fontWeight = FontWeight.Normal,
-          maxLines = 1,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
+        val hintMeta = dev.hint.ifBlank {
+          DEFAULT_DEVICE_CATALOG.firstOrNull { it.id == dev.serverId }?.hint.orEmpty()
+        }
+        if (hintMeta.isNotBlank()) {
+          Text(
+            text = hintMeta,
+            color = accentCyan,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
         if (!boardOnline) {
           Text(
             text = "Lần cuối: ${lastSeenVi.ifBlank { "--" }}",
@@ -246,4 +276,157 @@ fun TierChip(
       maxLines = 1,
     )
   }
+}
+
+@Composable
+fun CompactActionChip(
+  label: String,
+  textColor: Color,
+  borderColor: Color,
+  bgColor: Color,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+) {
+  Box(
+    modifier = modifier
+      .height(30.dp)
+      .clip(RoundedCornerShape(8.dp))
+      .background(if (enabled) bgColor else Color(0xFFF0F2F2))
+      .border(1.dp, if (enabled) borderColor else Color(0xFFDDE3E4), RoundedCornerShape(8.dp))
+      .then(if (enabled) Modifier.clickable { onClick() } else Modifier)
+      .padding(horizontal = 10.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      text = label,
+      color = if (enabled) textColor else Color(0xFF9AA8AC),
+      fontSize = 12.sp,
+      fontWeight = FontWeight.Medium,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@Composable
+fun StatusPillBadge(
+  label: String,
+  textColor: Color,
+  bgColor: Color,
+  borderColor: Color = Color.Transparent,
+  modifier: Modifier = Modifier,
+) {
+  Text(
+    text = label,
+    color = textColor,
+    fontSize = 10.sp,
+    fontWeight = FontWeight.SemiBold,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = modifier
+      .clip(RoundedCornerShape(999.dp))
+      .background(bgColor)
+      .then(
+        if (borderColor != Color.Transparent) {
+          Modifier.border(1.dp, borderColor, RoundedCornerShape(999.dp))
+        } else {
+          Modifier
+        }
+      )
+      .padding(horizontal = 8.dp, vertical = 2.dp),
+  )
+}
+
+private val WEEKDAY_SHORT_LABELS = mapOf(
+  0 to "T2",
+  1 to "T3",
+  2 to "T4",
+  3 to "T5",
+  4 to "T6",
+  5 to "T7",
+  6 to "CN",
+)
+
+fun formatWeekdaysShort(weekdays: List<Int>): String {
+  val clean = weekdays.filter { it in 0..6 }.distinct().sorted()
+  if (clean.isEmpty()) return ""
+  return when (clean) {
+    listOf(0, 1, 2, 3, 4, 5, 6) -> "Hằng ngày"
+    listOf(0, 1, 2, 3, 4) -> "T2–T6"
+    listOf(5, 6) -> "Cuối tuần (T7, CN)"
+    else -> clean.mapNotNull { WEEKDAY_SHORT_LABELS[it] }.joinToString(", ")
+  }
+}
+
+fun formatConditionSummaryVi(cond: CompoundCondition): String {
+  val src = cond.source.trim().lowercase()
+  return when (src) {
+    "temp_sensor" -> {
+      if (cond.operator.isNotBlank() && cond.value != null) {
+        val hyst = cond.hysteresis?.let { " (trễ ${trimNum(it)}°C)" }.orEmpty()
+        "Nhiệt độ ${cond.operator} ${trimNum(cond.value)}°C$hyst"
+      } else {
+        "Nhiệt độ ${cond.state}"
+      }
+    }
+    "humidity_sensor" -> {
+      if (cond.operator.isNotBlank() && cond.value != null) {
+        val hyst = cond.hysteresis?.let { " (trễ ${trimNum(it)}%)" }.orEmpty()
+        "Độ ẩm KK ${cond.operator} ${trimNum(cond.value)}%$hyst"
+      } else {
+        "Độ ẩm KK ${cond.state}"
+      }
+    }
+    "soil_sensor" -> {
+      if (cond.operator.isNotBlank() && cond.value != null) {
+        val hyst = cond.hysteresis?.let { " (trễ ${trimNum(it)}%)" }.orEmpty()
+        "Độ ẩm đất ${cond.operator} ${trimNum(cond.value)}%$hyst"
+      } else {
+        "Độ ẩm đất ${cond.state}"
+      }
+    }
+    "sound_sensor" -> {
+      val st = cond.state.uppercase()
+      "Âm thanh: ${if (st == "LOUD") "Có tiếng động" else "Yên tĩnh"}"
+    }
+    "house_mode" -> {
+      val st = cond.state.uppercase()
+      "Chế độ nhà: ${if (st == "AWAY") "Vắng nhà" else "Ở nhà"}"
+    }
+    "time_window" -> {
+      val days = formatWeekdaysShort(cond.weekdays)
+      val dayPart = if (days.isNotBlank()) " ($days)" else ""
+      "Khung giờ ${cond.startHhmm}–${cond.endHhmm}$dayPart"
+    }
+    else -> {
+      val devName = DEFAULT_DEVICE_CATALOG.firstOrNull { it.id == src }?.name ?: src
+      val stLabel = when (cond.state.uppercase()) {
+        "OPEN" -> "Mở"
+        "CLOSED" -> "Khóa"
+        "ON" -> "Bật"
+        "OFF" -> "Tắt"
+        else -> cond.state
+      }
+      "$devName = $stLabel"
+    }
+  }
+}
+
+fun formatCompoundActionVi(act: CompoundAction): String {
+  val id = act.deviceId.trim().lowercase()
+  val normAct = act.action.trim().lowercase()
+  return when (id) {
+    "all_lights" -> if (normAct == "turn_on" || normAct == "open") "Bật tất cả đèn" else "Tắt tất cả đèn"
+    "all_devices" -> if (normAct == "turn_on" || normAct == "open") "Bật tất cả thiết bị" else "Tắt/khóa tất cả thiết bị"
+    else -> {
+      val devName = DEFAULT_DEVICE_CATALOG.firstOrNull { it.id == id }?.name ?: id
+      formatDeviceActionLabel(id, devName, normAct)
+    }
+  }
+}
+
+private fun trimNum(v: Double): String {
+  val i = v.toInt()
+  return if (v == i.toDouble()) i.toString() else v.toString()
 }

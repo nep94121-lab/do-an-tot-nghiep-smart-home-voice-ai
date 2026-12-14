@@ -8,23 +8,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,21 +36,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import vn.edu.hust.seee.smarthome.theme.V1Accent
+import vn.edu.hust.seee.smarthome.theme.V1Amber
 import vn.edu.hust.seee.smarthome.theme.V1Card
 import vn.edu.hust.seee.smarthome.theme.V1Ink
 import vn.edu.hust.seee.smarthome.theme.V1Line
 import vn.edu.hust.seee.smarthome.theme.V1Muted
 import vn.edu.hust.seee.smarthome.theme.V1Page
 import vn.edu.hust.seee.smarthome.theme.V1Red
+import vn.edu.hust.seee.smarthome.ui.main.models.isValidEmail
+import vn.edu.hust.seee.smarthome.ui.main.models.isValidSixDigitOtp
+import vn.edu.hust.seee.smarthome.ui.main.models.maskEmail
 
 /**
- * M3: Forgot Password OTP Flow (np_m3_forgot_otp.html)
+ * M3: Forgot Password / Change Password OTP Flow
  * 3-step sequence: Email -> 6-digit OTP -> Reset password.
  */
 @Composable
@@ -65,11 +67,26 @@ fun ForgotPasswordScreen(
   onConfirmResetPassword: suspend (email: String, otp: String, newPassword: String, confirmPassword: String) -> Pair<Boolean, String> = { _, _, _, _ -> true to "Đặt lại mật khẩu thành công!" },
   modifier: Modifier = Modifier,
 ) {
-  var emailInput by remember { mutableStateOf(if (initialEmail.contains("***")) "" else initialEmail) }
+  val vm = LocalSmartHomeViewModel.current
+  val appState by vm?.appState?.collectAsState() ?: remember { mutableStateOf(SmartHomeAppState()) }
+
+  val prefillEmail = remember(initialEmail, appState.currentUserEmail) {
+    val cleanInit = initialEmail.trim()
+    when {
+      cleanInit.isNotBlank() && !cleanInit.contains("***") -> cleanInit
+      appState.currentUserEmail.isNotBlank() -> appState.currentUserEmail.trim()
+      else -> ""
+    }
+  }
+  val isChangePasswordMode = appState.isAuthenticated && appState.currentUserEmail.isNotBlank()
+
+  var emailInput by remember(prefillEmail) { mutableStateOf(prefillEmail) }
   var currentStep by remember { mutableIntStateOf(1) }
   var otpInput by remember { mutableStateOf("") }
   var newPassword by remember { mutableStateOf("") }
   var confirmPassword by remember { mutableStateOf("") }
+  var showNewPassword by remember { mutableStateOf(false) }
+  var showConfirmPassword by remember { mutableStateOf(false) }
 
   var errorMessage by remember { mutableStateOf<String?>(null) }
   var successMessage by remember { mutableStateOf<String?>(null) }
@@ -86,15 +103,11 @@ fun ForgotPasswordScreen(
     }
   }
 
-  val maskedEmail = remember(emailInput) {
-    val atIdx = emailInput.indexOf('@')
-    if (atIdx > 1) {
-      val prefix = emailInput.substring(0, 1)
-      val domain = emailInput.substring(atIdx)
-      "$prefix***$domain"
-    } else {
-      "t***@gmail.com"
-    }
+  val effectiveResendCooldown = maxOf(resendCountdown, appState.otpCooldownSeconds)
+  val effectiveRateLimit = appState.rateLimitRemainingSeconds
+
+  val maskedTargetEmail = remember(emailInput) {
+    if (emailInput.contains("@")) maskEmail(emailInput) else "t***@gmail.com"
   }
 
   Column(
@@ -148,13 +161,11 @@ fun ForgotPasswordScreen(
 
     // Form content
     Column(
-      modifier = Modifier
-        .fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      // Step Title & Description
       Text(
-        text = "Quên mật khẩu",
+        text = if (isChangePasswordMode) "Đổi mật khẩu (OTP Gmail)" else "Quên mật khẩu",
         color = V1Ink,
         fontSize = 22.sp,
         fontWeight = FontWeight.SemiBold,
@@ -162,14 +173,27 @@ fun ForgotPasswordScreen(
 
       Text(
         text = when (currentStep) {
-          1 -> "Nhập địa chỉ email của tài khoản để nhận mã xác nhận."
+          1 -> if (isChangePasswordMode) {
+            "Xác nhận Gmail tài khoản để nhận mã OTP 6 số đổi mật khẩu mới."
+          } else {
+            "Nhập địa chỉ email của tài khoản để nhận mã xác nhận."
+          }
           2 -> "Nhập mã 6 số đã gửi tới Gmail của bạn."
-          else -> "Tạo mật khẩu mới cho tài khoản của bạn."
+          else -> "Tạo mật khẩu mới cho tài khoản của bạn (tối thiểu 6 ký tự)."
         },
         color = V1Muted,
         fontSize = 13.sp,
         fontWeight = FontWeight.Normal,
       )
+
+      if (effectiveRateLimit > 0) {
+        Text(
+          text = "Giới hạn thao tác (429): Vui lòng đợi ${effectiveRateLimit}s trước khi thử lại.",
+          color = V1Red,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.Medium,
+        )
+      }
 
       // Main Card for Form Step
       Column(
@@ -183,7 +207,6 @@ fun ForgotPasswordScreen(
       ) {
         when (currentStep) {
           1 -> {
-            // STEP 1: Enter Email
             Text(
               text = "Địa chỉ Email",
               color = V1Ink,
@@ -196,6 +219,7 @@ fun ForgotPasswordScreen(
                 emailInput = it
                 errorMessage = null
               },
+              readOnly = isChangePasswordMode && prefillEmail.isNotBlank(),
               placeholder = { Text("nhap_email@gmail.com", color = V1Muted, fontSize = 13.sp) },
               singleLine = true,
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -219,10 +243,10 @@ fun ForgotPasswordScreen(
             Spacer(modifier = Modifier.height(4.dp))
 
             Button(
-              enabled = !isSubmitting,
+              enabled = !isSubmitting && effectiveRateLimit == 0,
               onClick = {
                 val cleanEmail = emailInput.trim()
-                if (cleanEmail.isBlank() || !cleanEmail.contains("@")) {
+                if (!isValidEmail(cleanEmail)) {
                   errorMessage = "Vui lòng nhập địa chỉ email hợp lệ."
                 } else {
                   isSubmitting = true
@@ -245,7 +269,11 @@ fun ForgotPasswordScreen(
               modifier = Modifier.fillMaxWidth().height(44.dp),
             ) {
               Text(
-                if (isSubmitting) "Đang gửi..." else "Gửi mã OTP",
+                text = when {
+                  isSubmitting -> "Đang gửi..."
+                  effectiveRateLimit > 0 -> "Đợi ${effectiveRateLimit}s"
+                  else -> "Gửi mã OTP"
+                },
                 color = Color.White,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -254,15 +282,14 @@ fun ForgotPasswordScreen(
           }
 
           2 -> {
-            // STEP 2: Enter 6-digit OTP (MOCKUP PRIMARY VIEW)
             Text(
-              text = "Đã gửi tới $maskedEmail",
+              text = "Đã gửi tới $maskedTargetEmail",
               color = V1Muted,
               fontSize = 12.sp,
             )
 
             Text(
-              text = "Mã xác nhận",
+              text = "Mã xác nhận (6 chữ số)",
               color = V1Ink,
               fontSize = 13.sp,
               fontWeight = FontWeight.Medium,
@@ -289,8 +316,12 @@ fun ForgotPasswordScreen(
             )
 
             Text(
-              text = "Mã có hiệu lực theo thời hạn hệ thống.",
-              color = V1Muted,
+              text = if (effectiveResendCooldown > 0) {
+                "Có thể gửi lại mã sau ${effectiveResendCooldown}s."
+              } else {
+                "Mã có hiệu lực theo thời hạn hệ thống."
+              },
+              color = if (effectiveResendCooldown > 0) V1Amber else V1Muted,
               fontSize = 12.sp,
             )
 
@@ -304,11 +335,10 @@ fun ForgotPasswordScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Actions
             Button(
-              enabled = !isSubmitting,
+              enabled = !isSubmitting && effectiveRateLimit == 0,
               onClick = {
-                if (otpInput.length != 6) {
+                if (!isValidSixDigitOtp(otpInput)) {
                   errorMessage = "Vui lòng nhập đủ 6 chữ số mã xác nhận."
                 } else {
                   isSubmitting = true
@@ -339,7 +369,7 @@ fun ForgotPasswordScreen(
 
             Button(
               onClick = {
-                if (resendCountdown == 0 && !isSubmitting) {
+                if (effectiveResendCooldown == 0 && !isSubmitting && effectiveRateLimit == 0) {
                   isSubmitting = true
                   scope.launch {
                     val (ok, msg) = onSendResetOtp(emailInput.trim())
@@ -354,10 +384,10 @@ fun ForgotPasswordScreen(
                   }
                 }
               },
-              enabled = resendCountdown == 0 && !isSubmitting,
+              enabled = effectiveResendCooldown == 0 && !isSubmitting && effectiveRateLimit == 0,
               colors = ButtonDefaults.buttonColors(
                 containerColor = V1Card,
-                contentColor = if (resendCountdown == 0) V1Ink else V1Muted,
+                contentColor = if (effectiveResendCooldown == 0) V1Ink else V1Muted,
               ),
               shape = RoundedCornerShape(10.dp),
               modifier = Modifier
@@ -366,33 +396,34 @@ fun ForgotPasswordScreen(
                 .border(1.dp, V1Line, RoundedCornerShape(10.dp)),
             ) {
               Text(
-                text = if (resendCountdown > 0) "Gửi lại mã (${resendCountdown}s)" else "Gửi lại mã",
+                text = if (effectiveResendCooldown > 0) "Gửi lại mã (${effectiveResendCooldown}s)" else "Gửi lại mã",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
               )
             }
 
-            Box(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                  currentStep = 1
-                  errorMessage = null
-                }
-                .padding(vertical = 8.dp),
-              contentAlignment = Alignment.Center,
-            ) {
-              Text(
-                text = "Đổi email",
-                color = V1Accent,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-              )
+            if (!isChangePasswordMode) {
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    currentStep = 1
+                    errorMessage = null
+                  }
+                  .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = "Đổi email",
+                  color = V1Accent,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Medium,
+                )
+              }
             }
           }
 
           else -> {
-            // STEP 3: Reset Password
             Text(
               text = "Mật khẩu mới",
               color = V1Ink,
@@ -405,10 +436,19 @@ fun ForgotPasswordScreen(
                 newPassword = it
                 errorMessage = null
               },
-              placeholder = { Text("Nhập mật khẩu mới", color = V1Muted, fontSize = 13.sp) },
+              placeholder = { Text("Tối thiểu 6 ký tự", color = V1Muted, fontSize = 13.sp) },
               singleLine = true,
-              visualTransformation = PasswordVisualTransformation(),
+              visualTransformation = if (showNewPassword) VisualTransformation.None else PasswordVisualTransformation(),
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+              trailingIcon = {
+                IconButton(onClick = { showNewPassword = !showNewPassword }) {
+                  LineIcon(
+                    kind = if (showNewPassword) "eye_off" else "eye",
+                    tint = V1Muted,
+                    sizeDp = 18,
+                  )
+                }
+              },
               colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = V1Accent,
                 unfocusedBorderColor = V1Line,
@@ -432,8 +472,17 @@ fun ForgotPasswordScreen(
               },
               placeholder = { Text("Nhập lại mật khẩu mới", color = V1Muted, fontSize = 13.sp) },
               singleLine = true,
-              visualTransformation = PasswordVisualTransformation(),
+              visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+              trailingIcon = {
+                IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
+                  LineIcon(
+                    kind = if (showConfirmPassword) "eye_off" else "eye",
+                    tint = V1Muted,
+                    sizeDp = 18,
+                  )
+                }
+              },
               colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = V1Accent,
                 unfocusedBorderColor = V1Line,
@@ -456,6 +505,7 @@ fun ForgotPasswordScreen(
                 text = successMessage!!,
                 color = Color(0xFF15803D),
                 fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
               )
             }
 
