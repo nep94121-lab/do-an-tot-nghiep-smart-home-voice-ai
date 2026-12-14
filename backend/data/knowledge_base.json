@@ -2,6 +2,13 @@
   "version": "4.0-CONCISE-QA-6-DEVICES-3-SENSORS",
   "items": [
     {
+      "id": "greeting_small_talk",
+      "min_tier": "3",
+      "topic": "Chào hỏi và giao tiếp cơ bản",
+      "keywords": "chào bạn, xin chào, chào, chào buổi sáng, chào buổi trưa, chào buổi chiều, chào buổi tối, cảm ơn, cám ơn, tạm biệt, trợ giúp, giúp tôi, hướng dẫn, alo trợ lý, ê trợ lý",
+      "content": "Xin chào! Tôi là trợ lý nhà thông minh, tôi có thể giúp gì cho bạn?"
+    },
+    {
       "id": "identity_and_creator",
       "min_tier": "3",
       "topic": "Bạn là ai / Ai tạo ra bạn",
