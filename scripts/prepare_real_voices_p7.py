@@ -32,7 +32,7 @@ from backend.voice.dsp_features import (
 )
 from backend.voice.enrollment_quality import validate_voice_enrollment_quality
 
-VOICES_DIR = pathlib.Path(r"C:\Users\LENOVO\datn-wt\voices")
+VOICES_DIR = pathlib.Path.home() / "datn-wt" / "voices"
 SIGNATURES_JSON_PATH = ROOT / "backend" / "voice" / "real_voices_signatures.json"
 
 DATASET_ID = "tuanmanh28/VIVOS_CommonVoice_FOSD_CleanControl_dataset"
@@ -427,7 +427,7 @@ def main() -> int:
                 "speaker_id": "owner_voice_1",
                 "user_id": "tuan_anh",
                 "name": "Chủ nhà Nguyễn Tuấn Anh (Cấp 1)",
-                "custom_file_glob": r"C:\Users\LENOVO\datn-wt\voices\level1_owner.*",
+                "custom_file_glob": str(VOICES_DIR / "level1_owner.*"),
             },
             "level2": {
                 "tier": 2,

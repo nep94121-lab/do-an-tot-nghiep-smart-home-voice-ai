@@ -38,7 +38,7 @@ from backend.voice_config import (
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-VOICES_DIR = pathlib.Path(r"C:\Users\LENOVO\datn-wt\voices")
+VOICES_DIR = pathlib.Path.home() / "datn-wt" / "voices"
 SIGNATURES_JSON_PATH = pathlib.Path(__file__).resolve().parent / "real_voices_signatures.json"
 
 FIXED_REJECTION_PHRASE_VI = "Xin lỗi, bạn không có quyền thực hiện lệnh này."

@@ -18,8 +18,8 @@ if str(ROOT) not in sys.path:
 
 from backend.db_migrations import resolve_sqlite_db_path, table_row_counts  # noqa: E402
 
-DEFAULT_PROD_DB = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\data\smarthome.db")
-DEFAULT_BACKUP_DIR = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\backups")
+DEFAULT_PROD_DB = pathlib.Path.home() / ".smarthome_server" / "data" / "smarthome.db"
+DEFAULT_BACKUP_DIR = pathlib.Path.home() / ".smarthome_server" / "backups"
 
 
 def run_online_backup(

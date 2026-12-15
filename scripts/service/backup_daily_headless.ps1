@@ -1,6 +1,6 @@
 param(
     [string]$RepoRoot = "",
-    [string]$EnvFile = "C:\Users\LENOVO\.smarthome_server\.env.production"
+    [string]$EnvFile = (Join-Path $env:USERPROFILE ".smarthome_server\.env.production")
 )
 
 $ErrorActionPreference = "Continue"
@@ -9,7 +9,7 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
 }
 
 $extraPaths = @(
-    "C:\Users\LENOVO\.local\bin",
+    (Join-Path $env:USERPROFILE ".local\bin"),
     "C:\Program Files\GitHub CLI",
     "C:\Program Files\Tailscale"
 )
@@ -30,7 +30,7 @@ if (Test-Path $EnvFile) {
     }
 }
 
-$logDir = "C:\Users\LENOVO\.smarthome_server\logs"
+$logDir = Join-Path $env:USERPROFILE ".smarthome_server\logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $backupLog = Join-Path $logDir "backup.log"
 

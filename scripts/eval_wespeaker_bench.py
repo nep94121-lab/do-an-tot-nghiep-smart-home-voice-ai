@@ -39,7 +39,7 @@ from backend.voice.wespeaker_onnx import (
     vad_trim_16k,
 )
 
-BENCH_DIR = pathlib.Path(r"C:\Users\LENOVO\voice-bench\fb")
+BENCH_DIR = pathlib.Path.home() / "voice-bench" / "fb"
 EXCL = (
     "giong_1_chu_nha_mo_cua",
     "giong_1_kem_tieng_on_quat",

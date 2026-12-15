@@ -63,11 +63,11 @@ OUT_BLEND = REPO_ROOT / "hardware" / "blender" / "smarthome_open_house.blend"
 OUT_SPEC = REPO_ROOT / "hardware" / "blender" / "SCENE_SPEC.json"
 OUT_GLB = REPO_ROOT / "web" / "models" / "smarthome_villa.glb"
 
-DEFAULT_DEMO2_STL_DIR = pathlib.Path(r"C:\Users\LENOVO\datn-wt\agyfinal25_20261201\_demo2_numbered\parts")
+DEFAULT_DEMO2_STL_DIR = pathlib.Path.home() / "datn-wt" / "agyfinal25_20261201" / "_demo2_numbered" / "parts"
 DEFAULT_CLEAN_PNG = REPO_ROOT / "docs" / "bao_cao" / "assets" / "diagrams" / "house_3d_assembled_clean.png"
 DEFAULT_CUTAWAY_PNG = REPO_ROOT / "docs" / "bao_cao" / "assets" / "demo" / "blender_cutaway_14modules.png"
 DEFAULT_OVERVIEW_BANNER_PNG = REPO_ROOT / "docs" / "bao_cao" / "assets" / "demo" / "in3d_assembled_house.png"
-DEFAULT_ENGRAVED_PNG = pathlib.Path(r"C:\Users\LENOVO\datn-wt\agyfinal25_20261201\screens\engraved_samples.png")
+DEFAULT_ENGRAVED_PNG = pathlib.Path.home() / "datn-wt" / "agyfinal25_20261201" / "screens" / "engraved_samples.png"
 
 # Uniform display scale: 1 physical mm = 0.025 glTF units (25x tabletop scale).
 SCENE_SCALE = 25.0

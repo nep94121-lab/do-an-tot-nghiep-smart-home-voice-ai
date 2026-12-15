@@ -15,10 +15,10 @@ from scripts import build_manual_v7_web_assets as v7_builder
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
-EXTERNAL_V7_DIR = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\manual_v7")
-EXTERNAL_V6_DIR = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\manual_v6")
-DESKTOP_V7_DIR = pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v7")
-DESKTOP_V6_DIR = pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v6")
+EXTERNAL_V7_DIR = pathlib.Path.home() / ".smarthome_server" / "manual_v7"
+EXTERNAL_V6_DIR = pathlib.Path.home() / ".smarthome_server" / "manual_v6"
+DESKTOP_V7_DIR = pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v7"
+DESKTOP_V6_DIR = pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v6"
 
 EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 
@@ -97,16 +97,16 @@ class TestManualV7BuilderGuardsAndSchema:
     @pytest.mark.parametrize(
         "forbidden_path",
         [
-            r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v7",
-            r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v6",
-            r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v5",
-            r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D",
-            r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_GON_2_20261201",
-            r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\MACH_HUB_DIY_v3.1",
-            r"C:\Users\LENOVO\.smarthome_server\manual_v6",
+            pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v7",
+            pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v6",
+            pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v5",
+            pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D",
+            pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "DEMO_NHA_GON_2_20261201",
+            pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "MACH_HUB_DIY_v3.1",
+            pathlib.Path.home() / ".smarthome_server" / "manual_v6",
         ],
     )
-    def test_forbidden_write_roots_raise_runtime_error(self, forbidden_path: str) -> None:
+    def test_forbidden_write_roots_raise_runtime_error(self, forbidden_path: pathlib.Path) -> None:
         with pytest.raises(RuntimeError):
             v7_builder.assert_safe_output_dir(
                 pathlib.Path(forbidden_path),

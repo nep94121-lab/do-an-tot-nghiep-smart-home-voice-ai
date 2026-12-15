@@ -26,8 +26,8 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas as pdf_canvas
 
-DEFAULT_SOURCE_DIR = pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v7")
-DEFAULT_OUT_DIR = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\manual_v7")
+DEFAULT_SOURCE_DIR = pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v7"
+DEFAULT_OUT_DIR = pathlib.Path.home() / ".smarthome_server" / "manual_v7"
 PDF_OUT_FILENAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v7_web.pdf"
 TOTAL_PAGES = 56
 TARGET_WIDTH = 1600
@@ -35,17 +35,17 @@ MAX_PDF_BYTES = 30 * 1024 * 1024
 SOFT_PDF_LIMIT_BYTES = 28 * 1024 * 1024
 
 FORBIDDEN_WRITE_ROOTS = (
-    pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v7"),
-    pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v6"),
-    pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D_v5"),
-    pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN_LAP_MO_HINH_3D"),
-    pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_GON_2_20261201"),
-    pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\MACH_HUB_DIY_v3.1"),
-    pathlib.Path(r"C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\HUONG_DAN"),
-    pathlib.Path(r"C:\Users\LENOVO\Desktop\in 3 d"),
-    pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\manual_v6"),
-    pathlib.Path(r"C:\Users\LENOVO\datn-wt\nojeb30"),
-    pathlib.Path(r"C:\Users\LENOVO\datn-wt\agynojeb_20261130"),
+    pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v7",
+    pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v6",
+    pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D_v5",
+    pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN_LAP_MO_HINH_3D",
+    pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "DEMO_NHA_GON_2_20261201",
+    pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "MACH_HUB_DIY_v3.1",
+    pathlib.Path.home() / "Desktop" / "DO_AN_SMART_HOME" / "HUONG_DAN",
+    pathlib.Path.home() / "Desktop" / "in 3 d",
+    pathlib.Path.home() / ".smarthome_server" / "manual_v6",
+    pathlib.Path.home() / "datn-wt" / "nojeb30",
+    pathlib.Path.home() / "datn-wt" / "agynojeb_20261130",
 )
 
 # Canonical 56-page v7 chapter map (verified against hardware/in 3 d/scripts/build_lego_manual_v7.py)

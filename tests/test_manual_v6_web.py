@@ -15,7 +15,7 @@ from backend.server import MANUAL_V6_PDF_FILENAME, app
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
-EXTERNAL_ASSETS_DIR = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\manual_v6")
+EXTERNAL_ASSETS_DIR = pathlib.Path.home() / ".smarthome_server" / "manual_v6"
 
 
 @pytest.fixture()

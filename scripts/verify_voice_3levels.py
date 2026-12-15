@@ -25,7 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-VOICES_DIR = pathlib.Path(r"C:\Users\LENOVO\datn-wt\voices")
+VOICES_DIR = pathlib.Path.home() / "datn-wt" / "voices"
 SEP_DIR = ROOT / "test_audio" / "cac_cau_lenh_cua_sep"
 
 

@@ -43,7 +43,7 @@ def get_wespeaker_model_path() -> pathlib.Path:
     """Return the path to backend/models/wespeaker_r34.onnx."""
     if _MODEL_PATH.exists():
         return _MODEL_PATH
-    fallback = pathlib.Path(r"C:\Users\LENOVO\ecapa-bench\wespeaker_r34.onnx")
+    fallback = pathlib.Path.home() / "ecapa-bench" / "wespeaker_r34.onnx"
     if fallback.exists():
         return fallback
     return _MODEL_PATH
@@ -518,7 +518,7 @@ def get_vietnamese_background_cohort() -> np.ndarray:
         except Exception:
             pass
 
-    imp_dir = pathlib.Path(r"C:\Users\LENOVO\voice-bench\fb\imp")
+    imp_dir = pathlib.Path.home() / "voice-bench" / "fb" / "imp"
     if imp_dir.exists():
         try:
             files = sorted(imp_dir.glob("*.wav"))
@@ -1076,8 +1076,12 @@ def load_verified_owner_seed(
     audio_dir = root / "test_audio"
     enroll_00 = audio_dir / "00_doan_dau_mau_giong_chu_nha_tuan_anh.wav"
     if not enroll_00.exists():
-        ext_00 = pathlib.Path(
-            r"C:\Users\LENOVO\Documents\Sound Recordings\Giong_Tuan_Anh_Tach_Cau\00_doan_dau_mau_giong_chu_nha_tuan_anh.wav"
+        ext_00 = (
+            pathlib.Path.home()
+            / "Documents"
+            / "Sound Recordings"
+            / "Giong_Tuan_Anh_Tach_Cau"
+            / "00_doan_dau_mau_giong_chu_nha_tuan_anh.wav"
         )
         if ext_00.exists():
             enroll_00 = ext_00
@@ -1256,7 +1260,7 @@ def load_verified_tier_5sample_seed(
         return load_verified_owner_seed(project_root=project_root)
 
     root = project_root or _PROJECT_ROOT
-    ext_voices_dir = pathlib.Path(r"C:\Users\LENOVO\datn-wt\voices")
+    ext_voices_dir = pathlib.Path.home() / "datn-wt" / "voices"
     voices_dir = ext_voices_dir if ext_voices_dir.exists() else (root / "test_audio" / "voices")
 
     if int(tier) == 2:

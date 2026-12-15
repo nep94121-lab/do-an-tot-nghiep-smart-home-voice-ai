@@ -86,12 +86,12 @@ STATIC_DIR = ROOT / "web"
 AUDIO_DIR = ROOT / "test_audio"
 MOBILE_APP_DIR = ROOT / "web" / "mobile"
 DOCS_ARCH_DIR = ROOT / "docs" / "kien_truc"
-DEFAULT_EXTERNAL_MANUAL_V6_DIR = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\manual_v6")
+DEFAULT_EXTERNAL_MANUAL_V6_DIR = pathlib.Path.home() / ".smarthome_server" / "manual_v6"
 MANUAL_V6_PAGE_RE = re.compile(r"^page_(0[1-9]|[1-6][0-9]|7[0-6])\.(webp|jpg)$")
 MANUAL_V6_PDF_FILENAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v6_web.pdf"
 MANUAL_V6_DOWNLOAD_NAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v6.pdf"
 
-DEFAULT_EXTERNAL_MANUAL_V7_DIR = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\manual_v7")
+DEFAULT_EXTERNAL_MANUAL_V7_DIR = pathlib.Path.home() / ".smarthome_server" / "manual_v7"
 MANUAL_V7_PAGE_RE = re.compile(r"^page_(0[1-9]|[1-4][0-9]|5[0-6])\.(webp|jpg)$")
 MANUAL_V7_PDF_FILENAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v7_web.pdf"
 MANUAL_V7_DOWNLOAD_NAME = "HUONG_DAN_LAP_MO_HINH_3D_LEGO_v7.pdf"
@@ -127,7 +127,7 @@ def _configure_rotating_file_logging() -> None:
     log_dir = (
         pathlib.Path(explicit_log_dir)
         if explicit_log_dir
-        else pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\logs")
+        else pathlib.Path.home() / ".smarthome_server" / "logs"
     )
     try:
         log_dir.mkdir(parents=True, exist_ok=True)

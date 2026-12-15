@@ -1,6 +1,6 @@
 param(
     [string]$RepoRoot = "",
-    [string]$EnvFile = "C:\Users\LENOVO\.smarthome_server\.env.production",
+    [string]$EnvFile = (Join-Path $env:USERPROFILE ".smarthome_server\.env.production"),
     [string]$ListenHost = "127.0.0.1",
     [int]$Port = 8088
 )
@@ -11,7 +11,7 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
 }
 
 $extraPaths = @(
-    "C:\Users\LENOVO\.local\bin",
+    (Join-Path $env:USERPROFILE ".local\bin"),
     "C:\Program Files\GitHub CLI",
     "C:\Program Files\Tailscale"
 )
@@ -40,14 +40,14 @@ if ([string]::IsNullOrWhiteSpace($env:SMARTHOME_STATE_BACKEND)) {
     [Environment]::SetEnvironmentVariable("SMARTHOME_STATE_BACKEND", "sqlite", "Process")
 }
 if ([string]::IsNullOrWhiteSpace($env:SMARTHOME_SQLITE_PATH)) {
-    [Environment]::SetEnvironmentVariable("SMARTHOME_SQLITE_PATH", "C:\Users\LENOVO\.smarthome_server\data\smarthome.db", "Process")
+    [Environment]::SetEnvironmentVariable("SMARTHOME_SQLITE_PATH", (Join-Path $env:USERPROFILE ".smarthome_server\data\smarthome.db"), "Process")
 }
 [Environment]::SetEnvironmentVariable("PYTHONIOENCODING", "utf-8", "Process")
 [Environment]::SetEnvironmentVariable("PYTHONUTF8", "1", "Process")
 
-$logDir = if ($env:SMARTHOME_LOG_DIR) { $env:SMARTHOME_LOG_DIR } else { "C:\Users\LENOVO\.smarthome_server\logs" }
-$dataDir = if ($env:SMARTHOME_DATA_DIR) { $env:SMARTHOME_DATA_DIR } else { "C:\Users\LENOVO\.smarthome_server\data" }
-$backupDir = if ($env:SMARTHOME_BACKUP_DIR) { $env:SMARTHOME_BACKUP_DIR } else { "C:\Users\LENOVO\.smarthome_server\backups" }
+$logDir = if ($env:SMARTHOME_LOG_DIR) { $env:SMARTHOME_LOG_DIR } else { Join-Path $env:USERPROFILE ".smarthome_server\logs" }
+$dataDir = if ($env:SMARTHOME_DATA_DIR) { $env:SMARTHOME_DATA_DIR } else { Join-Path $env:USERPROFILE ".smarthome_server\data" }
+$backupDir = if ($env:SMARTHOME_BACKUP_DIR) { $env:SMARTHOME_BACKUP_DIR } else { Join-Path $env:USERPROFILE ".smarthome_server\backups" }
 New-Item -ItemType Directory -Force -Path $logDir, $dataDir, $backupDir | Out-Null
 
 $runnerLog = Join-Path $logDir "runner_lifecycle.log"
@@ -81,8 +81,12 @@ function Rotate-LogIfLarge {
     }
 }
 
-$preferredPy = "C:\Users\LENOVO\miniconda3\python.exe"
-$pythonExe = if (Test-Path $preferredPy) { $preferredPy } else { (Get-Command python -ErrorAction SilentlyContinue).Source }
+$preferredPyList = @(
+    (Join-Path $env:USERPROFILE "miniconda3\python.exe"),
+    "C:\ProgramData\miniconda3\python.exe"
+)
+$pythonExe = $preferredPyList | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $pythonExe) { $pythonExe = (Get-Command python -ErrorAction SilentlyContinue).Source }
 if (-not $pythonExe) { $pythonExe = "python" }
 
 Set-Location $RepoRoot

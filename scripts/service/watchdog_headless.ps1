@@ -10,13 +10,13 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
 }
 
 $extraPaths = @(
-    "C:\Users\LENOVO\.local\bin",
+    (Join-Path $env:USERPROFILE ".local\bin"),
     "C:\Program Files\GitHub CLI",
     "C:\Program Files\Tailscale"
 )
 $env:PATH = ($extraPaths -join ";") + ";" + $env:PATH
 
-$logDir = "C:\Users\LENOVO\.smarthome_server\logs"
+$logDir = Join-Path $env:USERPROFILE ".smarthome_server\logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $wdLog = Join-Path $logDir "watchdog.log"
 if ((Test-Path $wdLog) -and ((Get-Item $wdLog).Length -gt 5242880)) {

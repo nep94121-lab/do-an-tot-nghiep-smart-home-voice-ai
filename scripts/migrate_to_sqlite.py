@@ -50,8 +50,8 @@ class MigrationDataLossError(RuntimeError):
     """Raised when migration detects dropped rows, truncated automation fields, or corrupt inputs."""
 
 
-DEFAULT_ENV_PROD = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\.env.production")
-DEFAULT_TARGET_DB = pathlib.Path(r"C:\Users\LENOVO\.smarthome_server\data\smarthome.db")
+DEFAULT_ENV_PROD = pathlib.Path.home() / ".smarthome_server" / ".env.production"
+DEFAULT_TARGET_DB = pathlib.Path.home() / ".smarthome_server" / "data" / "smarthome.db"
 DEFAULT_SOURCE_DIR = ROOT / "backend" / "data"
 GITHUB_REPO_DEFAULT = "nep94121-lab/smart-home-security-state"
 
