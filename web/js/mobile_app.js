@@ -1136,7 +1136,18 @@
     /* ═══════════════════════════════════════════
        M3: QUÊN MẬT KHẨU & GMAIL OTP (3 BƯỚC)
        ═══════════════════════════════════════════ */
+    function clearMobileLoginErrors() {
+      ['mobileLoginMsg', 'mobileOtpStatus'].forEach((elId) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.textContent = '';
+        el.style.color = '';
+      });
+      showMobileActionError('');
+    }
+
     function openForgotPassword() {
+      clearMobileLoginErrors();
       const loginForm = document.getElementById('mobileLoginForm');
       const regForm = document.getElementById('mobileRegisterForm');
       const otpPanel = document.getElementById('mobileOtpPanel');
@@ -1165,6 +1176,7 @@
     }
 
     function closeForgotPassword() {
+      clearMobileLoginErrors();
       const loginForm = document.getElementById('mobileLoginForm');
       const forgotPanel = document.getElementById('mobileForgotPasswordPanel');
       if (forgotPanel) forgotPanel.style.display = 'none';
@@ -3544,14 +3556,16 @@
       if (cList) {
         cList.innerHTML = scenes.map(sc => {
           const cid = String(sc.command_id || '');
+          const isEnabled = sc.enabled === undefined ? true : Boolean(sc.enabled);
+          const statusLabel = isEnabled ? 'Đang bật' : 'Đang tắt';
           const stepTxt = String(sc.steps_summary || '').trim() || (Array.isArray(sc.steps) ? sc.steps : [])
             .map(s => `${MOBILE_ACT_LABELS[s.action] || s.action} ${MOBILE_DEV_LABELS[s.device_id] || s.device_id}`)
             .join(', ');
           const canMod = canRules && (tier === 1 || String(sc.owner_user_id || '') === uid);
           const modBtns = canMod
-            ? `<button type="button" class="mobile-mini-btn" data-mob-auto="edit-scene" data-mob-id="${escMobileHtml(cid)}">Sửa</button><button type="button" class="mobile-mini-btn danger" data-mob-auto="del-scene" data-mob-id="${escMobileHtml(cid)}">Xóa</button>`
+            ? `<button type="button" class="mobile-mini-btn ${isEnabled ? '' : 'accent'}" data-mob-auto="toggle-scene" data-mob-id="${escMobileHtml(cid)}" data-mob-enabled="${isEnabled ? '1' : '0'}">${isEnabled ? 'Tắt' : 'Bật'}</button><button type="button" class="mobile-mini-btn" data-mob-auto="edit-scene" data-mob-id="${escMobileHtml(cid)}">Sửa</button><button type="button" class="mobile-mini-btn danger" data-mob-auto="del-scene" data-mob-id="${escMobileHtml(cid)}">Xóa</button>`
             : '';
-          return `<div class="mobile-auto-item"><div class="mobile-auto-meta"><div class="mobile-auto-label">"${escMobileHtml(sc.phrase)}"</div><div class="mobile-auto-sub">${escMobileHtml(stepTxt)}</div></div><div class="mobile-auto-actions"><button type="button" class="mobile-mini-btn accent" data-mob-auto="run-scene" data-mob-id="${escMobileHtml(cid)}">Chạy</button>${modBtns}</div></div>`;
+          return `<div class="mobile-auto-item ${isEnabled ? '' : 'is-disabled'}"><div class="mobile-auto-meta"><div class="mobile-auto-label">"${escMobileHtml(sc.phrase)}" · ${statusLabel}</div><div class="mobile-auto-sub">${escMobileHtml(stepTxt)}</div></div><div class="mobile-auto-actions"><button type="button" class="mobile-mini-btn accent" data-mob-auto="run-scene" data-mob-id="${escMobileHtml(cid)}" data-mob-enabled="${isEnabled ? '1' : '0'}">Chạy</button>${modBtns}</div></div>`;
         }).join('');
       }
     }
@@ -3671,7 +3685,18 @@
         body = JSON.stringify({ enabled: btnEl && btnEl.getAttribute('data-mob-enabled') !== '1' });
       } else if (act === 'del-rule') url = `/api/rules/${encodeURIComponent(itemId)}`;
       else if (act === 'del-scene') url = `/api/scenes/${encodeURIComponent(itemId)}`;
-      else if (act === 'run-scene') {
+      else if (act === 'toggle-scene') {
+        url = `/api/scenes/${encodeURIComponent(itemId)}`;
+        method = 'PATCH';
+        body = JSON.stringify({ enabled: btnEl && btnEl.getAttribute('data-mob-enabled') !== '1' });
+      } else if (act === 'run-scene') {
+        if (btnEl && btnEl.getAttribute('data-mob-enabled') === '0') {
+          const scenes = (latestSnap && (latestSnap.scenes || latestSnap.custom_commands)) || [];
+          const found = scenes.find(s => String(s.command_id || '') === itemId);
+          const phraseLbl = (found && found.phrase) || itemId;
+          showMobileActionError(`Lệnh '${phraseLbl}' hiện đang bị tắt.`, false);
+          return;
+        }
         url = `/api/scenes/${encodeURIComponent(itemId)}/run`;
         method = 'POST';
       }
@@ -3781,13 +3806,41 @@
           phrase: (document.getElementById('pwaScenePhrase') && document.getElementById('pwaScenePhrase').value.trim()) || '',
           steps_text: (document.getElementById('pwaSceneSteps') && document.getElementById('pwaSceneSteps').value.trim()) || '',
         };
+        if (!editId && payload.phrase) {
+          const normKey = payload.phrase.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+          const scenes = (latestSnap && (latestSnap.scenes || latestSnap.custom_commands)) || [];
+          const hasDup = scenes.some(s => String(s.phrase || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ') === normKey);
+          if (hasDup) {
+            const q = `Lệnh '${payload.phrase}' đã tồn tại. Bạn có muốn ghi đè không?`;
+            setMobileAutoFeedback(q, true);
+            if (!(typeof window.confirm === 'function' && window.confirm(q))) {
+              setMobileAutoFeedback(`Đã hủy. Giữ nguyên lệnh '${payload.phrase}' hiện có, không ghi đè.`, true);
+              return;
+            }
+            payload.overwrite = true;
+          }
+        }
       }
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
+      const sendAutoReq = async () => {
+        const r = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const d = await r.json().catch(() => ({}));
+        return { res: r, data: d };
+      };
+      let { res, data } = await sendAutoReq();
+      if (mode === 'scene' && method === 'POST' && !payload.overwrite && (res.status === 409 || data.duplicate === true)) {
+        const q = data.error || `Lệnh '${payload.phrase}' đã tồn tại. Bạn có muốn ghi đè không?`;
+        setMobileAutoFeedback(q, true);
+        if (!(typeof window.confirm === 'function' && window.confirm(q))) {
+          setMobileAutoFeedback(`Đã hủy. Giữ nguyên lệnh '${payload.phrase}' hiện có, không ghi đè.`, true);
+          return;
+        }
+        payload.overwrite = true;
+        ({ res, data } = await sendAutoReq());
+      }
       if (!res.ok || data.ok === false) {
         setMobileAutoFeedback(data.error || 'Không thể lưu tự động hóa.', true);
         addLog(`Tự động hóa (${mode})`, 'device', 'Thất bại');

@@ -760,6 +760,17 @@ fn_read_sensors = types.FunctionDeclaration(
     },
 )
 
+fn_get_current_time = types.FunctionDeclaration(
+    name="get_current_time",
+    description=(
+        "Đọc giờ hiện tại theo múi giờ Việt Nam (GMT+7) khi người dùng hỏi 'mấy giờ rồi', 'bây giờ là mấy giờ' hoặc 'xem giờ'."
+    ),
+    parameters={
+        "type": "OBJECT",
+        "properties": {},
+    },
+)
+
 fn_set_device = types.FunctionDeclaration(
     name="set_device",
     description=(
@@ -899,6 +910,7 @@ ALL_TOOLS = [
             fn_list_devices,
             fn_get_device_state,
             fn_read_sensors,
+            fn_get_current_time,
             fn_set_device,
             fn_create_timer,
             fn_list_timers,
@@ -1031,7 +1043,7 @@ def build_system_instruction(engine: SmartHomeEngine) -> str:
             owner_q = None if cur_tier == 1 else (cur_uid or "__NO_OWNER__")
             db_scheds = list_schedules(include_disabled=False, owner_user_id=owner_q)
             db_rules = list_automation_rules(include_disabled=False, owner_user_id=owner_q)
-            db_scenes = list_custom_commands(include_disabled=False, owner_user_id=owner_q)
+            db_scenes = list_custom_commands(include_disabled=True, owner_user_id=owner_q)
     except Exception:
         db_scheds, db_rules, db_scenes = [], [], []
     if cur_tier >= 3:
@@ -1054,6 +1066,7 @@ def build_system_instruction(engine: SmartHomeEngine) -> str:
         ) if db_rules else "Chưa có"
         scenes_txt = "; ".join(
             f"'{c['phrase']}': {c['steps_summary']}"
+            + ("" if c.get("enabled", True) else " [đang tắt]")
             + (f" của {c.get('owner_name') or c.get('owner_user_id')}" if cur_tier == 1 else "")
             for c in db_scenes
         ) if db_scenes else "Chưa có"
@@ -1093,7 +1106,7 @@ def build_system_instruction(engine: SmartHomeEngine) -> str:
         "4. QUY TẮC HÀNH ĐỘNG & XÁC NHẬN:\n"
         "- CHÍNH SÁCH 1 (THỰC THI NGAY — KHÔNG HỎI XÁC NHẬN): Áp dụng cho TẤT CẢ: (a) điều khiển trực tiếp 6 thiết bị (khi tắt/bật tất cả thiết bị chỉ đáp 'Đã tắt tất cả thiết bị.' / 'Đã bật tất cả thiết bị.'; hết đèn đáp 'Đã tắt hết đèn.' / 'Đã bật hết đèn.'), (b) chạy lệnh tùy chỉnh đã lưu, (c) tạo/sửa/xóa 1 hẹn giờ đếm ngược (create_timer/schedule_action/edit_timer/delete_timer -> trả lời ngay dạng '5 phút nữa sẽ tắt đèn phòng khách.'), (d) đặt/sửa/bật tắt/xóa 1 lịch đồng hồ (create_schedule/edit_schedule/toggle_schedule/delete_schedule -> trả lời ngay dạng '07:00 sẽ bật đèn phòng khách.'), (e) tạo/sửa/xóa 1 lệnh tùy chỉnh (create_alias_rule/create_custom_command/edit_custom_command/delete_custom_command), (f) tạo/sửa/bật tắt/xóa 1 luật tự động (set_if_else_rule/create_automation_rule/edit_automation_rule/toggle_automation_rule/delete_automation_rule). Gọi tool thực thi ngay và báo ngắn gọn kết quả, TUYỆT ĐỐI KHÔNG hỏi xác nhận lại và KHÔNG lặp lại lệnh người dùng. Nếu mơ hồ giữa 2+ lệnh đã lưu thì hỏi lại ĐÚNG 1 câu ngắn.\n"
         "- CHÍNH SÁCH 2 (CHỈ HỎI XÁC NHẬN 1 LẦN DUY NHẤT VỚI LỆNH QUAN TRỌNG / NGUY HIỂM): CHỈ hỏi đúng 1 câu ngắn (VD: 'Bạn muốn khôi phục cài đặt gốc? Nói \\'có\\' để xác nhận.') đối với: (1) khôi phục cài đặt gốc (reset_automations, scope='factory'), (2) đặt lại toàn bộ thiết bị (reset_automations, scope='devices'), (3) xóa toàn bộ lệnh/hẹn giờ/luật/dữ liệu (reset_user_pool/reset_automations), (4) thay đổi quyền quản trị (manage_member_link_permission). Chỉ chốt khi người dùng nói 'có'/'ừ'/'ok'/'đồng ý'/'xác nhận'; nói 'không'/'hủy'/'thôi' thì hủy và đáp 'Đã hủy.'.\n"
-        "- CHÍNH SÁCH 3 (CẢM BIẾN, TRẠNG THÁI & GIAO DIỆN): Gọi công cụ tra cứu và trả lời ngay trong 1 câu ngắn chính xác.\n"
+        "- CHÍNH SÁCH 3 (CẢM BIẾN, TRẠNG THÁI, GIỜ HIỆN TẠI & GIAO DIỆN): Gọi công cụ tra cứu (`read_sensors`, `get_device_state`, `get_current_time`, `get_ui_guidance`) và trả lời ngay trong 1 câu ngắn chính xác. Khi hỏi mấy giờ rồi/giờ hiện tại, gọi `get_current_time` và đáp 'Bây giờ là HH giờ MM phút.' (múi giờ Việt Nam, không dùng 'ạ'/'nhé').\n"
         "- CHÍNH SÁCH 4 (CHÀO HỎI): Đáp đúng 1 câu rất ngắn tối đa 8 từ (VD: 'Chào bạn, tôi nghe.' hoặc 'Tôi nghe, bạn cần gì?') cho mọi Cấp 1-3; KHÔNG tự giới thiệu dài dòng tên dự án hay nhà phát triển trừ khi được hỏi trực tiếp; không bao giờ báo lỗi quyền.\n"
         "- CHÍNH SÁCH 5 (KHÔNG ĐOÁN BỪA): Thiếu thiết bị/hành động hoặc thiết bị không hỗ trợ (quạt, điều hòa, tivi, tủ lạnh, máy giặt, rèm, nóng lạnh, lò vi sóng, robot hút bụi, cửa cuốn, IR...) -> không tác động thiết bị, hỏi lại 1 câu ngắn.\n"
         "- CHÍNH SÁCH MẠCH MẤT KẾT NỐI: Khi công cụ trả về `board_offline=True` (mạch phần cứng mất kết nối), tuyệt đối không báo thành công; đọc nguyên văn câu thông báo tiếng Việt từ công cụ.\n"

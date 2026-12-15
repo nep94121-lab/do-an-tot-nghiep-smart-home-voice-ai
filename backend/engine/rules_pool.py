@@ -1470,6 +1470,7 @@ class EngineRulesMixin:
             format_device_action_vi,
             is_custom_query_step,
             list_custom_commands,
+            match_custom_command_with_ambiguity,
         )
 
         eff_tier = int(getattr(session, "tier", 0) or self.current_tier) if session is not None else int(self.current_tier)
@@ -1492,10 +1493,14 @@ class EngineRulesMixin:
                 "exact_spoken_reply": GUEST_ONLY_TOGGLE_MSG_VI,
             }
 
-        all_cmds = list_custom_commands(include_disabled=False)
-        target_cmd = next((c for c in all_cmds if c["command_id"] == command_id), None)
+        all_cmds_inc = list_custom_commands(include_disabled=True)
+        target_cmd = next((c for c in all_cmds_inc if c["command_id"] == command_id), None)
         if target_cmd is None:
-            target_cmd = find_custom_command_by_text(command_id, owner_user_id=eff_uid)
+            m_res = match_custom_command_with_ambiguity(command_id, owner_user_id=eff_uid)
+            if m_res.get("status") in ("match", "disabled"):
+                target_cmd = m_res.get("command")
+            else:
+                target_cmd = find_custom_command_by_text(command_id, owner_user_id=eff_uid)
         if target_cmd is None:
             return {"ok": False, "error": f"Không tìm thấy ngữ cảnh '{command_id}'."}
         if eff_tier >= 2 and str(target_cmd.get("owner_user_id") or "") != eff_uid:
@@ -1508,6 +1513,17 @@ class EngineRulesMixin:
                 tier=eff_tier,
             )
             return {"ok": False, "rbac_blocked": True, "error": deny, "exact_spoken_reply": deny}
+        if not bool(target_cmd.get("enabled", True)):
+            dis_msg = f"Lệnh '{target_cmd['phrase']}' hiện đang bị tắt."
+            return {
+                "ok": False,
+                "disabled": True,
+                "executed": False,
+                "command": target_cmd,
+                "error": dis_msg,
+                "reply": dis_msg,
+                "exact_spoken_reply": dis_msg,
+            }
 
         steps = list(target_cmd.get("steps") or [])
         allowed, rbac_err = check_steps_rbac(steps, eff_tier)

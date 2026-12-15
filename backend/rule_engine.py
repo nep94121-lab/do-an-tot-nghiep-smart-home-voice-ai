@@ -824,7 +824,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             self._last_synced_ts_ns = root._last_synced_ts_ns
             return ok
         with self._state_sync_lock:
-            if not force and self._mutation_depth > 0:
+            if self._mutation_depth > 0:
                 return False
             shared = self.state_backend.load_state()
             if not isinstance(shared, dict) or not isinstance(shared.get("devices"), dict):
@@ -1417,72 +1417,81 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
 
             emit_buf: list[dict[str, Any]] = []
             mqtt_buf: list[dict[str, Any]] = []
-            root._dirty_device_ids.clear()
-            root._state_dirty_in_tx = False
-            prev_depth = root._mutation_depth
-            root._mutation_depth = prev_depth + 1
+            with root._state_sync_lock:
+                root._dirty_device_ids.clear()
+                root._state_dirty_in_tx = False
+                prev_depth = root._mutation_depth
+                root._mutation_depth = prev_depth + 1
             self._cas_emit_buffer = emit_buf
             self._cas_mqtt_buffer = mqtt_buf
             if root is not self:
                 root._cas_emit_buffer = emit_buf
                 root._cas_mqtt_buffer = mqtt_buf
 
+            cas_retry_needed = False
             try:
-                last_result = await op_factory()
+                try:
+                    last_result = await op_factory()
+                finally:
+                    self._cas_emit_buffer = None
+                    self._cas_mqtt_buffer = None
+                    if root is not self:
+                        root._cas_emit_buffer = None
+                        root._cas_mqtt_buffer = None
+
+                if root is not self:
+                    root.server_connected = self.server_connected
+                    root.pump_manual_override_off = getattr(self, "pump_manual_override_off", False)
+
+                with root._state_sync_lock:
+                    needs_commit = bool(root._state_dirty_in_tx or root._dirty_device_ids)
+                    root._state_dirty_in_tx = False
+                    root._dirty_device_ids.clear()
+                    payload = root._build_shared_state_payload() if needs_commit else None
+
+                if needs_commit and payload is not None:
+                    if getattr(backend, "__class__", None).__name__ == "SqliteStateBackend":
+                        ok_cas, committed = await asyncio.to_thread(
+                            backend.compare_and_swap,
+                            payload,
+                            expected_revision=exp_rev,
+                            expected_token=exp_tok,
+                        )
+                    else:
+                        ok_cas, committed = backend.compare_and_swap(
+                            payload,
+                            expected_revision=exp_rev,
+                            expected_token=exp_tok,
+                        )
+                    if not ok_cas:
+                        if isinstance(committed, dict) and isinstance(committed.get("devices"), dict):
+                            with root._state_sync_lock:
+                                root._apply_shared_dict(committed, authoritative=True, dirty_ids=set())
+                        cas_retry_needed = True
+                    else:
+                        root._last_synced_seq = max(
+                            root._last_synced_seq,
+                            int((committed or {}).get("revision_seq", exp_rev + 1) or 0),
+                        )
+                        root._last_synced_ts_ns = max(
+                            root._last_synced_ts_ns,
+                            int((committed or {}).get("revision_ts_ns", root._last_synced_ts_ns) or 0),
+                        )
+                        if root is not self:
+                            self._last_synced_seq = root._last_synced_seq
+                            self._last_synced_ts_ns = root._last_synced_ts_ns
+                        if getattr(backend, "__class__", None).__name__ != "SqliteStateBackend":
+                            try:
+                                sync_engine_state_to_sqlite(root)
+                            except Exception:
+                                pass
             finally:
-                self._cas_emit_buffer = None
-                self._cas_mqtt_buffer = None
-                if root is not self:
-                    root._cas_emit_buffer = None
-                    root._cas_mqtt_buffer = None
-                root._mutation_depth = prev_depth
+                with root._state_sync_lock:
+                    root._mutation_depth = prev_depth
 
-            if root is not self:
-                root.server_connected = self.server_connected
-                root.pump_manual_override_off = getattr(self, "pump_manual_override_off", False)
-
-            needs_commit = bool(root._state_dirty_in_tx or root._dirty_device_ids)
-            root._state_dirty_in_tx = False
-            root._dirty_device_ids.clear()
-
-            if needs_commit:
-                payload = root._build_shared_state_payload()
-                if getattr(backend, "__class__", None).__name__ == "SqliteStateBackend":
-                    ok_cas, committed = await asyncio.to_thread(
-                        backend.compare_and_swap,
-                        payload,
-                        expected_revision=exp_rev,
-                        expected_token=exp_tok,
-                    )
-                else:
-                    ok_cas, committed = backend.compare_and_swap(
-                        payload,
-                        expected_revision=exp_rev,
-                        expected_token=exp_tok,
-                    )
-                if not ok_cas:
-                    if isinstance(committed, dict) and isinstance(committed.get("devices"), dict):
-                        with root._state_sync_lock:
-                            root._apply_shared_dict(committed, authoritative=True, dirty_ids=set())
-                    await asyncio.sleep(0.01 * (attempt + 1) + _secrets.randbelow(20) / 1000.0)
-                    continue
-
-                root._last_synced_seq = max(
-                    root._last_synced_seq,
-                    int((committed or {}).get("revision_seq", exp_rev + 1) or 0),
-                )
-                root._last_synced_ts_ns = max(
-                    root._last_synced_ts_ns,
-                    int((committed or {}).get("revision_ts_ns", root._last_synced_ts_ns) or 0),
-                )
-                if root is not self:
-                    self._last_synced_seq = root._last_synced_seq
-                    self._last_synced_ts_ns = root._last_synced_ts_ns
-                if getattr(backend, "__class__", None).__name__ != "SqliteStateBackend":
-                    try:
-                        sync_engine_state_to_sqlite(root)
-                    except Exception:
-                        pass
+            if cas_retry_needed:
+                await asyncio.sleep(0.01 * (attempt + 1) + _secrets.randbelow(20) / 1000.0)
+                continue
 
             for ev in emit_buf:
                 if ev.get("type") == "device_updated":

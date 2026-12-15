@@ -57,6 +57,7 @@ _KNOWN_TOOL_NAMES = (
     "list_devices",
     "get_device_state",
     "read_sensors",
+    "get_current_time",
     "create_timer",
     "list_timers",
     "delete_timer",

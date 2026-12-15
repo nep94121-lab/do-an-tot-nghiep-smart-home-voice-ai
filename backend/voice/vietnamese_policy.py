@@ -1227,6 +1227,7 @@ _NON_DIRECT_INTENT_CUES: tuple[str, ...] = (
     " sua lenh ", " chinh sua lenh ", " doi lenh ", " cap nhat lenh ", " xoa lenh ", " huy lenh ", " go lenh ", " go bo lenh ",
     " tao khau lenh ", " them khau lenh ", " thiet lap khau lenh ", " cau lenh ", " tao ngu canh ", " them ngu canh ",
     " tao kich ban ", " them kich ban ", " tao bi danh ", " dat bi danh ",
+    " day cau ", " day lenh ", " day khau lenh ",
     " luu cau ", " dat cau ", " gan cau ", " tao cau ", " noi dung la ", " cho thao tac ",
     " thanh bat ", " thanh tat ", " thanh mo ", " thanh dong ", " thanh lenh ",
     " lenh custom ", " lenh tuy chinh ", " tao luat ", " dat luat ", " them luat ",
@@ -1244,11 +1245,11 @@ _RECURRING_MOI_ACCENTED_RE = re.compile(r"\bmỗi\s+(?:ngày|sáng|trưa|chiều
 _RECURRING_MOI_UNACCENTED_RE = re.compile(r"\bmoi\s+(?:ngay|sang|trua|chieu|toi|dem|tuan)\b", re.IGNORECASE)
 
 _MACRO_LIFECYCLE_GUARD_RE = re.compile(
-    r"(?:^|\s)(?:tao|them|cai|dat|luu|thiet\s+lap|dang\s+ky|gan|ghi\s+nho|nho|"
+    r"(?:^|\s)(?:tao|them|cai|dat|luu|day|huong\s+dan|thiet\s+lap|dang\s+ky|gan|ghi\s+nho|nho|"
     r"sua|chinh\s+sua|chinh|cap\s+nhat|doi|xoa(?:\s+(?:bo|di))?|go(?:\s+bo)?|dep(?:\s+bo)?|loai\s+bo|huy(?:\s+bo)?)\s+"
     r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em|ban)\s+)?"
     r"(?:(?:mot|cai)\s+)?(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:moi|rieng|tat|tuy\s+chinh|custom|giong\s+noi|da\s+luu|cu))?|"
-    r"kich\s+ban|bi\s+danh|phim\s+tat(?:\s+giong\s+noi)?|ngu\s+canh|scene|che\s+do)\b"
+    r"cau|kich\s+ban|bi\s+danh|phim\s+tat(?:\s+giong\s+noi)?|ngu\s+canh|scene|che\s+do)\b"
 )
 
 _CUSTOM_COMMAND_DIRECT_GUARD_RE = re.compile(
@@ -2297,6 +2298,41 @@ def handle_sensor_or_status_query_vi(
             pass
 
     actor_tier = int(getattr(session, "tier", 3) or 3)
+
+    # 0. Current Vietnam clock time queries ("mấy giờ rồi", "bây giờ là mấy giờ", "xem giờ", "giờ hiện tại")
+    _TIME_QUERY_EXCL_RE = re.compile(
+        r"\b(?:lich|hen\s+gio|bat|tat|mo|dong|tuoi|den|cua|bom|coi|loa|thiet\s+bi|nhiet\s+do|do\s+am|cam\s+bien|tieng\s+dong|am\s+thanh)\b"
+    )
+    _TIME_QUERY_RE = re.compile(
+        r"(?:^|\s)(?:"
+        r"(?:bay\s+gio|hien\s+tai|gio\s+nay|dong\s+ho|luc\s+nay|hom\s+nay)?\s*(?:la\s+)?may\s+gio(?:\s+roi)?|"
+        r"(?:cho\s+(?:toi|minh|em|anh|chi)?\s*(?:hoi|biet)|xem|doc|bao)\s+(?:bay\s+gio\s+(?:la\s+)?)?(?:may\s+gio|gio\s+hien\s+tai|gio\s+viet\s+nam|gio)|"
+        r"gio\s+(?:hien\s+tai|viet\s+nam|bay\s+gio)(?:\s+la\s+(?:may\s+gio|bao\s+nhieu))?|"
+        r"bay\s+gio\s+la\s+gio\s+nao"
+        r")(?:\s+(?:roi|nhi|vay|the|ban|oi|a|nhe|nha|ta|khong|chua))*(?:\s|$)"
+    )
+    if (
+        not _TIME_QUERY_EXCL_RE.search(norm)
+        and (
+            _TIME_QUERY_RE.search(padded)
+            or (
+                raw_has_diac := has_vi_diacritics(raw)
+            )
+            and bool(re.search(r"\bmấy\s+giờ\b", raw.lower()))
+        )
+    ):
+        from backend.engine.constants_and_time import get_vn_now
+
+        now_vn = get_vn_now()
+        spoken_time = f"Bây giờ là {now_vn.hour:02d} giờ {now_vn.minute:02d} phút."
+        return {
+            "ok": True,
+            "kind": "time_query",
+            "time_hhmm": now_vn.strftime("%H:%M"),
+            "timezone": "Asia/Ho_Chi_Minh",
+            "reply": spoken_time,
+            "exact_spoken_reply": spoken_time,
+        }
 
     # 1. Auto-pump mode query
     if any(k in padded for k in (" bom tu dong ", " che do bom ", " tuoi tu dong ", " che do tuoi ")):

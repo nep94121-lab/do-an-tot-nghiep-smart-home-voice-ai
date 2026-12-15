@@ -719,6 +719,16 @@ async def service_worker_file() -> FileResponse:
     return response
 
 
+@app.get("/manifest")
+@app.get("/manifest.json")
+@app.get("/manifest.webmanifest")
+async def web_app_manifest() -> Response:
+    """PWA manifest công khai (không yêu cầu đăng nhập)."""
+    manifest_path = STATIC_DIR / "manifest.webmanifest"
+    if not manifest_path.is_file():
+        return JSONResponse({"ok": False, "error": "manifest not found"}, status_code=404)
+    return FileResponse(manifest_path, media_type="application/manifest+json")
+
 @app.get("/offline")
 @app.get("/offline.html")
 async def offline_page() -> FileResponse:

@@ -31,6 +31,7 @@ from backend.automation_repo import (
     can_user_create_links,
     check_steps_rbac,
     check_tier1_schedule_conflict,
+    find_custom_command_by_norm,
     find_custom_command_by_text,
     format_device_action_vi,
     list_custom_commands,
@@ -449,6 +450,20 @@ class LiveToolDispatcherMixin:
                     "sound_pin": str(sensors.get("sound_pin", "D5 (GPIO 14)")),
                     "sound": dict(sensors.get("sound") or {}),
                 },
+            }
+
+        if name == "get_current_time":
+            from backend.engine.constants_and_time import get_vn_now
+
+            now_vn = get_vn_now()
+            reply_time = f"Bây giờ là {now_vn.hour:02d} giờ {now_vn.minute:02d} phút."
+            return {
+                "ok": True,
+                "kind": "time_query",
+                "time_hhmm": now_vn.strftime("%H:%M"),
+                "timezone": "Asia/Ho_Chi_Minh",
+                "reply": reply_time,
+                "exact_spoken_reply": reply_time,
             }
 
         if name == "set_device":
@@ -1418,6 +1433,24 @@ class LiveToolDispatcherMixin:
                         target="custom_commands",
                     )
                 )
+            existing_dup = find_custom_command_by_norm(
+                phrase_str,
+                owner_user_id=actor_uid,
+                include_disabled=True,
+            )
+            if existing_dup is not None and not bool(args.get("overwrite")):
+                staged_dup = await prepare_pending_mutation(
+                    engine=self.engine,
+                    session=actor_sess,
+                    source="gemini_live",
+                    session_key=live_session_key,
+                    action_kind="create_custom_command",
+                    payload={"phrase": phrase_str, "steps": steps, "overwrite": True},
+                    prompt_summary=f"Lệnh '{existing_dup['phrase']}' đã tồn tại, bạn muốn ghi đè không",
+                )
+                staged_dup["payload"]["duplicate"] = True
+                staged_dup["payload"]["existing_command"] = existing_dup
+                return self._wrap_nlu_tool_result(staged_dup)
             return await self._exec_immediate_live_nlu(
                 actor_sess=actor_sess,
                 live_session_key=live_session_key,
@@ -1440,6 +1473,26 @@ class LiveToolDispatcherMixin:
             phrase_q = str(args.get("phrase", "")).strip()
             owner_q = None if actor_tier == 1 else actor_uid
             match_res = match_custom_command_with_ambiguity(phrase_q, owner_user_id=owner_q)
+            if match_res.get("status") == "disabled":
+                cmd_dis = match_res.get("command") or {}
+                dis_msg = str(match_res.get("reply") or f"Lệnh '{cmd_dis.get('phrase', phrase_q)}' hiện đang bị tắt.")
+                return self._wrap_nlu_tool_result(
+                    {
+                        "handled": True,
+                        "status_code": 200,
+                        "payload": {
+                            "ok": False,
+                            "disabled": True,
+                            "executed": False,
+                            "requires_confirmation": False,
+                            "kind": "custom_command_disabled",
+                            "command": cmd_dis,
+                            "error": dis_msg,
+                            "reply": dis_msg,
+                            "exact_spoken_reply": dis_msg,
+                        },
+                    }
+                )
             if match_res.get("status") == "ambiguous":
                 clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào?")
                 return self._wrap_nlu_tool_result(
@@ -1649,6 +1702,24 @@ class LiveToolDispatcherMixin:
                         target="custom_commands",
                     )
                 )
+            existing_dup = find_custom_command_by_norm(
+                phrase,
+                owner_user_id=actor_uid,
+                include_disabled=True,
+            )
+            if existing_dup is not None and not bool(args.get("overwrite")):
+                staged_dup = await prepare_pending_mutation(
+                    engine=self.engine,
+                    session=actor_sess,
+                    source="gemini_live",
+                    session_key=live_session_key,
+                    action_kind="create_custom_command",
+                    payload={"phrase": phrase, "steps": steps, "overwrite": True},
+                    prompt_summary=f"Lệnh '{existing_dup['phrase']}' đã tồn tại, bạn muốn ghi đè không",
+                )
+                staged_dup["payload"]["duplicate"] = True
+                staged_dup["payload"]["existing_command"] = existing_dup
+                return self._wrap_nlu_tool_result(staged_dup)
             return await self._exec_immediate_live_nlu(
                 actor_sess=actor_sess,
                 live_session_key=live_session_key,
@@ -1670,10 +1741,49 @@ class LiveToolDispatcherMixin:
                 )
             phrase_or_id = str(args.get("phrase_or_id", "")).strip()
             owner_q = None if actor_tier == 1 else actor_uid
-            all_cmds = list_custom_commands(include_disabled=False, owner_user_id=owner_q)
-            cmd_hit = next((c for c in all_cmds if c["command_id"] == phrase_or_id), None) if phrase_or_id else None
+            all_cmds_all = list_custom_commands(include_disabled=True, owner_user_id=owner_q)
+            cmd_hit = next((c for c in all_cmds_all if c["command_id"] == phrase_or_id), None) if phrase_or_id else None
+            if cmd_hit is not None and not bool(cmd_hit.get("enabled", True)):
+                dis_msg = f"Lệnh '{cmd_hit['phrase']}' hiện đang bị tắt."
+                return self._wrap_nlu_tool_result(
+                    {
+                        "handled": True,
+                        "status_code": 200,
+                        "payload": {
+                            "ok": False,
+                            "disabled": True,
+                            "executed": False,
+                            "requires_confirmation": False,
+                            "kind": "custom_command_disabled",
+                            "command": cmd_hit,
+                            "error": dis_msg,
+                            "reply": dis_msg,
+                            "exact_spoken_reply": dis_msg,
+                        },
+                    }
+                )
             if cmd_hit is None:
                 match_res = match_custom_command_with_ambiguity(phrase_or_id, owner_user_id=owner_q)
+                if match_res.get("status") == "disabled":
+                    cmd_dis = match_res.get("command") or {}
+                    dis_msg = str(match_res.get("reply") or f"Lệnh '{cmd_dis.get('phrase', phrase_or_id)}' hiện đang bị tắt.")
+                    return self._wrap_nlu_tool_result(
+                        {
+                            "handled": True,
+                            "status_code": 200,
+                            "payload": {
+                                "ok": False,
+                                "disabled": True,
+                                "executed": False,
+                                "requires_confirmation": False,
+                                "kind": "custom_command_disabled",
+                                "command": cmd_dis,
+                                "error": dis_msg,
+                                "reply": dis_msg,
+                                "exact_spoken_reply": dis_msg,
+                            },
+                        }
+                    )
                 if match_res.get("status") == "ambiguous":
                     clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào?")
                     return self._wrap_nlu_tool_result(

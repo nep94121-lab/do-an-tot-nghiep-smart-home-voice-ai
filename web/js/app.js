@@ -3792,9 +3792,15 @@
     return `${baseMsg}`;
   }
 
-  function switchLoginGateTab(tabName) {
+  function clearGateStatusBox() {
+    if (!gateStatusBox) return;
+    gateStatusBox.textContent = "";
+    gateStatusBox.className = "subtle";
+  }
+
+  function switchLoginGateTab(tabName, options) {
     hideGateOtpPanel();
-    if (gatePanelLogin) gatePanelLogin.style.display = tabName === "login" ? "grid" : "none";
+    if (!(options && options.keepStatus)) clearGateStatusBox();    if (gatePanelLogin) gatePanelLogin.style.display = tabName === "login" ? "grid" : "none";
     if (gatePanelRegister) gatePanelRegister.style.display = tabName === "register" ? "grid" : "none";
     if (gatePanelForgot) gatePanelForgot.style.display = tabName === "forgot" ? "grid" : "none";
     if (btnTabGateLogin) btnTabGateLogin.className = tabName === "login" ? "btn btn-primary" : "btn btn-secondary";
@@ -4842,7 +4848,7 @@
         if (pw2El) pw2El.value = "";
         if (otpEl) otpEl.value = "";
         if (gateStatusBox) gateStatusBox.textContent = data.message || "Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.";
-        switchLoginGateTab("login");
+        switchLoginGateTab("login", { keepStatus: true });
         const loginEmailEl = byId("gateLoginEmail");
         if (loginEmailEl && email) loginEmailEl.value = email;
       } else if (gateStatusBox) {

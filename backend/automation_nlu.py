@@ -47,6 +47,7 @@ from backend.automation_repo import (
     delete_automation_rule,
     delete_custom_command,
     delete_schedule,
+    find_custom_command_by_norm,
     find_custom_command_by_text,
     format_device_action_vi,
     format_duration_vi,
@@ -1098,6 +1099,10 @@ def _ensure_confirmation_question(summary_text: str) -> str:
     summary = re.sub(
         r",?\s*(?:đúng không(?: ạ)?|(?:bạn )?đồng ý không)$", "", summary, flags=re.IGNORECASE
     ).strip() or "thực hiện thao tác này"
+    if re.search(r"đã tồn tại", summary, flags=re.IGNORECASE):
+        if not summary.endswith("?"):
+            return f"{summary}? {suffix}."
+        return f"{summary} {suffix}."
     if not summary.lower().startswith("bạn muốn "):
         summary = f"Bạn muốn {summary[0].lower()}{summary[1:]}"
     return f"{summary}? {suffix}."
@@ -1436,7 +1441,10 @@ async def execute_confirmed_mutation(
         append_audit_log("AUTOMATION", "scene_updated", f"Cập nhật ngữ cảnh '{scene['phrase']}'", user_name=user_name, tier=tier)
         await engine.emit({"type": "custom_command_updated", "command": scene})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã cập nhật lệnh tùy chỉnh."
+        if bool(payload.get("only_toggle")):
+            spoken = f"Đã {'bật' if enabled else 'tắt'} lệnh '{scene['phrase']}'."
+        else:
+            spoken = "Đã cập nhật lệnh tùy chỉnh."
         return {
             "handled": True,
             "status_code": 200,
@@ -1446,6 +1454,7 @@ async def execute_confirmed_mutation(
                 "executed": True,
                 "requires_confirmation": False,
                 "kind": "custom_command_updated",
+                "enabled": bool(scene.get("enabled", True)),
                 "scene": scene,
                 "command": scene,
                 "scenes": snap.get("scenes", []),
@@ -3102,7 +3111,7 @@ _STEP4_ACTION_VERB_START_RE = (
     r"bat|tat|mo|dong|khoa|ngat|dung|ngung|cup|tuoi|doc|xem|kiem\s+tra)"
 )
 _STEP4_IMPLICIT_BLOCKED_PREFIX_RE = re.compile(
-    r"^(?:khi|neu|he|cu|tu\s+gio|hen\s+gio|dat\s+lich|sua\s+lich|doi\s+lich|cap\s+nhat\s+lich|"
+    r"^(?:khi|neu|he|cu|tu\s+gio|day|huong\s+dan|hen\s+gio|dat\s+lich|sua\s+lich|doi\s+lich|cap\s+nhat\s+lich|"
     r"doi\s+hen\s+gio|sua\s+hen\s+gio|xoa|huy|reset|ri\s+set|dat\s+lai|thiet\s+lap\s+lai|khoi\s+phuc|"
     r"hoi\s+phuc|cap\s+quyen|thu\s+hoi|xem|kiem\s+tra|trang\s+thai)\b"
 )
@@ -3146,44 +3155,60 @@ def _parse_custom_command_create_or_edit(
     has_unsupported = bool(_UNSUPPORTED_DEVICE_RE.search(f" {norm_full} "))
 
     def _clean_custom_phrase(p: str) -> str:
-        c = p.strip(" '\".,:")
-        c = re.sub(r"^(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?|goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+", "", c, flags=re.IGNORECASE).strip(" '\".,:")
-        c = re.sub(r"[,;:\s]+(?:nội\s+dung|noi\s+dung)$", "", c, flags=re.IGNORECASE).strip(" '\".,:")
-        c = re.sub(r"^(?:khẩu\s+lệnh|câu\s+lệnh|lệnh|câu|chế\s+độ|bí\s+danh|khau\s+lenh|cau\s+lenh|lenh|cau|che\s+do|bi\s+danh)\s+", "", c, flags=re.IGNORECASE).strip(" '\".,:")
+        c = p.strip(" '\"“”‘’.,:")
+        c = re.sub(
+            r"^(?:dạy(?:\s+(?:tôi|mình|em|anh|chị|bạn))?\s+|day(?:\s+(?:toi|minh|em|anh|chi|ban))?\s+)",
+            "",
+            c,
+            flags=re.IGNORECASE,
+        ).strip(" '\"“”‘’.,:")
+        c = re.sub(r"^(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?|goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+", "", c, flags=re.IGNORECASE).strip(" '\"“”‘’.,:")
+        c = re.sub(r"[,;:\s]+(?:nội\s+dung|noi\s+dung)$", "", c, flags=re.IGNORECASE).strip(" '\"“”‘’.,:")
+        c = re.sub(r"^(?:khẩu\s+lệnh|câu\s+lệnh|lệnh|câu|chế\s+độ|bí\s+danh|khau\s+lenh|cau\s+lenh|lenh|cau|che\s+do|bi\s+danh)\s+", "", c, flags=re.IGNORECASE).strip(" '\"“”‘’.,:")
         return c
 
     # Branch 1: Explicit compositional macro-creation / edit grammar (preserves HTTP 400 on invalid/unsupported steps)
     m_strict = re.match(
-        r"^(?P<verb>tạo|thêm|đặt|lưu|gán|cài|thiết\s+lập|đăng\s+ký|ghi\s+nhớ|nhớ|chỉnh\s+sửa|sửa|cập\s+nhật|đổi)\s+"
+        r"^(?P<verb>tạo|thêm|đặt|lưu|gán|cài|dạy|hướng\s+dẫn|thiết\s+lập|đăng\s+ký|ghi\s+nhớ|nhớ|chỉnh\s+sửa|sửa|cập\s+nhật|đổi)\s+"
         r"(?:(?:giúp|giùm|dùm|hộ|cho)\s+(?:tôi|mình|anh|chị|em|bạn)\s+)?"
         r"(?:một\s+)?"
         r"(?:khẩu\s+lệnh|câu\s+lệnh|lệnh(?:\s+(?:mới|riêng|tắt|tùy\s+chỉnh|custom|giọng\s+nói))?|"
         r"câu|ngữ\s+cảnh|kịch\s+bản|scene|chế\s+độ|bí\s+danh|phím\s+tắt(?:\s+giọng\s+nói)?)"
         r"(?:\s+mới|\s+moi)?\s+"
         r"(?:(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?)\s+)?"
-        r"(?:'([^']+)'|\"([^\"]+)\"|(.+?))\s+"
+        r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s+"
         r"(?:(?:,\s*)?nội\s+dung\s+là|cho\s+thao\s+tác|thành\s+lệnh|để|là|gồm|bao\s+gồm|sẽ|thành|như\s+sau|:|=|->)\s+(.+)$",
         raw_s,
         flags=re.IGNORECASE,
     )
     if not m_strict:
         m_strict = re.match(
-            r"^(?P<verb>tao|them|dat|luu|gan|cai|thiet\s+lap|dang\s+ky|ghi\s+nho|nho|chinh\s+sua|sua|cap\s+nhat|doi)\s+"
+            r"^(?P<verb>tao|them|dat|luu|gan|cai|day|huong\s+dan|thiet\s+lap|dang\s+ky|ghi\s+nho|nho|chinh\s+sua|sua|cap\s+nhat|doi)\s+"
             r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em|ban)\s+)?"
             r"(?:mot\s+)?"
             r"(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:moi|rieng|tat|tuy\s+chinh|custom|giong\s+noi))?|"
             r"cau|ngu\s+canh|kich\s+ban|scene|che\s+do|bi\s+danh|phim\s+tat(?:\s+giong\s+noi)?)"
             r"(?:\s+moi)?\s+"
             r"(?:(?:goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+)?"
-            r"(?:'([^']+)'|\"([^\"]+)\"|(.+?))\s+"
+            r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s+"
             r"(?:(?:,\s*)?noi\s+dung\s+la|cho\s+thao\s+tac|thanh\s+lenh|de|la|gom|bao\s+gom|se|thanh|nhu\s+sau|:|=|->)\s+(.+)$",
             strip_accents(raw_s),
             flags=re.IGNORECASE,
         )
     if m_strict:
         verb_norm = normalize_phrase(m_strict.group("verb") or "")
-        phrase = _clean_custom_phrase(m_strict.group(2) or m_strict.group(3) or m_strict.group(4) or "")
-        steps_text = (m_strict.group(5) or "").strip()
+        quoted_phrase = (
+            m_strict.group(2)
+            or m_strict.group(3)
+            or m_strict.group(4)
+            or m_strict.group(5)
+            or ""
+        )
+        if quoted_phrase:
+            phrase = quoted_phrase.strip(" '\"“”‘’.,:")
+        else:
+            phrase = _clean_custom_phrase(m_strict.group(6) or "")
+        steps_text = (m_strict.group(7) or "").strip()
         if phrase and not _has_clock_or_timer_marker(phrase, reject_any_digit=False):
             # Guard against conditional cue prefixes inside the macro name
             if re.match(r"^(?:cu|khi|neu|he)\s+", normalize_phrase(phrase)):
@@ -3194,6 +3219,63 @@ def _parse_custom_command_create_or_edit(
                 steps = parse_multi_steps_from_text(steps_text)
             is_edit = verb_norm in ("sua", "chinh sua", "cap nhat", "doi")
             return phrase, steps, is_edit, True
+
+    # Branch 1b: Spoken-trigger macro teaching ("Từ giờ khi tôi nói <phrase> thì <steps>", "Khi tôi nói <phrase> thì <steps>")
+    m_spoken_teach = re.match(
+        r"^(?:(?:từ\s+(?:bây\s+)?giờ|sau\s+này|mỗi\s+(?:lần|khi))\s*,?\s*)?"
+        r"(?:khi|nếu|hễ|cứ|lúc)\s+"
+        r"(?:(?:tôi|mình|em|anh|chị|người\s+dùng)\s+)?"
+        r"(?:nói|bảo|gọi|đọc|hô|ra\s+lệnh)\s+"
+        r"(?:(?:câu|khẩu\s+lệnh|câu\s+lệnh|lệnh)\s+)?"
+        r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s*"
+        r"(?:,\s*)?(?:thì|là|->|:)\s+"
+        r"(?:(?:hãy|tự\s+động|giúp\s+(?:tôi|mình)|sẽ)\s+)?(.+)$",
+        raw_s,
+        flags=re.IGNORECASE,
+    )
+    if not m_spoken_teach:
+        m_spoken_teach = re.match(
+            r"^(?:(?:tu\s+(?:bay\s+)?gio|sau\s+nay|moi\s+(?:lan|khi))\s*,?\s*)?"
+            r"(?:khi|neu|he|cu|luc)\s+"
+            r"(?:(?:toi|minh|em|anh|chi|nguoi\s+dung)\s+)?"
+            r"(?:noi|bao|goi|doc|ho|ra\s+lenh)\s+"
+            r"(?:(?:cau|khau\s+lenh|cau\s+lenh|lenh)\s+)?"
+            r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s*"
+            r"(?:,\s*)?(?:thi|la|->|:)\s+"
+            r"(?:(?:hay|tu\s+dong|giup\s+(?:toi|minh)|se)\s+)?(.+)$",
+            strip_accents(raw_s),
+            flags=re.IGNORECASE,
+        )
+    if m_spoken_teach:
+        raw_phrase_sp = (
+            m_spoken_teach.group(1)
+            or m_spoken_teach.group(2)
+            or m_spoken_teach.group(3)
+            or m_spoken_teach.group(4)
+            or m_spoken_teach.group(5)
+            or ""
+        )
+        # Preserve original "chế độ ..." phrase when user explicitly says "khi tôi nói chế độ đi ngủ thì ..."
+        phrase_sp = raw_phrase_sp.strip(" '\"“”‘’.,:")
+        phrase_sp = re.sub(
+            r"^(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?|goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+",
+            "",
+            phrase_sp,
+            flags=re.IGNORECASE,
+        ).strip(" '\"“”‘’.,:")
+        steps_text_sp = re.sub(
+            r"\s+(?:nhé|nha|nhá|ạ|đi|giúp\s+(?:tôi|mình)|hộ\s+(?:tôi|mình)|nhe|nha|a|di)[.!?]*$",
+            "",
+            (m_spoken_teach.group(6) or "").strip(),
+            flags=re.IGNORECASE,
+        ).strip()
+        if phrase_sp and not _has_clock_or_timer_marker(phrase_sp, reject_any_digit=False):
+            if _UNSUPPORTED_DEVICE_RE.search(f" {normalize_phrase(steps_text_sp)} "):
+                steps_sp = []
+            else:
+                steps_sp = parse_multi_steps_from_text(steps_text_sp)
+            if steps_sp:
+                return phrase_sp, steps_sp, False, True
 
     # Non-strict branch never accepts unsupported devices or clock/timer/rule markers
     if has_unsupported or _STEP4_IMPLICIT_BLOCKED_PREFIX_RE.search(norm_full) or " thi " in f" {norm_full} ":
@@ -3595,6 +3677,25 @@ async def process_automation_nlu_command(
                     payload={"command_id": existing_match["command_id"], "phrase": clean_phrase, "steps": steps},
                 )
 
+            existing_dup = find_custom_command_by_norm(
+                phrase,
+                owner_user_id=user_id,
+                include_disabled=True,
+            )
+            if existing_dup is not None:
+                staged_dup = await prepare_pending_mutation(
+                    engine=engine,
+                    session=session,
+                    source=source,
+                    session_key=skey,
+                    action_kind="create_custom_command",
+                    payload={"phrase": phrase, "steps": steps, "overwrite": True},
+                    prompt_summary=f"Lệnh '{existing_dup['phrase']}' đã tồn tại, bạn muốn ghi đè không",
+                )
+                staged_dup["payload"]["duplicate"] = True
+                staged_dup["payload"]["existing_command"] = existing_dup
+                return staged_dup
+
             return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
@@ -3944,6 +4045,82 @@ async def process_automation_nlu_command(
                     "then_action": t_act,
                     "else_device_id": e_dev,
                     "else_action": e_act,
+                },
+            )
+
+    # ------------------------------------------------------------------
+    # STEP 5b. TOGGLE CUSTOM COMMAND ENABLED/DISABLED ("tắt lệnh X", "bật lại lệnh X")
+    # ------------------------------------------------------------------
+    norm_tog_cmd = re.sub(
+        r"^(?:(?:toi|minh|em)\s+muon\s+|giup\s+(?:toi|minh|anh|chi|em)\s+|ban\s+|hay\s+|xin\s+|vui\s+long\s+|lam\s+on\s+)+",
+        "",
+        norm,
+    ).strip()
+    m_cmd_off = re.match(
+        r"^(?:tam\s+tat|tam\s+dung|tam\s+ngung|vo\s+hieu\s+hoa|tat)\s+"
+        r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em)\s+)?"
+        r"(?:(?:cai|mot)\s+)?"
+        r"(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:rieng|tat|tuy\s+chinh|custom|giong\s+noi|da\s+luu))?|"
+        r"phim\s+tat(?:\s+giong\s+noi)?|ngu\s+canh|scene|kich\s+ban|bi\s+danh)\s+"
+        r"(?:(?:goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+)?(.+)$",
+        norm_tog_cmd,
+    )
+    m_cmd_on = re.match(
+        r"^(?:bat\s+lai|kich\s+hoat\s+lai|mo\s+lai|cho\s+chay\s+lai|bat)\s+"
+        r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em)\s+)?"
+        r"(?:(?:cai|mot)\s+)?"
+        r"(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:rieng|tat|tuy\s+chinh|custom|giong\s+noi|da\s+luu))?|"
+        r"phim\s+tat(?:\s+giong\s+noi)?|ngu\s+canh|scene|kich\s+ban|bi\s+danh)\s+"
+        r"(?:(?:goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+)?(.+)$",
+        norm_tog_cmd,
+    )
+    if m_cmd_off or m_cmd_on:
+        if tier >= 3:
+            return _deny_mutation_error(
+                session=session,
+                source=source,
+                category="rbac_deny_toggle_custom_command",
+                msg=GUEST_ONLY_TOGGLE_MSG_VI,
+                status_code=403,
+                target="custom_commands",
+            )
+        en_target = bool(m_cmd_on)
+        tail_tog = (m_cmd_on.group(1) if m_cmd_on else m_cmd_off.group(1)).strip(" '\".,:")  # type: ignore[union-attr]
+        tail_tog = re.sub(
+            r"\s+(?:giup\s+(?:minh|toi|anh|chi|em)|cho\s+(?:minh|toi|anh|chi|em)|ho\s+(?:minh|toi|anh|chi|em)|(?:gium|dum)(?:\s+(?:minh|toi|tui|em))?|di|luon|ngay|nhe|nha|a)+$",
+            "",
+            tail_tog,
+        ).strip(" '\".,:")
+        owner_scope_t = None if tier == 1 else user_id
+        existing_cmds_t = list_custom_commands(include_disabled=True, owner_user_id=owner_scope_t)
+        matched_tog = None
+        if tail_tog:
+            for cmd in existing_cmds_t:
+                c_norm = str(cmd.get("phrase_norm") or normalize_phrase(str(cmd.get("phrase") or ""))).strip()
+                if c_norm == tail_tog or c_norm in tail_tog or tail_tog in c_norm:
+                    matched_tog = cmd
+                    break
+            if matched_tog is None:
+                best_sc = 0.0
+                for cmd in existing_cmds_t:
+                    c_norm = str(cmd.get("phrase_norm") or normalize_phrase(str(cmd.get("phrase") or ""))).strip()
+                    sc = _fuzzy_ratio(tail_tog, c_norm)
+                    if sc >= 72.0 and sc > best_sc:
+                        best_sc = sc
+                        matched_tog = cmd
+        if matched_tog is not None:
+            return await execute_immediate_mutation(
+                engine=engine,
+                session=session,
+                source=source,
+                session_key=skey,
+                action_kind="update_custom_command",
+                payload={
+                    "command_id": matched_tog["command_id"],
+                    "phrase": matched_tog["phrase"],
+                    "steps": matched_tog["steps"],
+                    "enabled": en_target,
+                    "only_toggle": True,
                 },
             )
 
@@ -4347,6 +4524,35 @@ async def process_automation_nlu_command(
         raw_punct_clean = re.sub(r"[?!.,;:\"'`]+", " ", raw).strip()
         if raw_punct_clean and raw_punct_clean != raw:
             match_res = match_custom_command_with_ambiguity(raw_punct_clean, owner_user_id=user_id)
+
+    if match_res.get("status") == "disabled":
+        if tier >= 3:
+            return _deny_mutation_error(
+                session=session,
+                source=source,
+                category="rbac_deny_run_custom_command",
+                msg=GUEST_ONLY_TOGGLE_MSG_VI,
+                status_code=403,
+                target="custom_command",
+            )
+        cmd_dis = match_res.get("command") or {}
+        dis_msg = str(match_res.get("reply") or f"Lệnh '{cmd_dis.get('phrase', raw)}' hiện đang bị tắt.")
+        return {
+            "handled": True,
+            "status_code": 200,
+            "payload": {
+                "ok": False,
+                "disabled": True,
+                "executed": False,
+                "requires_confirmation": False,
+                "kind": "custom_command_disabled",
+                "command": cmd_dis,
+                "error": dis_msg,
+                "reply": dis_msg,
+                "exact_spoken_reply": dis_msg,
+                "snapshot": engine.get_snapshot(session=session, sync=False) if hasattr(engine, "get_snapshot") else {},
+            },
+        }
 
     if match_res.get("status") == "ambiguous":
         if tier >= 3:

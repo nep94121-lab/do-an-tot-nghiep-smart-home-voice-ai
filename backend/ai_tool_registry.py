@@ -45,6 +45,7 @@ from backend.automation_repo import (
     check_tier1_schedule_conflict,
     compute_candidate_schedule_state,
     delete_automation_rule,
+    find_custom_command_by_norm,
     find_custom_command_by_text,
     format_device_action_vi,
     format_duration_vi,
@@ -205,6 +206,13 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="read_sensors",
         description="Đọc toàn bộ giá trị 3 cảm biến hiện tại gồm nhiệt độ, độ ẩm không khí, độ ẩm đất và cảm biến âm thanh.",
+        parameters={"type": "OBJECT", "properties": {}},
+        requires_confirmation=False,
+        category="sensors",
+    ),
+    ToolSpec(
+        name="get_current_time",
+        description="Đọc giờ hiện tại theo múi giờ Việt Nam (GMT+7) khi người dùng hỏi mấy giờ rồi hoặc giờ hiện tại.",
         parameters={"type": "OBJECT", "properties": {}},
         requires_confirmation=False,
         category="sensors",
@@ -1349,6 +1357,20 @@ async def dispatch_tool(
         )
         return _wrap_payload({"ok": True, "sensors": sensors, "reply": reply})
 
+    if name == "get_current_time":
+        from backend.engine.constants_and_time import get_vn_now
+
+        now_vn = get_vn_now()
+        reply = f"Bây giờ là {now_vn.hour:02d} giờ {now_vn.minute:02d} phút."
+        return _wrap_payload({
+            "ok": True,
+            "kind": "time_query",
+            "time_hhmm": now_vn.strftime("%H:%M"),
+            "timezone": "Asia/Ho_Chi_Minh",
+            "reply": reply,
+            "exact_spoken_reply": reply,
+        })
+
     if name == "set_or_query_sensors":
         op = str(tool_args.get("operation") or "query").strip().lower()
         if op == "query":
@@ -1752,6 +1774,25 @@ async def dispatch_tool(
         ok_rb, rb_msg = check_steps_rbac(clean_steps, tier)
         if not ok_rb:
             return _err_resp(rb_msg, status_code=403, rbac_blocked=True)
+        existing_dup = find_custom_command_by_norm(
+            phrase,
+            owner_user_id=user_id,
+            include_disabled=True,
+        )
+        if existing_dup is not None and not bool(tool_args.get("overwrite")):
+            staged_dup = await prepare_pending_mutation(
+                engine=engine,
+                session=session,
+                source=source,
+                session_key=skey,
+                action_kind="create_custom_command",
+                payload={"phrase": phrase, "steps": clean_steps, "overwrite": True},
+                prompt_summary=f"Lệnh '{existing_dup['phrase']}' đã tồn tại, bạn muốn ghi đè không",
+            )
+            pl = dict(staged_dup["payload"])
+            pl["duplicate"] = True
+            pl["existing_command"] = existing_dup
+            return _wrap_payload(pl, status_code=int(staged_dup["status_code"]))
         return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
@@ -1766,10 +1807,43 @@ async def dispatch_tool(
             return _err_resp(GUEST_ONLY_TOGGLE_MSG_VI, status_code=403, rbac_blocked=True)
         cid = str(tool_args.get("command_id") or "").strip()
         phrase = str(tool_args.get("phrase") or "").strip()
-        all_cmds = list_custom_commands(include_disabled=False, owner_user_id=owner_filter)
-        cmd_hit = next((c for c in all_cmds if c["command_id"] == cid), None) if cid else None
+        all_cmds_all = list_custom_commands(include_disabled=True, owner_user_id=owner_filter)
+        cmd_hit = next((c for c in all_cmds_all if c["command_id"] == cid), None) if cid else None
+        if cmd_hit is not None and not bool(cmd_hit.get("enabled", True)):
+            dis_msg = f"Lệnh '{cmd_hit['phrase']}' hiện đang bị tắt."
+            return _wrap_payload(
+                {
+                    "ok": False,
+                    "disabled": True,
+                    "executed": False,
+                    "requires_confirmation": False,
+                    "kind": "custom_command_disabled",
+                    "command": cmd_hit,
+                    "error": dis_msg,
+                    "reply": dis_msg,
+                    "exact_spoken_reply": dis_msg,
+                },
+                status_code=200,
+            )
         if cmd_hit is None and phrase:
             match_res = match_custom_command_with_ambiguity(phrase, owner_user_id=owner_filter)
+            if match_res.get("status") == "disabled":
+                cmd_dis = match_res.get("command") or {}
+                dis_msg = str(match_res.get("reply") or f"Lệnh '{cmd_dis.get('phrase', phrase)}' hiện đang bị tắt.")
+                return _wrap_payload(
+                    {
+                        "ok": False,
+                        "disabled": True,
+                        "executed": False,
+                        "requires_confirmation": False,
+                        "kind": "custom_command_disabled",
+                        "command": cmd_dis,
+                        "error": dis_msg,
+                        "reply": dis_msg,
+                        "exact_spoken_reply": dis_msg,
+                    },
+                    status_code=200,
+                )
             if match_res.get("status") == "ambiguous":
                 clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào?")
                 return _wrap_payload(
@@ -1803,7 +1877,7 @@ async def dispatch_tool(
         all_cmds = list_custom_commands(include_disabled=True)
         existing = next((c for c in all_cmds if c["command_id"] == cid), None) if cid else None
         if existing is None and phrase:
-            existing = find_custom_command_by_text(phrase, owner_user_id=owner_filter)
+            existing = find_custom_command_by_norm(phrase, owner_user_id=owner_filter, include_disabled=True) or find_custom_command_by_text(phrase, owner_user_id=owner_filter)
         if existing is None:
             return _err_resp("Không tìm thấy lệnh tùy chỉnh cần sửa.", status_code=404)
         if tier > 1 and existing["owner_user_id"] != user_id:
@@ -1820,13 +1894,20 @@ async def dispatch_tool(
         if not ok_rb:
             return _err_resp(rb_msg, status_code=403, rbac_blocked=True)
         enabled = bool(tool_args["enabled"]) if "enabled" in tool_args and tool_args["enabled"] is not None else bool(existing["enabled"])
+        only_toggle = (
+            "enabled" in tool_args
+            and tool_args["enabled"] is not None
+            and not tool_args.get("new_phrase")
+            and not tool_args.get("steps")
+            and not tool_args.get("steps_text")
+        )
         return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="update_custom_command",
-            payload={"command_id": existing["command_id"], "phrase": new_phrase, "steps": clean_steps, "enabled": enabled},
+            payload={"command_id": existing["command_id"], "phrase": new_phrase, "steps": clean_steps, "enabled": enabled, "only_toggle": only_toggle},
         )
 
     if name == "delete_custom_command":
@@ -1835,7 +1916,7 @@ async def dispatch_tool(
         all_cmds = list_custom_commands(include_disabled=True)
         existing = next((c for c in all_cmds if c["command_id"] == cid), None) if cid else None
         if existing is None and phrase:
-            existing = find_custom_command_by_text(phrase, owner_user_id=owner_filter)
+            existing = find_custom_command_by_norm(phrase, owner_user_id=owner_filter, include_disabled=True) or find_custom_command_by_text(phrase, owner_user_id=owner_filter)
         if existing is None:
             return _err_resp("Không tìm thấy lệnh tùy chỉnh cần xóa.", status_code=404)
         if tier > 1 and existing["owner_user_id"] != user_id:

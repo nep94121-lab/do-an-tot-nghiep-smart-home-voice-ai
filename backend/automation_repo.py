@@ -1453,6 +1453,7 @@ def list_custom_commands(
 ) -> list[dict[str, Any]]:
     if not include_disabled:
         _, _, cmds = get_automation_snapshot_bundle(db_path=db_path)
+        cmds = [c for c in cmds if bool(c.get("enabled", True))]
         if owner_user_id is not None and str(owner_user_id).strip():
             uid = str(owner_user_id).strip()
             return [c for c in cmds if str(c.get("owner_user_id") or "") == uid]
@@ -1489,7 +1490,7 @@ def get_automation_snapshot_bundle(
     try:
         scheds = _list_schedules_in_conn(conn, include_disabled=True)
         rules = _list_automation_rules_in_conn(conn, include_disabled=False)
-        cmds = _list_custom_commands_in_conn(conn, include_disabled=False)
+        cmds = _list_custom_commands_in_conn(conn, include_disabled=True)
     finally:
         conn.close()
     with _DB_LOCK:
@@ -1744,6 +1745,73 @@ def _format_ambiguous_custom_command_question_vi(candidates: list[dict[str, Any]
     return "Bạn muốn chạy lệnh tùy chỉnh nào?"
 
 
+def find_custom_command_by_norm(
+    phrase: str,
+    *,
+    owner_user_id: str | None = None,
+    include_disabled: bool = True,
+    db_path: pathlib.Path | None = None,
+) -> dict[str, Any] | None:
+    """Find an existing custom command matching normalized phrase (exact duplicate check)."""
+    norm = normalize_phrase(str(phrase or "").strip())
+    if not norm:
+        return None
+    cmds = list_custom_commands(
+        include_disabled=include_disabled,
+        owner_user_id=owner_user_id,
+        db_path=db_path,
+    )
+    for cmd in cmds:
+        c_norm = str(cmd.get("phrase_norm") or normalize_phrase(str(cmd.get("phrase") or ""))).strip()
+        if c_norm == norm:
+            return cmd
+    return None
+
+
+def _match_disabled_custom_command(
+    norm_text: str,
+    *,
+    owner_user_id: str | None = None,
+    db_path: pathlib.Path | None = None,
+) -> dict[str, Any] | None:
+    """Check if norm_text explicitly targets a disabled custom command."""
+    if not norm_text or _CUSTOM_CMD_MANAGEMENT_GUARD_RE.match(norm_text):
+        return None
+    all_cmds = list_custom_commands(include_disabled=True, owner_user_id=owner_user_id, db_path=db_path)
+    disabled_cmds = [c for c in all_cmds if not bool(c.get("enabled", True))]
+    if not disabled_cmds:
+        return None
+    for cmd in disabled_cmds:
+        if cmd["phrase_norm"] == norm_text:
+            return {
+                "status": "disabled",
+                "command": cmd,
+                "score": 1.0,
+                "match_type": "disabled_exact",
+                "candidates": [cmd],
+                "reply": f"Lệnh '{cmd['phrase']}' hiện đang bị tắt.",
+            }
+    for prefix in _CUSTOM_CMD_INVOCATION_PREFIXES:
+        if norm_text.startswith(prefix):
+            cand = norm_text[len(prefix):].strip()
+            cand_no_polite = re.sub(
+                r"\s+(?:(?:giup|ho|gium|dum|cho)\s+(?:toi|minh|anh|chi|em)|di|nhe|nha|a|luon|ngay|voi|nao)+$",
+                "",
+                cand,
+            ).strip()
+            for cmd in disabled_cmds:
+                if cmd["phrase_norm"] == cand or (cand_no_polite and cmd["phrase_norm"] == cand_no_polite):
+                    return {
+                        "status": "disabled",
+                        "command": cmd,
+                        "score": 0.99,
+                        "match_type": "disabled_prefix_exact",
+                        "candidates": [cmd],
+                        "reply": f"Lệnh '{cmd['phrase']}' hiện đang bị tắt.",
+                    }
+    return None
+
+
 def match_custom_command_with_ambiguity(
     text: str,
     *,
@@ -1771,6 +1839,9 @@ def match_custom_command_with_ambiguity(
         pass
     commands = list_custom_commands(include_disabled=False, owner_user_id=owner_user_id, db_path=db_path)
     if not commands:
+        dis_hit = _match_disabled_custom_command(norm_text, owner_user_id=owner_user_id, db_path=db_path)
+        if dis_hit is not None:
+            return dis_hit
         return {"status": "none", "command": None, "candidates": []}
 
     # 1. Exact normalized match
@@ -1962,6 +2033,9 @@ def match_custom_command_with_ambiguity(
             scored.append((best_cmd_score, len(pn), cmd, best_cmd_kind))
 
     if not scored:
+        dis_hit = _match_disabled_custom_command(norm_text, owner_user_id=owner_user_id, db_path=db_path)
+        if dis_hit is not None:
+            return dis_hit
         return {"status": "none", "command": None, "candidates": []}
 
     scored.sort(key=lambda item: (item[0], item[1]), reverse=True)

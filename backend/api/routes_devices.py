@@ -966,7 +966,7 @@ async def _api_text_command_core(
         if effective_tier < 3
         else {"status": "none", "command": None}
     )
-    has_saved_custom_txt = saved_custom_txt_match.get("status") in ("match", "ambiguous")
+    has_saved_custom_txt = saved_custom_txt_match.get("status") in ("match", "ambiguous", "disabled")
     if not has_saved_custom_txt:
         small_talk = classify_small_talk_vi(text, user_name=str(effective_user or ""))
         if small_talk is not None:
@@ -1207,13 +1207,42 @@ async def _api_text_command_core(
 
         exec_results: list[dict[str, Any]] = []
         exec_summary_items: list[dict[str, Any]] = []
-        for item in direct_intents:
-            dev_id = item["device_id"]
-            act = item["action"]
-            prev_st = str((_REST_ENGINE.devices.get(dev_id) or {}).get("state") or "")
+        intent_dev_ids = [str(it.get("device_id") or "") for it in direct_intents]
+        intent_polarities = [
+            "on" if str(it.get("action") or "").lower() in ("open", "turn_on", "on") else "off"
+            for it in direct_intents
+        ]
+        all_canonical_ids = {
+            "living_room_light",
+            "bedroom_light",
+            "garden_pump",
+            "alarm_siren",
+            "speaker_amp",
+            "main_door",
+        }
+        intent_target = ""
+        atomic_calls: list[tuple[str, str, list[dict[str, str]]]] = []
+        if len(set(intent_polarities)) == 1 and len(direct_intents) == 6 and set(intent_dev_ids) == all_canonical_ids:
+            intent_target = "all_devices"
+            atomic_act = "turn_on" if intent_polarities[0] == "on" else "turn_off"
+            atomic_calls = [("all_devices", atomic_act, direct_intents)]
+        elif len(set(intent_polarities)) == 1 and len(direct_intents) == 2 and set(intent_dev_ids) == {"living_room_light", "bedroom_light"}:
+            intent_target = "all_lights"
+            atomic_act = "turn_on" if intent_polarities[0] == "on" else "turn_off"
+            atomic_calls = [("all_lights", atomic_act, direct_intents)]
+        else:
+            atomic_calls = [(it["device_id"], it["action"], [it]) for it in direct_intents]
+
+        await asyncio.to_thread(_REST_ENGINE.sync_from_shared_store, True)
+        prev_states_map = {
+            str(it.get("device_id") or ""): str((_REST_ENGINE.devices.get(str(it.get("device_id") or "")) or {}).get("state") or "")
+            for it in direct_intents
+        }
+
+        for call_dev_id, call_act, covered_items in atomic_calls:
             res = await _REST_ENGINE.execute_device_action(
-                dev_id,
-                act,
+                call_dev_id,
+                call_act,
                 source="text_command",
                 bypass_rbac=False,
                 request_tier=effective_tier,
@@ -1240,7 +1269,7 @@ async def _api_text_command_core(
                     "rbac_blocked": is_blk,
                     "board_offline": is_offline,
                     "delivery_status": res.get("delivery_status") or ("BOARD_OFFLINE" if is_offline else "FAILED"),
-                    "device_id": res.get("device_id", dev_id),
+                    "device_id": res.get("device_id", call_dev_id),
                     "tier": effective_tier,
                     "error": err_txt,
                     "reply": err_txt,
@@ -1254,17 +1283,70 @@ async def _api_text_command_core(
                     err_payload["board_health"] = res.get("board_health") or _REST_ENGINE.get_board_health()
                 return JSONResponse(err_payload, status_code=st_code)
             exec_results.append(res)
-            new_st = str((_REST_ENGINE.devices.get(dev_id) or {}).get("state") or "")
-            exec_summary_items.append({
-                "device_id": dev_id,
-                "action": act,
-                "previous_state": prev_st,
-                "state": new_st,
-                "already_in_state": bool(prev_st and new_st and prev_st == new_st),
-            })
+            res_sub_map: dict[str, dict[str, Any]] = {}
+            for sub in (res.get("results") or []):
+                if isinstance(sub, dict) and sub.get("device_id"):
+                    res_sub_map[str(sub["device_id"])] = sub
+            for item in covered_items:
+                dev_id = item["device_id"]
+                act = item["action"]
+                prev_st = prev_states_map.get(dev_id, "")
+                sub_rec = res_sub_map.get(dev_id) or {}
+                new_st = str(
+                    sub_rec.get("state")
+                    or (res.get("state") if res.get("device_id") == dev_id else "")
+                    or (_REST_ENGINE.devices.get(dev_id) or {}).get("state")
+                    or ""
+                ).upper()
+                expected_st = (
+                    ("OPEN" if act in ("open", "turn_on", "on") else "CLOSED")
+                    if dev_id == "main_door"
+                    else ("ON" if act in ("open", "turn_on", "on") else "OFF")
+                )
+                exec_summary_items.append({
+                    "device_id": dev_id,
+                    "action": act,
+                    "previous_state": prev_st,
+                    "state": new_st,
+                    "expected_state": expected_st,
+                    "state_matched": bool(new_st == expected_st),
+                    "stale_ignored": bool(sub_rec.get("stale_ignored")),
+                    "already_in_state": bool(sub_rec.get("already_in_state")) if "already_in_state" in sub_rec else bool(prev_st and new_st and prev_st == new_st),
+                })
 
         await broadcast_rest_state_to_bridges()
-        spoken_ok = ensure_vietnamese_reply(format_short_action_reply_vi(exec_summary_items, _REST_ENGINE.devices))
+        mismatched = [it for it in exec_summary_items if not it.get("state_matched", True)]
+        if mismatched:
+            failed_names = [
+                str((_REST_ENGINE.devices.get(it["device_id"]) or {}).get("name") or it["device_id"]).lower()
+                for it in mismatched
+            ]
+            err_mismatch = ensure_vietnamese_reply(
+                f"Không thể đổi trạng thái {', '.join(failed_names)}."
+            )
+            return JSONResponse(
+                {
+                    "ok": False,
+                    "executed": False,
+                    "confirmed": False,
+                    "requires_confirmation": False,
+                    "rbac_blocked": False,
+                    "tier": effective_tier,
+                    "device_id": mismatched[0]["device_id"],
+                    "state": mismatched[0]["state"],
+                    "intents": direct_intents,
+                    "results": exec_results,
+                    "error": err_mismatch,
+                    "reply": err_mismatch,
+                    "exact_spoken_reply": err_mismatch,
+                    "snapshot": _REST_ENGINE.get_snapshot(session=session, sync=False),
+                },
+                status_code=409,
+            )
+
+        spoken_ok = ensure_vietnamese_reply(
+            format_short_action_reply_vi(exec_summary_items, _REST_ENGINE.devices, intent_target=intent_target)
+        )
         last_item = exec_summary_items[-1]
         return JSONResponse(
             {
