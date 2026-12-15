@@ -579,3 +579,202 @@ def test_bug8_offline_stt_default_cache_and_day_lenh_wav(owner_client, monkeypat
     assert "điều kiện cảm biến" not in str(out.get("reply") or "").lower()
     scene = out.get("scene") or out.get("command") or {}
     assert scene.get("phrase") == "chế độ đi ngủ"
+
+
+# =============================================================================
+# RUN-1 LIVE WS BUGS: W1 (sensor persist), W2 (bare light), W3 (voice enroll),
+# W4 (silent audio tail watchdog), #20 (unknown device unified reply)
+# =============================================================================
+
+
+def test_w1_isolated_ws_sensor_set_persists_to_sqlite_and_api_state(owner_client):
+    client, sess = owner_client
+    isolated = _REST_ENGINE.create_isolated_ws_view()
+    bridge = LiveBridgeSession(ws=None, engine=isolated, ws_session=sess)
+    try:
+        res_t = _run(
+            bridge.handle_tool_call(
+                SimpleNamespace(
+                    name="set_or_query_sensors",
+                    args={"operation": "set", "temp_c": 31.0},
+                )
+            )
+        )
+        assert res_t["ok"] is True
+        st_after = client.get("/api/state").json()
+        temp_val = (st_after.get("sensors") or {}).get("temperature_c")
+        if temp_val is None:
+            temp_val = ((st_after.get("mqtt") or {}).get("dht11_telemetry") or {}).get("temp_c")
+        assert float(temp_val) == pytest.approx(31.0, abs=0.1)
+
+        res_s = _run(
+            bridge.handle_tool_call(
+                SimpleNamespace(
+                    name="set_or_query_sensors",
+                    args={"operation": "set", "soil_moisture_pct": 55.0},
+                )
+            )
+        )
+        assert res_s["ok"] is True
+        st_after2 = client.get("/api/state").json()
+        soil_val = (st_after2.get("sensors") or {}).get("soil_moisture_pct")
+        if soil_val is None:
+            soil_val = ((st_after2.get("mqtt") or {}).get("soil_moisture_telemetry") or {}).get("soil_moisture_pct")
+        assert float(soil_val) == pytest.approx(55.0, abs=0.5)
+    finally:
+        _run(_REST_ENGINE.update_sensor_telemetry(28.5, 65.0))
+        _run(_REST_ENGINE.update_soil_moisture_telemetry(62.0))
+
+
+def test_w2_ambiguous_bare_light_blocked_from_all_lights_on_ws(owner_client):
+    client, sess = owner_client
+    isolated = _REST_ENGINE.create_isolated_ws_view()
+    bridge = LiveBridgeSession(ws=None, engine=isolated, ws_session=sess)
+
+    # Ambiguous bare "Bật đèn." MUST NOT toggle all_lights
+    bridge.turn_in_tx = ["Bật đèn."]
+    res_amb = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="control_device",
+                args={"device_id": "all_lights", "action": "turn_on"},
+            )
+        )
+    )
+    assert res_amb["ok"] is False
+    assert res_amb["executed"] is False
+    assert res_amb["needs_clarification"] is True
+    assert "đèn phòng khách hay đèn phòng ngủ" in res_amb["reply"].lower()
+    api_map = _device_state_map(client.get("/api/state").json())
+    assert api_map["living_room_light"] == "OFF"
+    assert api_map["bedroom_light"] == "OFF"
+
+    # Explicit "Bật tất cả đèn." MUST succeed
+    bridge.turn_in_tx = ["Bật tất cả đèn."]
+    res_all = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="control_device",
+                args={"device_id": "all_lights", "action": "turn_on"},
+            )
+        )
+    )
+    assert res_all["ok"] is True
+    api_map2 = _device_state_map(client.get("/api/state").json())
+    assert api_map2["living_room_light"] == "ON"
+    assert api_map2["bedroom_light"] == "ON"
+
+
+def test_w3_and_20_voice_enrollment_retired_and_unknown_device_prompt(owner_client):
+    _, sess = owner_client
+    from backend.live.prompt_builder import build_system_instruction
+    from backend.ui_registry import get_ui_guidance
+
+    # Direct registry check
+    g = get_ui_guidance(topic="voice", query="Đăng ký giọng nói mới")
+    assert g["topic"] == "voice_enrollment"
+    assert "đã được gỡ bỏ" in g["reply"].lower()
+    assert "qr" in g["reply"].lower()
+
+    # Live tool check when Gemini passes only topic="voice" without query
+    bridge = LiveBridgeSession(ws=None, engine=_REST_ENGINE, ws_session=sess)
+    bridge.turn_in_tx = ["Đăng ký giọng nói mới."]
+    res_g = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(name="get_ui_guidance", args={"topic": "voice"})
+        )
+    )
+    assert res_g["ok"] is True
+    assert res_g["topic"] == "voice_enrollment"
+    assert "đã được gỡ bỏ" in res_g["reply"].lower()
+    assert "nhấn nút micro" not in res_g["reply"].lower()
+
+    # Prompt covers W2, W3, and #20 unified unknown-device refusal
+    sys_prompt = build_system_instruction(_REST_ENGINE)
+    assert "đăng ký giọng nói đã được gỡ bỏ" in sys_prompt.lower()
+    assert "xin lỗi, thiết bị này không có trong hệ thống." in sys_prompt.lower()
+    assert "bạn muốn bật đèn phòng khách hay đèn phòng ngủ?" in sys_prompt.lower()
+
+
+def test_w4_silent_audio_tail_watchdog_cuts_tail_and_preserves_normal_speech(owner_client):
+    import math
+    import struct
+    import time as _time
+
+    _, sess = owner_client
+    sent_events: list[dict[str, Any]] = []
+
+    class _FakeWs:
+        async def send_text(self, text: str) -> None:
+            import json as _json
+
+            sent_events.append(_json.loads(text))
+
+    def _make_pcm24k_chunk(ms: int, amp: int) -> bytes:
+        n = int(24000 * ms / 1000)
+        return struct.pack(
+            f"<{n}h",
+            *[int(amp * math.sin(2.0 * math.pi * 440.0 * i / 24000.0)) for i in range(n)],
+        )
+
+    bridge = LiveBridgeSession(ws=_FakeWs(), engine=_REST_ENGINE, ws_session=sess)
+    voiced_100ms = _make_pcm24k_chunk(100, amp=5000)  # RMS ~0.108
+    silent_100ms = _make_pcm24k_chunk(100, amp=20)    # RMS ~0.0004
+
+    async def _scenario_tail_cutoff() -> None:
+        t0 = _time.perf_counter()
+        bridge._reset_turn_metrics(anchor_ts=t0)
+        bridge.turn_in_tx = ["Không."]
+        bridge.turn_out_tx = ["Đã hủy."]
+        bridge._turn_last_out_tx_ts = t0
+
+        # 600ms of real speech ("Đã hủy.")
+        for i in range(6):
+            cut = await bridge._emit_audio_chunk_payload(voiced_100ms, t0 + 0.1 * i)
+            assert cut is False
+        assert not any(e.get("type") == "turn_complete" for e in sent_events)
+
+        # 8 seconds (80 x 100ms) of silent tail with NO sc.turn_complete from Gemini
+        cut_index = None
+        for j in range(80):
+            cut = await bridge._emit_audio_chunk_payload(silent_100ms, t0 + 0.6 + 0.1 * j)
+            if cut and cut_index is None:
+                cut_index = j
+        assert cut_index is not None and 20 <= cut_index <= 25, f"Unexpected cutoff index: {cut_index}"
+        assert bridge._stale_tail_draining is True
+
+        tc_events = [e for e in sent_events if e.get("type") == "turn_complete"]
+        assert len(tc_events) == 1
+        assert tc_events[0]["said"] == "Đã hủy."
+        assert tc_events[0]["heard"] == "Không."
+        assert tc_events[0].get("tail_cutoff") is True
+
+        # Trailing silent audio chunks were suppressed, NOT streamed for 8s
+        audio_events = [e for e in sent_events if e.get("type") == "audio_chunk"]
+        assert len(audio_events) <= 15, f"Too many audio chunks forwarded: {len(audio_events)}"
+
+        # Echo guard must NOT be locked for 8s
+        assert (bridge.echo_guard._ai_playback_end_ts - _time.perf_counter()) < 2.5
+
+    _run(_scenario_tail_cutoff())
+
+    # Normal 2.5s speech with a brief 300ms pause MUST NOT trigger watchdog early
+    sent_events.clear()
+    bridge._stale_tail_draining = False
+
+    async def _scenario_normal_speech() -> None:
+        t0 = _time.perf_counter()
+        bridge._reset_turn_metrics(anchor_ts=t0)
+        bridge.turn_in_tx = ["Nhiệt độ bao nhiêu?"]
+        bridge.turn_out_tx = ["Nhiệt độ phòng 28.5 độ C, độ ẩm không khí 65%."]
+        bridge._turn_last_out_tx_ts = t0
+        for i in range(10):
+            assert await bridge._emit_audio_chunk_payload(voiced_100ms, t0 + 0.1 * i) is False
+        for j in range(3):
+            assert await bridge._emit_audio_chunk_payload(silent_100ms, t0 + 1.0 + 0.1 * j) is False
+        for k in range(15):
+            assert await bridge._emit_audio_chunk_payload(voiced_100ms, t0 + 1.3 + 0.1 * k) is False
+        assert not any(e.get("type") == "turn_complete" for e in sent_events)
+        assert bridge._stale_tail_draining is False
+
+    _run(_scenario_normal_speech())

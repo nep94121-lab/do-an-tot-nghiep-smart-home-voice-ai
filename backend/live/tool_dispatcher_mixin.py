@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import re
 import time
 from types import SimpleNamespace
 from typing import Any
@@ -373,9 +374,14 @@ class LiveToolDispatcherMixin:
         ):
             from backend.ai_tool_registry import dispatch_tool as _dispatch_unified_tool
 
+            call_args = dict(args)
+            if name == "get_ui_guidance" and not str(call_args.get("query") or "").strip():
+                heard_for_guide = "".join(getattr(self, "turn_in_tx", []) or []).strip()
+                if heard_for_guide:
+                    call_args["query"] = heard_for_guide
             res_u = await _dispatch_unified_tool(
                 name,
-                args,
+                call_args,
                 engine=self.engine,
                 session=actor_sess,
                 source="gemini_live",
@@ -914,7 +920,52 @@ class LiveToolDispatcherMixin:
                 else raw_dev
             )
             if cid_ctrl not in self.engine.devices and cid_ctrl not in ("all_lights", "all_devices"):
-                return {"ok": False, "status_code": 404, "error": "Thiết bị này chưa được hỗ trợ trong hệ thống."}
+                unsupported_msg = "Xin lỗi, thiết bị này không có trong hệ thống."
+                return {
+                    "ok": False,
+                    "status_code": 404,
+                    "error": unsupported_msg,
+                    "reply": unsupported_msg,
+                    "exact_spoken_reply": unsupported_msg,
+                    "instruction_for_ai": f"BẮT BUỘC nói ngắn gọn, đúng nguyên văn câu sau: '{unsupported_msg}'",
+                }
+
+            if cid_ctrl == "all_lights":
+                heard_turn = "".join(getattr(self, "turn_in_tx", []) or []).strip()
+                if heard_turn:
+                    from backend.voice.vietnamese_policy import strip_vi_accents
+
+                    heard_norm = re.sub(r"[^a-z0-9]+", " ", strip_vi_accents(heard_turn.lower())).strip()
+                    heard_pad = f" {heard_norm} "
+                    has_plural_light_cue = any(
+                        k in heard_pad
+                        for k in (
+                            " tat ca ",
+                            " het ",
+                            " toan bo ",
+                            " moi ",
+                            " ca hai ",
+                            " hai den ",
+                            " 2 den ",
+                            " hai phong ",
+                            " 2 phong ",
+                            " cac den ",
+                            " toan nha ",
+                            " ca nha ",
+                        )
+                    )
+                    has_room_cue = any(k in heard_pad for k in (" khach ", " ngu ", " buong "))
+                    if " den " in heard_pad and not has_plural_light_cue and not has_room_cue:
+                        act_vi = "tắt" if raw_act.lower() in ("turn_off", "off", "close") else "bật"
+                        clar_q = f"Bạn muốn {act_vi} đèn phòng khách hay đèn phòng ngủ?"
+                        return {
+                            "ok": False,
+                            "executed": False,
+                            "needs_clarification": True,
+                            "reply": clar_q,
+                            "exact_spoken_reply": clar_q,
+                            "instruction_for_ai": f"TUYỆT ĐỐI KHÔNG đổi thiết bị. Chỉ hỏi đúng 1 câu ngắn: '{clar_q}'",
+                        }
 
             targets = _expand_targets(cid_ctrl)
             for td in targets:

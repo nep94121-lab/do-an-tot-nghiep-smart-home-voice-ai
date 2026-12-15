@@ -1442,6 +1442,14 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 if root is not self:
                     root.server_connected = self.server_connected
                     root.pump_manual_override_off = getattr(self, "pump_manual_override_off", False)
+                    if getattr(self, "_state_dirty_in_tx", False):
+                        root._state_dirty_in_tx = True
+                        self._state_dirty_in_tx = False
+                    if getattr(self, "mqtt_bridge", None) is not None and getattr(root, "mqtt_bridge", None) is not None and self.mqtt_bridge is not root.mqtt_bridge:
+                        root.mqtt_bridge.dht11_telemetry.update(self.mqtt_bridge.dht11_telemetry)
+                        root.mqtt_bridge.soil_moisture_telemetry.update(self.mqtt_bridge.soil_moisture_telemetry)
+                        if hasattr(self.mqtt_bridge, "sound_telemetry") and hasattr(root.mqtt_bridge, "sound_telemetry"):
+                            root.mqtt_bridge.sound_telemetry.update(self.mqtt_bridge.sound_telemetry)
 
                 with root._state_sync_lock:
                     needs_commit = bool(root._state_dirty_in_tx or root._dirty_device_ids)
@@ -2492,6 +2500,11 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 mark_attached=from_hardware,
             )
             self._state_dirty_in_tx = True
+            root_eng = getattr(self, "_root_engine", self)
+            if root_eng is not self:
+                root_eng._state_dirty_in_tx = True
+                if getattr(root_eng, "mqtt_bridge", None) is not None and root_eng.mqtt_bridge is not self.mqtt_bridge:
+                    root_eng.mqtt_bridge.dht11_telemetry.update(self.mqtt_bridge.dht11_telemetry)
             t_clamped = float(self.mqtt_bridge.dht11_telemetry["temp_c"])
             h_clamped = float(self.mqtt_bridge.dht11_telemetry["humidity_pct"])
             triggered: list[dict[str, Any]] = []
@@ -2558,6 +2571,11 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             pkt = await self.mqtt_bridge.update_soil_moisture_telemetry(soil_moisture_pct)
             self.record_board_heartbeat(persist=False, mark_attached=from_hardware)
             self._state_dirty_in_tx = True
+            root_eng = getattr(self, "_root_engine", self)
+            if root_eng is not self:
+                root_eng._state_dirty_in_tx = True
+                if getattr(root_eng, "mqtt_bridge", None) is not None and root_eng.mqtt_bridge is not self.mqtt_bridge:
+                    root_eng.mqtt_bridge.soil_moisture_telemetry.update(self.mqtt_bridge.soil_moisture_telemetry)
             pct = float(self.mqtt_bridge.soil_moisture_telemetry["soil_moisture_pct"])
             triggered: list[dict[str, Any]] = []
             auto_action = "NONE"
@@ -2653,6 +2671,11 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             )
             self.record_board_heartbeat(persist=False, mark_attached=from_hardware)
             self._state_dirty_in_tx = True
+            root_eng = getattr(self, "_root_engine", self)
+            if root_eng is not self:
+                root_eng._state_dirty_in_tx = True
+                if getattr(root_eng, "mqtt_bridge", None) is not None and root_eng.mqtt_bridge is not self.mqtt_bridge:
+                    root_eng.mqtt_bridge.sound_telemetry.update(self.mqtt_bridge.sound_telemetry)
             snd = dict(self.mqtt_bridge.sound_telemetry)
             is_loud = bool(snd.get("sound_detected", False))
             triggered_rules = await self._evaluate_reactive_if_else(

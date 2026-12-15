@@ -15,15 +15,40 @@ import base64
 import copy
 import json
 import logging
+import math
 import os
 import pathlib
 import re
 import sys
 import time
 import wave
+from array import array
 from typing import Any
 
 LOG = logging.getLogger("backend.live.gemini_bridge")
+
+LIVE_AUDIO_TAIL_SPEECH_RMS = 0.012
+LIVE_AUDIO_TAIL_MIN_VOICED_MS = 280.0
+LIVE_AUDIO_TAIL_SUPPRESS_SILENCE_MS = 500.0
+LIVE_AUDIO_TAIL_MAX_SILENCE_MS = 2200.0
+LIVE_AUDIO_TAIL_MAX_STALE_TOTAL_MS = 12000.0
+
+
+def _pcm16_rms_norm(pcm_bytes: bytes) -> float:
+    n_bytes = (len(pcm_bytes) // 2) * 2
+    if n_bytes <= 0:
+        return 0.0
+    samples = array("h")
+    samples.frombytes(pcm_bytes[:n_bytes])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    n = len(samples)
+    if n == 0:
+        return 0.0
+    acc = 0.0
+    for s in samples:
+        acc += float(s) * float(s)
+    return math.sqrt(acc / n) / 32768.0
 
 _PENDING_AUDIT_TASKS: set[asyncio.Task[Any]] = set()
 
@@ -279,6 +304,11 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self.echo_guard = ServerEchoGuard()
         self._aoede_speeder = StreamingPcmSpeedUp(speed=AOEDE_TTS_SPEED, sample_rate=24000)
         self._current_turn_echo_suppressed: bool = False
+        self._turn_voiced_audio_ms: float = 0.0
+        self._turn_trailing_silence_ms: float = 0.0
+        self._turn_total_audio_ms: float = 0.0
+        self._turn_last_out_tx_ts: float = 0.0
+        self._stale_tail_draining: bool = False
         self.ai_turns_completed: int = 0
         self._wav_streaming_task: asyncio.Task | None = None
         self._mic_silence_task: asyncio.Task | None = None
@@ -610,9 +640,132 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         if tail_pcm:
             await self._send_ws_audio_bytes(tail_pcm, flush_ts)
 
-    async def _emit_audio_chunk_payload(self, pcm_bytes: bytes, chunk_ts: float) -> None:
-        if not pcm_bytes:
+    async def _finalize_ai_turn(self, now: float, *, tail_cutoff: bool = False) -> None:
+        self.mic_utterance_active = False
+        self._awaiting_model_turn_after_speech = False
+        self._turn_completed_flag = True
+        if self._current_turn_echo_suppressed:
+            self._aoede_speeder.reset()
+            self._current_turn_echo_suppressed = False
+            self.turn_in_tx.clear()
+            self.turn_out_tx.clear()
+            self.turn_tools_called.clear()
+            self._turn_voiced_audio_ms = 0.0
+            self._turn_trailing_silence_ms = 0.0
+            self._turn_total_audio_ms = 0.0
+            self._turn_last_out_tx_ts = 0.0
             return
+        await self._flush_aoede_speeder(now)
+
+        heard_final = "".join(self.turn_in_tx).strip()
+        from backend.voice.vietnamese_policy import ensure_vietnamese_reply
+
+        raw_said = sanitize_spoken_vietnamese_text("".join(self.turn_out_tx).strip())
+        clean_said = ensure_vietnamese_reply(raw_said) if raw_said else ""
+        if not heard_final and not clean_said and not self.turn_tools_called and not self.turn_audio_chunk_ts:
+            self.turn_first_tool_ts = None
+            self.turn_first_audio_ts = None
+            self.turn_max_chunk_gap_ms = 0.0
+            self.turn_stutter_count = 0
+            self._turn_voiced_audio_ms = 0.0
+            self._turn_trailing_silence_ms = 0.0
+            self._turn_total_audio_ms = 0.0
+            self._turn_last_out_tx_ts = 0.0
+            return
+        self.ai_turns_completed += 1
+        t_anchor = self.speech_end_ts or now
+        tool_ms = (
+            max(1, round((self.turn_first_tool_ts - t_anchor) * 1000))
+            if self.turn_first_tool_ts
+            else None
+        )
+        audio_ms = (
+            max(1, round((self.turn_first_audio_ts - t_anchor) * 1000))
+            if self.turn_first_audio_ts
+            else None
+        )
+        lead_ms = (
+            round((self.turn_first_audio_ts - self.turn_first_tool_ts) * 1000)
+            if (self.turn_first_tool_ts and self.turn_first_audio_ts)
+            else None
+        )
+        if clean_said:
+            self.echo_guard.record_ai_utterance(clean_said)
+        payload_tc: dict[str, Any] = {
+            "type": "turn_complete",
+            "heard": heard_final,
+            "said": clean_said,
+            "tools": list(self.turn_tools_called),
+            "tool_ms": tool_ms,
+            "audio_ms": audio_ms,
+            "lead_ms": lead_ms,
+            "audio_chunks": len(self.turn_audio_chunk_ts),
+            "chunk_gaps_ms": list(self.turn_chunk_gaps_ms),
+            "max_chunk_gap_ms": round(self.turn_max_chunk_gap_ms, 1),
+            "stutter_count": int(self.turn_stutter_count),
+        }
+        if tail_cutoff:
+            payload_tc["tail_cutoff"] = True
+        await self.send_ws_json(payload_tc)
+        self.turn_in_tx.clear()
+        self.turn_out_tx.clear()
+        self.turn_tools_called.clear()
+        self.turn_first_tool_ts = None
+        self.turn_first_audio_ts = None
+        self.turn_audio_chunk_ts.clear()
+        self.turn_chunk_gaps_ms.clear()
+        self.turn_max_chunk_gap_ms = 0.0
+        self.turn_stutter_count = 0
+        self._turn_voiced_audio_ms = 0.0
+        self._turn_trailing_silence_ms = 0.0
+        self._turn_total_audio_ms = 0.0
+        self._turn_last_out_tx_ts = 0.0
+
+    async def _emit_audio_chunk_payload(self, pcm_bytes: bytes, chunk_ts: float) -> bool:
+        if not pcm_bytes or self._stale_tail_draining:
+            return False
+        chunk_ms = len(pcm_bytes) / 48.0  # 24kHz * 2 bytes/sample = 48 bytes/ms
+        rms = _pcm16_rms_norm(pcm_bytes)
+        self._turn_total_audio_ms += chunk_ms
+        has_out_text = bool("".join(self.turn_out_tx).strip())
+        if rms >= LIVE_AUDIO_TAIL_SPEECH_RMS:
+            self._turn_voiced_audio_ms += chunk_ms
+            self._turn_trailing_silence_ms = 0.0
+        elif self._turn_voiced_audio_ms >= LIVE_AUDIO_TAIL_MIN_VOICED_MS or has_out_text:
+            self._turn_trailing_silence_ms += chunk_ms
+
+        said_len = len("".join(self.turn_out_tx).strip())
+        max_expected_ms = max(LIVE_AUDIO_TAIL_MAX_STALE_TOTAL_MS, said_len * 280.0)
+        long_stale_noise = (
+            has_out_text
+            and self._turn_total_audio_ms >= max_expected_ms
+            and self._turn_last_out_tx_ts > 0.0
+            and (chunk_ts - self._turn_last_out_tx_ts) >= (LIVE_AUDIO_TAIL_MAX_SILENCE_MS / 1000.0)
+        )
+        long_silent_tail = (
+            has_out_text
+            and self._turn_voiced_audio_ms >= LIVE_AUDIO_TAIL_MIN_VOICED_MS
+            and self._turn_trailing_silence_ms >= LIVE_AUDIO_TAIL_MAX_SILENCE_MS
+        )
+        if long_silent_tail or long_stale_noise:
+            LOG.warning(
+                "Gemini Live silent audio tail watchdog triggered (voiced=%.0fms, silence=%.0fms, total=%.0fms); finalizing turn.",
+                self._turn_voiced_audio_ms,
+                self._turn_trailing_silence_ms,
+                self._turn_total_audio_ms,
+            )
+            self._stale_tail_draining = True
+            await self._finalize_ai_turn(chunk_ts, tail_cutoff=True)
+            return True
+
+        # Do not forward prolonged silent tail chunks to client or echo_guard while waiting for cutoff/resume
+        if (
+            has_out_text
+            and self._turn_voiced_audio_ms >= LIVE_AUDIO_TAIL_MIN_VOICED_MS
+            and self._turn_trailing_silence_ms > LIVE_AUDIO_TAIL_SUPPRESS_SILENCE_MS
+        ):
+            return False
+
         if self.turn_audio_chunk_ts:
             gap_ms = round((chunk_ts - self.turn_audio_chunk_ts[-1]) * 1000.0, 1)
             self.turn_chunk_gaps_ms.append(gap_ms)
@@ -624,6 +777,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         out_pcm = self._aoede_speeder.feed(pcm_bytes)
         if out_pcm:
             await self._send_ws_audio_bytes(out_pcm, chunk_ts)
+        return False
 
     def _reset_turn_metrics(self, anchor_ts: float | None = None) -> None:
         self.speech_end_ts = anchor_ts or time.perf_counter()
@@ -638,6 +792,10 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self.turn_tools_called.clear()
         self._aoede_speeder.reset()
         self._current_turn_echo_suppressed = False
+        self._turn_voiced_audio_ms = 0.0
+        self._turn_trailing_silence_ms = 0.0
+        self._turn_total_audio_ms = 0.0
+        self._turn_last_out_tx_ts = 0.0
 
     async def _sync_rules_context_to_gemini(self, event_note: str, send_to_model: bool = False) -> None:
         prompt_now = build_system_instruction(self.engine)
@@ -767,6 +925,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                 now = time.perf_counter()
 
                                 if msg.tool_call and msg.tool_call.function_calls:
+                                    self._stale_tail_draining = False
                                     if self._current_turn_echo_suppressed:
                                         fn_responses = [
                                             types.FunctionResponse(
@@ -803,11 +962,13 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                             })
 
                                     if sc.output_transcription and sc.output_transcription.text:
+                                        self._stale_tail_draining = False
                                         if not self._current_turn_echo_suppressed:
                                             from backend.voice.vietnamese_policy import ensure_vietnamese_reply
 
                                             txt = sc.output_transcription.text
                                             self.turn_out_tx.append(txt)
+                                            self._turn_last_out_tx_ts = time.perf_counter()
                                             raw_full_out = sanitize_spoken_vietnamese_text("".join(self.turn_out_tx).strip())
                                             full_out_clean = ensure_vietnamese_reply(raw_full_out) if raw_full_out else ""
                                             if full_out_clean:
@@ -829,9 +990,16 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                                 await self._emit_audio_chunk_payload(part.inline_data.data, chunk_ts)
 
                                     if sc.interrupted:
+                                        if self._stale_tail_draining:
+                                            self._stale_tail_draining = False
+                                            continue
                                         self.echo_guard.clear_ai_playback()
                                         self._aoede_speeder.reset()
                                         self._current_turn_echo_suppressed = False
+                                        self._turn_voiced_audio_ms = 0.0
+                                        self._turn_trailing_silence_ms = 0.0
+                                        self._turn_total_audio_ms = 0.0
+                                        self._turn_last_out_tx_ts = 0.0
                                         self.turn_first_tool_ts = None
                                         self.turn_first_audio_ts = None
                                         self.turn_in_tx.clear()
@@ -840,6 +1008,10 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                         self._turn_completed_flag = True
                                         await self.send_ws_json({"type": "interrupted"})
 
+                                    if sc.turn_complete and self._stale_tail_draining:
+                                        self._stale_tail_draining = False
+                                        continue
+
                                     if sc.turn_complete and (
                                         self.turn_first_audio_ts is not None
                                         or self._aoede_speeder.has_pending()
@@ -847,70 +1019,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                         or bool(self.turn_out_tx)
                                         or (now - self.turn_first_tool_ts) >= 0.35
                                     ):
-                                        self.mic_utterance_active = False
-                                        self._awaiting_model_turn_after_speech = False
-                                        self._turn_completed_flag = True
-                                        if self._current_turn_echo_suppressed:
-                                            self._aoede_speeder.reset()
-                                            self._current_turn_echo_suppressed = False
-                                            self.turn_in_tx.clear()
-                                            self.turn_out_tx.clear()
-                                            self.turn_tools_called.clear()
-                                            continue
-                                        await self._flush_aoede_speeder(now)
-
-                                        heard_final = "".join(self.turn_in_tx).strip()
-                                        from backend.voice.vietnamese_policy import ensure_vietnamese_reply
-
-                                        raw_said = sanitize_spoken_vietnamese_text("".join(self.turn_out_tx).strip())
-                                        clean_said = ensure_vietnamese_reply(raw_said) if raw_said else ""
-                                        if not heard_final and not clean_said and not self.turn_tools_called and not self.turn_audio_chunk_ts:
-                                            self.turn_first_tool_ts = None
-                                            self.turn_first_audio_ts = None
-                                            self.turn_max_chunk_gap_ms = 0.0
-                                            self.turn_stutter_count = 0
-                                            continue
-                                        self.ai_turns_completed += 1
-                                        t_anchor = self.speech_end_ts or now
-                                        tool_ms = (
-                                            max(1, round((self.turn_first_tool_ts - t_anchor) * 1000))
-                                            if self.turn_first_tool_ts
-                                            else None
-                                        )
-                                        audio_ms = (
-                                            max(1, round((self.turn_first_audio_ts - t_anchor) * 1000))
-                                            if self.turn_first_audio_ts
-                                            else None
-                                        )
-                                        lead_ms = (
-                                            round((self.turn_first_audio_ts - self.turn_first_tool_ts) * 1000)
-                                            if (self.turn_first_tool_ts and self.turn_first_audio_ts)
-                                            else None
-                                        )
-                                        if clean_said:
-                                            self.echo_guard.record_ai_utterance(clean_said)
-                                        await self.send_ws_json({
-                                            "type": "turn_complete",
-                                            "heard": heard_final,
-                                            "said": clean_said,
-                                            "tools": list(self.turn_tools_called),
-                                            "tool_ms": tool_ms,
-                                            "audio_ms": audio_ms,
-                                            "lead_ms": lead_ms,
-                                            "audio_chunks": len(self.turn_audio_chunk_ts),
-                                            "chunk_gaps_ms": list(self.turn_chunk_gaps_ms),
-                                            "max_chunk_gap_ms": round(self.turn_max_chunk_gap_ms, 1),
-                                            "stutter_count": int(self.turn_stutter_count),
-                                        })
-                                        self.turn_in_tx.clear()
-                                        self.turn_out_tx.clear()
-                                        self.turn_tools_called.clear()
-                                        self.turn_first_tool_ts = None
-                                        self.turn_first_audio_ts = None
-                                        self.turn_audio_chunk_ts.clear()
-                                        self.turn_chunk_gaps_ms.clear()
-                                        self.turn_max_chunk_gap_ms = 0.0
-                                        self.turn_stutter_count = 0
+                                        await self._finalize_ai_turn(now)
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
