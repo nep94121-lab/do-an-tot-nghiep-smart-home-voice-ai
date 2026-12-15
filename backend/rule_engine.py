@@ -824,7 +824,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             self._last_synced_ts_ns = root._last_synced_ts_ns
             return ok
         with self._state_sync_lock:
-            if not force and self._mutation_depth > 0:
+            if self._mutation_depth > 0:
                 return False
             shared = self.state_backend.load_state()
             if not isinstance(shared, dict) or not isinstance(shared.get("devices"), dict):
@@ -1417,72 +1417,89 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
 
             emit_buf: list[dict[str, Any]] = []
             mqtt_buf: list[dict[str, Any]] = []
-            root._dirty_device_ids.clear()
-            root._state_dirty_in_tx = False
-            prev_depth = root._mutation_depth
-            root._mutation_depth = prev_depth + 1
+            with root._state_sync_lock:
+                root._dirty_device_ids.clear()
+                root._state_dirty_in_tx = False
+                prev_depth = root._mutation_depth
+                root._mutation_depth = prev_depth + 1
             self._cas_emit_buffer = emit_buf
             self._cas_mqtt_buffer = mqtt_buf
             if root is not self:
                 root._cas_emit_buffer = emit_buf
                 root._cas_mqtt_buffer = mqtt_buf
 
+            cas_retry_needed = False
             try:
-                last_result = await op_factory()
+                try:
+                    last_result = await op_factory()
+                finally:
+                    self._cas_emit_buffer = None
+                    self._cas_mqtt_buffer = None
+                    if root is not self:
+                        root._cas_emit_buffer = None
+                        root._cas_mqtt_buffer = None
+
+                if root is not self:
+                    root.server_connected = self.server_connected
+                    root.pump_manual_override_off = getattr(self, "pump_manual_override_off", False)
+                    if getattr(self, "_state_dirty_in_tx", False):
+                        root._state_dirty_in_tx = True
+                        self._state_dirty_in_tx = False
+                    if getattr(self, "mqtt_bridge", None) is not None and getattr(root, "mqtt_bridge", None) is not None and self.mqtt_bridge is not root.mqtt_bridge:
+                        root.mqtt_bridge.dht11_telemetry.update(self.mqtt_bridge.dht11_telemetry)
+                        root.mqtt_bridge.soil_moisture_telemetry.update(self.mqtt_bridge.soil_moisture_telemetry)
+                        if hasattr(self.mqtt_bridge, "sound_telemetry") and hasattr(root.mqtt_bridge, "sound_telemetry"):
+                            root.mqtt_bridge.sound_telemetry.update(self.mqtt_bridge.sound_telemetry)
+
+                with root._state_sync_lock:
+                    needs_commit = bool(root._state_dirty_in_tx or root._dirty_device_ids)
+                    root._state_dirty_in_tx = False
+                    root._dirty_device_ids.clear()
+                    payload = root._build_shared_state_payload() if needs_commit else None
+
+                if needs_commit and payload is not None:
+                    if getattr(backend, "__class__", None).__name__ == "SqliteStateBackend":
+                        ok_cas, committed = await asyncio.to_thread(
+                            backend.compare_and_swap,
+                            payload,
+                            expected_revision=exp_rev,
+                            expected_token=exp_tok,
+                        )
+                    else:
+                        ok_cas, committed = backend.compare_and_swap(
+                            payload,
+                            expected_revision=exp_rev,
+                            expected_token=exp_tok,
+                        )
+                    if not ok_cas:
+                        if isinstance(committed, dict) and isinstance(committed.get("devices"), dict):
+                            with root._state_sync_lock:
+                                root._apply_shared_dict(committed, authoritative=True, dirty_ids=set())
+                        cas_retry_needed = True
+                    else:
+                        root._last_synced_seq = max(
+                            root._last_synced_seq,
+                            int((committed or {}).get("revision_seq", exp_rev + 1) or 0),
+                        )
+                        root._last_synced_ts_ns = max(
+                            root._last_synced_ts_ns,
+                            int((committed or {}).get("revision_ts_ns", root._last_synced_ts_ns) or 0),
+                        )
+                        if root is not self:
+                            self._last_synced_seq = root._last_synced_seq
+                            self._last_synced_ts_ns = root._last_synced_ts_ns
+                        if getattr(backend, "__class__", None).__name__ != "SqliteStateBackend":
+                            try:
+                                sync_engine_state_to_sqlite(root)
+                            except Exception:
+                                pass
             finally:
-                self._cas_emit_buffer = None
-                self._cas_mqtt_buffer = None
-                if root is not self:
-                    root._cas_emit_buffer = None
-                    root._cas_mqtt_buffer = None
-                root._mutation_depth = prev_depth
+                with root._state_sync_lock:
+                    root._mutation_depth = prev_depth
 
-            if root is not self:
-                root.server_connected = self.server_connected
-                root.pump_manual_override_off = getattr(self, "pump_manual_override_off", False)
-
-            needs_commit = bool(root._state_dirty_in_tx or root._dirty_device_ids)
-            root._state_dirty_in_tx = False
-            root._dirty_device_ids.clear()
-
-            if needs_commit:
-                payload = root._build_shared_state_payload()
-                if getattr(backend, "__class__", None).__name__ == "SqliteStateBackend":
-                    ok_cas, committed = await asyncio.to_thread(
-                        backend.compare_and_swap,
-                        payload,
-                        expected_revision=exp_rev,
-                        expected_token=exp_tok,
-                    )
-                else:
-                    ok_cas, committed = backend.compare_and_swap(
-                        payload,
-                        expected_revision=exp_rev,
-                        expected_token=exp_tok,
-                    )
-                if not ok_cas:
-                    if isinstance(committed, dict) and isinstance(committed.get("devices"), dict):
-                        with root._state_sync_lock:
-                            root._apply_shared_dict(committed, authoritative=True, dirty_ids=set())
-                    await asyncio.sleep(0.01 * (attempt + 1) + _secrets.randbelow(20) / 1000.0)
-                    continue
-
-                root._last_synced_seq = max(
-                    root._last_synced_seq,
-                    int((committed or {}).get("revision_seq", exp_rev + 1) or 0),
-                )
-                root._last_synced_ts_ns = max(
-                    root._last_synced_ts_ns,
-                    int((committed or {}).get("revision_ts_ns", root._last_synced_ts_ns) or 0),
-                )
-                if root is not self:
-                    self._last_synced_seq = root._last_synced_seq
-                    self._last_synced_ts_ns = root._last_synced_ts_ns
-                if getattr(backend, "__class__", None).__name__ != "SqliteStateBackend":
-                    try:
-                        sync_engine_state_to_sqlite(root)
-                    except Exception:
-                        pass
+            if cas_retry_needed:
+                await asyncio.sleep(0.01 * (attempt + 1) + _secrets.randbelow(20) / 1000.0)
+                continue
 
             for ev in emit_buf:
                 if ev.get("type") == "device_updated":
@@ -1810,7 +1827,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 "ok": False,
                 "status_code": 400,
                 "error": f"Hành động '{action}' không hợp lệ.",
-                "exact_spoken_reply": "Yêu cầu điều khiển chưa đúng, bạn nói lại giúp mình nhé.",
+                "exact_spoken_reply": "Yêu cầu điều khiển chưa đúng, bạn nói lại rõ hơn.",
             }
         if cid == "main_door" and norm_action in ("turn_on", "turn_off"):
             norm_action = "open" if norm_action == "turn_on" else "close"
@@ -1835,7 +1852,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                     "ok": False,
                     "status_code": 400,
                     "error": f"{dev_name} không hỗ trợ chỉnh {param_labels[pkey]}.",
-                    "exact_spoken_reply": f"{dev_name} không hỗ trợ chỉnh {param_labels[pkey]} ạ.",
+                    "exact_spoken_reply": f"{dev_name} không hỗ trợ chỉnh {param_labels[pkey]}.",
                 }
             lo, hi = allowed_params[pkey]
             try:
@@ -1845,14 +1862,14 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                     "ok": False,
                     "status_code": 400,
                     "error": f"Giá trị {param_labels[pkey]} không hợp lệ.",
-                    "exact_spoken_reply": f"Giá trị {param_labels[pkey]} không hợp lệ ạ.",
+                    "exact_spoken_reply": f"Giá trị {param_labels[pkey]} không hợp lệ.",
                 }
             if num < lo or num > hi:
                 return False, {
                     "ok": False,
                     "status_code": 400,
                     "error": f"{param_labels[pkey].capitalize()} phải nằm trong khoảng từ {lo} đến {hi}.",
-                    "exact_spoken_reply": f"{param_labels[pkey].capitalize()} chỉ chỉnh được từ {lo} đến {hi} ạ.",
+                    "exact_spoken_reply": f"{param_labels[pkey].capitalize()} chỉ chỉnh được từ {lo} đến {hi}.",
                 }
             validated_params[pkey] = num
 
@@ -1861,7 +1878,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 "ok": False,
                 "status_code": 400,
                 "error": "Cần chọn hành động bật/tắt hoặc giá trị cần đặt cho thiết bị.",
-                "exact_spoken_reply": "Bạn muốn bật, tắt hay đặt mức nào cho thiết bị này ạ?",
+                "exact_spoken_reply": "Bạn muốn bật, tắt hay đặt mức nào cho thiết bị này?",
             }
 
         if not norm_action and validated_params:
@@ -2483,6 +2500,11 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 mark_attached=from_hardware,
             )
             self._state_dirty_in_tx = True
+            root_eng = getattr(self, "_root_engine", self)
+            if root_eng is not self:
+                root_eng._state_dirty_in_tx = True
+                if getattr(root_eng, "mqtt_bridge", None) is not None and root_eng.mqtt_bridge is not self.mqtt_bridge:
+                    root_eng.mqtt_bridge.dht11_telemetry.update(self.mqtt_bridge.dht11_telemetry)
             t_clamped = float(self.mqtt_bridge.dht11_telemetry["temp_c"])
             h_clamped = float(self.mqtt_bridge.dht11_telemetry["humidity_pct"])
             triggered: list[dict[str, Any]] = []
@@ -2549,6 +2571,11 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             pkt = await self.mqtt_bridge.update_soil_moisture_telemetry(soil_moisture_pct)
             self.record_board_heartbeat(persist=False, mark_attached=from_hardware)
             self._state_dirty_in_tx = True
+            root_eng = getattr(self, "_root_engine", self)
+            if root_eng is not self:
+                root_eng._state_dirty_in_tx = True
+                if getattr(root_eng, "mqtt_bridge", None) is not None and root_eng.mqtt_bridge is not self.mqtt_bridge:
+                    root_eng.mqtt_bridge.soil_moisture_telemetry.update(self.mqtt_bridge.soil_moisture_telemetry)
             pct = float(self.mqtt_bridge.soil_moisture_telemetry["soil_moisture_pct"])
             triggered: list[dict[str, Any]] = []
             auto_action = "NONE"
@@ -2644,6 +2671,11 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             )
             self.record_board_heartbeat(persist=False, mark_attached=from_hardware)
             self._state_dirty_in_tx = True
+            root_eng = getattr(self, "_root_engine", self)
+            if root_eng is not self:
+                root_eng._state_dirty_in_tx = True
+                if getattr(root_eng, "mqtt_bridge", None) is not None and root_eng.mqtt_bridge is not self.mqtt_bridge:
+                    root_eng.mqtt_bridge.sound_telemetry.update(self.mqtt_bridge.sound_telemetry)
             snd = dict(self.mqtt_bridge.sound_telemetry)
             is_loud = bool(snd.get("sound_detected", False))
             triggered_rules = await self._evaluate_reactive_if_else(

@@ -149,7 +149,7 @@ class EngineRulesMixin:
                     "instruction_for_ai": f"BẮT BUỘC trả lời ngắn gọn đúng câu: '{spoken}'",
                     "summary": spoken,
                 }
-            deny_msg = "Khách chỉ được bật tắt thiết bị thôi ạ."
+            deny_msg = "Khách chỉ được bật tắt thiết bị thôi."
             return {
                 "ok": False,
                 "rbac_blocked": True,
@@ -561,7 +561,7 @@ class EngineRulesMixin:
             return {"ok": False, "error": "Từ mới và ý nghĩa đích không được để trống."}
 
         if require_confirmation and pol.get("require_rule_confirmation", True):
-            ask_msg = f"Bạn muốn đổi từ '{w}' thành {m}, đúng không?"
+            ask_msg = f"Bạn muốn đổi từ '{w}' thành {m}? Nói 'có' để xác nhận."
             self.pending_rule = {
                 "rule_type": "word_mapping",
                 "user_id": self._current_user_id,
@@ -631,7 +631,7 @@ class EngineRulesMixin:
 
         step_vi = " và ".join(step_vi_parts)
         if require_confirmation and pol.get("require_rule_confirmation", True):
-            ask_msg = f"Bạn muốn đổi lệnh {step_vi} thành '{phrase_clean}', đúng không?"
+            ask_msg = f"Bạn muốn đổi lệnh {step_vi} thành '{phrase_clean}'? Nói 'có' để xác nhận."
             self.pending_rule = {
                 "rule_type": "alias",
                 "user_id": self._current_user_id,
@@ -889,7 +889,7 @@ class EngineRulesMixin:
             return {"ok": False, "error": msg, "exact_spoken_reply": msg}
 
         if self.current_tier >= 3:
-            msg = "Khách chỉ được bật tắt thiết bị thôi ạ."
+            msg = "Khách chỉ được bật tắt thiết bị thôi."
             await self.emit({"type": "rbac_blocked", "action": "execute_alias_rule", "role": self.current_role, "reason": msg})
             return {"ok": False, "rbac_blocked": True, "error": msg, "exact_spoken_reply": msg}
 
@@ -1079,7 +1079,7 @@ class EngineRulesMixin:
             else_vi = f", ngược lại thì {ev} {new_rule['else_device_name'].lower()}"
 
         if require_confirmation and pol.get("require_rule_confirmation", True):
-            ask_msg = f"Bạn muốn đặt luật: nếu {when_verb} {when_n} thì {then_verb} {then_n}{else_vi}, đúng không?"
+            ask_msg = f"Bạn muốn đặt luật: nếu {when_verb} {when_n} thì {then_verb} {then_n}{else_vi}? Nói 'có' để xác nhận."
             self.pending_rule = {
                 "rule_type": "if_else",
                 "user_id": self._current_user_id,
@@ -1186,27 +1186,23 @@ class EngineRulesMixin:
             await self.emit({"type": "rbac_blocked", "action": "request_factory_reset", "role": self.current_role, "reason": msg})
             return {"ok": False, "error": msg, "exact_spoken_reply": msg}
 
-        if not self.system_policies.get("require_reset_confirmation", True):
-            return await self.factory_reset(scope=norm_scope)
-
         self.pending_reset_confirmation = True
         self.pending_reset_scope = norm_scope
 
         if self.current_tier == 2:
-            question_map = {
-                "timers": "Bạn muốn reset lịch đặt thời gian riêng của bạn đúng không?",
-                "rules": "Bạn muốn reset bể lệnh riêng của bạn đúng không?",
-                "all": "Bạn muốn reset toàn bộ lệnh và hẹn giờ riêng của bạn đúng không?",
-            }
-            ask_q = question_map.get(norm_scope, "Bạn muốn reset toàn bộ cài đặt riêng của bạn đúng không?")
+            summary = {
+                "timers": "xóa toàn bộ hẹn giờ của bạn",
+                "rules": "xóa toàn bộ lệnh của bạn",
+                "all": "xóa toàn bộ lệnh và hẹn giờ của bạn",
+            }[norm_scope]
         else:
-            question_map = {
-                "voice": "Bạn muốn reset giọng nói chỉ về của bạn đúng không?",
-                "timers": "Bạn muốn reset đặt thời gian đúng không?",
-                "rules": "Bạn muốn reset toàn bộ luật đúng không?",
-                "all": "Bạn muốn reset tất cả đúng không?",
-            }
-            ask_q = question_map.get(norm_scope, "Bạn muốn reset tất cả đúng không?")
+            summary = {
+                "voice": "đặt lại giọng nói",
+                "timers": "xóa toàn bộ hẹn giờ",
+                "rules": "xóa toàn bộ luật",
+                "all": "khôi phục cài đặt gốc",
+            }[norm_scope]
+        ask_q = f"Bạn muốn {summary}? Nói 'có' để xác nhận."
 
         await self.emit({
             "type": "reset_confirmation_requested",
@@ -1220,6 +1216,8 @@ class EngineRulesMixin:
         return {
             "ok": True,
             "status": "AWAITING_CONFIRMATION",
+            "requires_confirmation": True,
+            "executed": False,
             "reset_scope": norm_scope,
             "exact_spoken_reply": ask_q,
             "instruction_for_ai": f"BẮT BUỘC hỏi lại người dùng đúng câu: '{ask_q}' và chờ người dùng xác nhận.",
@@ -1472,6 +1470,7 @@ class EngineRulesMixin:
             format_device_action_vi,
             is_custom_query_step,
             list_custom_commands,
+            match_custom_command_with_ambiguity,
         )
 
         eff_tier = int(getattr(session, "tier", 0) or self.current_tier) if session is not None else int(self.current_tier)
@@ -1494,10 +1493,14 @@ class EngineRulesMixin:
                 "exact_spoken_reply": GUEST_ONLY_TOGGLE_MSG_VI,
             }
 
-        all_cmds = list_custom_commands(include_disabled=False)
-        target_cmd = next((c for c in all_cmds if c["command_id"] == command_id), None)
+        all_cmds_inc = list_custom_commands(include_disabled=True)
+        target_cmd = next((c for c in all_cmds_inc if c["command_id"] == command_id), None)
         if target_cmd is None:
-            target_cmd = find_custom_command_by_text(command_id, owner_user_id=eff_uid)
+            m_res = match_custom_command_with_ambiguity(command_id, owner_user_id=eff_uid)
+            if m_res.get("status") in ("match", "disabled"):
+                target_cmd = m_res.get("command")
+            else:
+                target_cmd = find_custom_command_by_text(command_id, owner_user_id=eff_uid)
         if target_cmd is None:
             return {"ok": False, "error": f"Không tìm thấy ngữ cảnh '{command_id}'."}
         if eff_tier >= 2 and str(target_cmd.get("owner_user_id") or "") != eff_uid:
@@ -1510,6 +1513,17 @@ class EngineRulesMixin:
                 tier=eff_tier,
             )
             return {"ok": False, "rbac_blocked": True, "error": deny, "exact_spoken_reply": deny}
+        if not bool(target_cmd.get("enabled", True)):
+            dis_msg = f"Lệnh '{target_cmd['phrase']}' hiện đang bị tắt."
+            return {
+                "ok": False,
+                "disabled": True,
+                "executed": False,
+                "command": target_cmd,
+                "error": dis_msg,
+                "reply": dis_msg,
+                "exact_spoken_reply": dis_msg,
+            }
 
         steps = list(target_cmd.get("steps") or [])
         allowed, rbac_err = check_steps_rbac(steps, eff_tier)

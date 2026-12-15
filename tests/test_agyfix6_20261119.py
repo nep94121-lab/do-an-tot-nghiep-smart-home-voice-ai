@@ -354,7 +354,8 @@ class TestNaturalVietnameseSpeechAndPrompt:
         assert "turn_on" not in prompt
         assert "turn_off" not in prompt
         assert "control_device" not in prompt
-        assert "Mình sẽ tắt đèn phòng khách sau 10 phút, bạn đồng ý không?" in prompt
+        assert "5 phút nữa sẽ tắt đèn phòng khách." in prompt
+        assert "khôi phục cài đặt gốc" in prompt and "xác nhận" in prompt
         assert "Vietnamese Prompt Guard" in prompt
         assert "Smart Home Domain Guard" in prompt
 
@@ -394,25 +395,17 @@ class TestAiToolsRbacPoolsAndRealUserFlows:
         owner_sess = _make_session("tuan_anh", "Nguyễn Tuấn Anh", 1, "ADMIN")
         bridge = _make_bridge(engine, owner_sess)
 
-        # Flow A: "đặt hẹn giờ tắt đèn phòng khách sau 10 phút" -> AI nhắc lại bằng lời thường -> "ok" -> tạo timer
+        # Flow A: "đặt hẹn giờ tắt đèn phòng khách sau 10 phút" -> PHAN A: tạo ngay không hỏi xác nhận
         step1 = asyncio.run(
             bridge.handle_tool_call(
                 _fc("create_timer", {"device_id": "living_room_light", "action": "turn_off", "minutes": 10})
             )
         )
         assert step1["ok"] is True
-        assert step1["requires_confirmation"] is True
+        assert step1["requires_confirmation"] is False
         assert "10 phút" in step1["exact_spoken_reply"]
         assert "đèn phòng khách" in step1["exact_spoken_reply"].lower()
         assert "device_id" not in step1["exact_spoken_reply"]
-        # Timer MUST NOT exist yet before confirmation
-        before_list = asyncio.run(bridge.handle_tool_call(_fc("list_timers")))
-        assert before_list["count"] == 0
-
-        # User confirms "ok" -> timer created
-        step2 = asyncio.run(bridge.handle_tool_call(_fc("confirm_or_cancel_pending_action", {"confirmed": True})))
-        assert step2["ok"] is True
-        assert step2["confirmed"] is True
         after_list = asyncio.run(bridge.handle_tool_call(_fc("list_timers")))
         assert after_list["count"] == 1
         assert after_list["timers"][0]["device_id"] == "living_room_light"
@@ -438,20 +431,23 @@ class TestAiToolsRbacPoolsAndRealUserFlows:
         assert "24.6" in sens_http["exact_spoken_reply"]
         assert "58" in sens_http["exact_spoken_reply"]
 
-        # Flow C: Cancel ("không" / "hủy") on pending schedule does nothing
-        stage_sched = asyncio.run(
+        # Flow C: Dangerous reset staging + cancel ("không" / "hủy") preserves schedules
+        asyncio.run(
             bridge.handle_tool_call(
                 _fc("create_schedule", {"device_id": "speaker_amp", "action": "turn_on", "time_hhmm": "21:15", "schedule_type": "once"})
             )
         )
-        assert stage_sched["ok"] is True and stage_sched["requires_confirmation"] is True
+        stage_rst = asyncio.run(
+            bridge.handle_tool_call(_fc("reset_user_pool", {"pool_kind": "schedules"}))
+        )
+        assert stage_rst["ok"] is True and stage_rst["requires_confirmation"] is True
 
-        cancel_sched = asyncio.run(
+        cancel_rst = asyncio.run(
             bridge.handle_tool_call(_fc("confirm_or_cancel_pending_action", {"confirmed": False}))
         )
-        assert cancel_sched["cancelled"] is True
+        assert cancel_rst["cancelled"] is True
         scheds_after_cancel = asyncio.run(bridge.handle_tool_call(_fc("list_schedules")))
-        assert not any(s.get("time_hhmm") == "21:15" for s in scheds_after_cancel.get("schedules", []))
+        assert any(s.get("time_hhmm") == "21:15" for s in scheds_after_cancel.get("schedules", []))
 
     def test_set_device_values_and_invalid_params_and_rbac(self) -> None:
         engine = SmartHomeEngine()
@@ -526,24 +522,20 @@ class TestAiToolsRbacPoolsAndRealUserFlows:
         b_member = _make_bridge(engine, member_sess)
         b_guest = _make_bridge(engine, guest_sess)
 
-        # Owner creates a schedule (22:30 daily) + a timer (300s)
+        # Owner creates a schedule (22:30 daily) + a timer (300s) — PHAN A: immediate
         sc1 = asyncio.run(
             b_owner.handle_tool_call(
                 _fc("create_schedule", {"device_id": "main_door", "action": "close", "time_hhmm": "22:30", "schedule_type": "daily"})
             )
         )
-        assert sc1["ok"] is True and sc1["requires_confirmation"] is True
-        sc1_ok = asyncio.run(b_owner.handle_tool_call(_fc("confirm_or_cancel_pending_action", {"confirmed": True})))
-        assert sc1_ok["ok"] is True
-        owner_sched_id = sc1_ok["schedule"]["schedule_id"]
+        assert sc1["ok"] is True and sc1["requires_confirmation"] is False
+        owner_sched_id = sc1["schedule"]["schedule_id"]
 
         tm1 = asyncio.run(
             b_owner.handle_tool_call(_fc("create_timer", {"device_id": "speaker_amp", "action": "turn_off", "minutes": 5}))
         )
-        assert tm1["ok"] is True and tm1["requires_confirmation"] is True
-        tm1_ok = asyncio.run(b_owner.handle_tool_call(_fc("confirm_or_cancel_pending_action", {"confirmed": True})))
-        assert tm1_ok["ok"] is True
-        owner_timer_id = tm1_ok["timer_id"]
+        assert tm1["ok"] is True and tm1["requires_confirmation"] is False
+        owner_timer_id = tm1["timer_id"]
 
         # Member cannot see or delete Owner's schedule/timer
         m_scheds = asyncio.run(b_member.handle_tool_call(_fc("list_schedules")))
@@ -580,17 +572,13 @@ class TestAiToolsRbacPoolsAndRealUserFlows:
             assert r["ok"] is False and r.get("rbac_blocked") is True
             assert r["exact_spoken_reply"] == GUEST_ONLY_TOGGLE_MSG_VI
 
-        # Owner deletes own schedule & timer (with confirmation)
+        # Owner deletes own schedule & timer (PHAN A: immediate)
         del_s1 = asyncio.run(b_owner.handle_tool_call(_fc("delete_schedule", {"schedule_id": owner_sched_id})))
-        assert del_s1["ok"] is True and del_s1["requires_confirmation"] is True
-        del_s2 = asyncio.run(b_owner.handle_tool_call(_fc("confirm_or_cancel_pending_action", {"confirmed": True})))
-        assert del_s2["ok"] is True
+        assert del_s1["ok"] is True and del_s1["requires_confirmation"] is False
         assert asyncio.run(b_owner.handle_tool_call(_fc("list_schedules")))["count"] == 0
 
         del_t1 = asyncio.run(b_owner.handle_tool_call(_fc("delete_timer", {"timer_id": owner_timer_id})))
-        assert del_t1["ok"] is True and del_t1["requires_confirmation"] is True
-        del_t2 = asyncio.run(b_owner.handle_tool_call(_fc("confirm_or_cancel_pending_action", {"confirmed": True})))
-        assert del_t2["ok"] is True
+        assert del_t1["ok"] is True and del_t1["requires_confirmation"] is False
         remaining_ids = [t["timer_id"] for t in asyncio.run(b_owner.handle_tool_call(_fc("list_timers")))["timers"]]
         assert owner_timer_id not in remaining_ids
 

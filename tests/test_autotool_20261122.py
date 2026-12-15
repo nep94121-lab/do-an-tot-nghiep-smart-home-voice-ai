@@ -380,16 +380,7 @@ def test_6_timer_realtime_firing_via_unified_tool() -> None:
             source="unit_test",
             session_key="timer_rt_key",
         )
-        assert r1["ok"] is True and r1["requires_confirmation"] is True
-        r2 = await dispatch_tool(
-            "confirm_or_cancel_pending_action",
-            {"confirmed": True},
-            engine=_REST_ENGINE,
-            session=sess,
-            source="unit_test",
-            session_key="timer_rt_key",
-        )
-        assert r2["ok"] is True and r2["confirmed"] is True
+        assert r1["ok"] is True and r1["requires_confirmation"] is False and r1["executed"] is True
         assert _REST_ENGINE.devices["bedroom_light"]["state"] == "OFF"
         await asyncio.sleep(2.2)
         assert _REST_ENGINE.devices["bedroom_light"]["state"] == "ON"
@@ -464,7 +455,7 @@ def test_8_unified_tool_registry_and_live_bridge_parity() -> None:
     _REST_ENGINE._current_user_id = "tuan_anh"
 
     async def _exercise_live_tools() -> None:
-        # 1) Create compound rule via LiveBridgeSession.handle_tool_call -> requires_confirmation=True
+        # 1) Create compound rule via LiveBridgeSession.handle_tool_call -> PHAN A immediate
         fc1 = SimpleNamespace(
             name="create_automation_rule",
             args={
@@ -477,15 +468,10 @@ def test_8_unified_tool_registry_and_live_bridge_parity() -> None:
             },
         )
         res1 = await bridge.handle_tool_call(fc1)
-        assert res1["ok"] is True and res1["requires_confirmation"] is True
-        assert "35" in res1["reply"] and "31" in res1["reply"]
+        assert res1["ok"] is True and res1["requires_confirmation"] is False and res1["executed"] is True
+        assert "luật" in res1["reply"].lower()
 
-        # 2) Confirm via confirm_or_cancel_pending_action -> saved to SQLite
-        fc2 = SimpleNamespace(name="confirm_or_cancel_pending_action", args={"confirmed": True})
-        res2 = await bridge.handle_tool_call(fc2)
-        assert res2["ok"] is True and res2["confirmed"] is True
-
-        # 3) List rules via LiveBridgeSession -> sees the saved rule
+        # 2) List rules via LiveBridgeSession -> sees the saved rule
         fc3 = SimpleNamespace(name="list_automation_rules", args={"include_disabled": True})
         res3 = await bridge.handle_tool_call(fc3)
         assert res3["ok"] is True and res3["count"] >= 1

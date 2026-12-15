@@ -288,12 +288,25 @@ def clean_auth_pending_otps() -> None:
     _REST_ENGINE._explicit_test_user_set = False
     _REST_ENGINE._current_role = "ADMIN"
     _REST_ENGINE._current_user_id = "tuan_anh"
+    try:
+        from backend.api.deps import _ACTIVE_BRIDGES
+
+        _ACTIVE_BRIDGES.clear()
+    except Exception:
+        pass
     _reset_engine_runtime_timers_and_guards(_REST_ENGINE)
     _restore_tracked_data_files()
     try:
         from backend.database_sqlite import init_sqlite_database
 
         init_sqlite_database()
+    except Exception:
+        pass
+    try:
+        from backend.auth.session_store import _test_sessions_allowed, get_session_store
+
+        if _test_sessions_allowed():
+            get_session_store()._seed_deterministic_test_sessions()
     except Exception:
         pass
     _reset_engine_board_health_online(_REST_ENGINE)
@@ -312,6 +325,12 @@ def clean_auth_pending_otps() -> None:
     _REST_ENGINE._explicit_test_user_set = False
     _REST_ENGINE._current_role = "ADMIN"
     _REST_ENGINE._current_user_id = "tuan_anh"
+    try:
+        from backend.api.deps import _ACTIVE_BRIDGES
+
+        _ACTIVE_BRIDGES.clear()
+    except Exception:
+        pass
     _reset_engine_runtime_timers_and_guards(_REST_ENGINE)
     _restore_tracked_data_files()
     _reset_engine_board_health_online(_REST_ENGINE)

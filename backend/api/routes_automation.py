@@ -15,7 +15,12 @@ from backend.api.deps import (
 )
 from backend.auth.session_store import resolve_request_session
 from backend.auth.tier_permissions import can_control_device
-from backend.automation_nlu import parse_multi_steps_from_text, prepare_pending_mutation, execute_confirmed_mutation
+from backend.automation_nlu import (
+    execute_confirmed_mutation,
+    parse_multi_steps_from_text,
+    prepare_pending_mutation,
+    reset_summary_vi,
+)
 from backend.automation_repo import (
     GUEST_ONLY_TOGGLE_MSG_VI,
     ScheduleConflictError,
@@ -29,6 +34,7 @@ from backend.automation_repo import (
     delete_automation_rule,
     delete_custom_command,
     delete_schedule,
+    find_custom_command_by_norm,
     format_device_action_vi,
     format_duration_vi,
     inspect_and_consume_pending_confirmation,
@@ -372,7 +378,7 @@ async def api_reset_automations(request: Request, payload: dict[str, Any] = Body
         return JSONResponse({"ok": False, "error": "Phạm vi đặt lại không hợp lệ."}, status_code=400)
     if scope == "factory" and int(sess.tier) != 1:
         return JSONResponse(
-            {"ok": False, "rbac_blocked": True, "error": "Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc ạ."},
+            {"ok": False, "rbac_blocked": True, "error": "Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc."},
             status_code=403,
         )
     if scope == "devices" and int(sess.tier) != 1:
@@ -383,25 +389,16 @@ async def api_reset_automations(request: Request, payload: dict[str, Any] = Body
     clear_all_users = bool(body.get("clear_all_users", False))
     if clear_all_users and int(sess.tier) > 1:
         return JSONResponse(
-            {"ok": False, "rbac_blocked": True, "error": "Chỉ chủ nhà cấp 1 mới được đặt lại dữ liệu của mọi người ạ."},
+            {"ok": False, "rbac_blocked": True, "error": "Chỉ chủ nhà cấp 1 mới được đặt lại dữ liệu của mọi người."},
             status_code=403,
         )
-    scope_vi = {
-        "timers": "tất cả hẹn giờ",
-        "schedules": "tất cả lịch trình",
-        "custom_commands": "tất cả lệnh tùy chỉnh",
-        "rules": "tất cả luật tự động",
-        "all": "toàn bộ tự động hóa",
-        "devices": "trạng thái các thiết bị về mặc định",
-        "factory": "toàn bộ hệ thống về cài đặt gốc",
-    }[scope]
     return await stage_or_execute_rest_confirmation(
         request=request,
         sess=sess,
         body=body,
         action_kind="reset_automations",
         payload={"scope": scope, "clear_all_users": clear_all_users},
-        prompt_summary=f"Đặt lại {scope_vi}",
+        prompt_summary=reset_summary_vi(scope, clear_all_users=clear_all_users),
         source=f"REST ({sess.display_name})",
     )
 
@@ -946,7 +943,7 @@ async def api_create_rule(request: Request, payload: dict[str, Any] = Body(defau
     if not _can_manage_rules(sess):
         return _deny_guest_tier3(sess, "POST /api/rules")
     if not can_user_create_links(sess.user_id, int(sess.tier), engine=_REST_ENGINE):
-        msg = "Cấp 2 chưa được Chủ nhà cấp quyền tạo luật liên kết ạ."
+        msg = "Cấp 2 chưa được Chủ nhà cấp quyền tạo luật liên kết."
         append_audit_log("SECURITY", "rule_link_permission_blocked", f"RBAC Chặn Cấp 2 ({sess.display_name}) tạo liên kết khi chưa được cấp quyền", user_name=sess.display_name, tier=int(sess.tier))
         return JSONResponse({"ok": False, "rbac_blocked": True, "error": msg, "exact_spoken_reply": msg}, status_code=403)
 
@@ -1066,17 +1063,19 @@ async def api_update_rule(request: Request, rule_id: str, payload: dict[str, Any
         only_toggle = set(body.keys()) - {"confirm_token", "pending_id"} == {"enabled"}
         if only_toggle:
             en = bool(body["enabled"])
-            verb = "Bật lại" if en else "Tạm tắt"
-            return await stage_or_execute_rest_confirmation(
-                request=request,
-                sess=sess,
-                body=body,
+            res_tog = await execute_confirmed_mutation(
+                engine=_REST_ENGINE,
+                session=sess,
+                source=f"REST ({sess.display_name})",
                 action_kind="toggle_compound_rule",
                 payload={"rule_id": rule_id, "is_compound": True, "enabled": en},
-                prompt_summary=f"{verb} luật tự động '{comp.get('label') or rule_id}'",
-                source=f"REST ({sess.display_name})",
-                expected_payload_match={"rule_id": rule_id},
+                confirmed=False,
             )
+            if int(res_tog["status_code"]) == 200:
+                await broadcast_rest_state_to_bridges()
+                res_tog["payload"]["snapshot"] = _REST_ENGINE.get_snapshot(session=sess, sync=False)
+                res_tog["payload"]["enabled"] = en
+            return JSONResponse(res_tog["payload"], status_code=int(res_tog["status_code"]))
         try:
             validated = validate_compound_rule_input(
                 owner_user_id=comp["owner_user_id"],
@@ -1126,17 +1125,19 @@ async def api_update_rule(request: Request, rule_id: str, payload: dict[str, Any
         return JSONResponse({"ok": False, "rbac_blocked": True, "error": "Bạn chỉ có quyền sửa luật của chính mình."}, status_code=403)
     if "enabled" in body:
         en = bool(body["enabled"])
-        verb = "Bật lại" if en else "Tạm tắt"
-        return await stage_or_execute_rest_confirmation(
-            request=request,
-            sess=sess,
-            body=body,
+        res_tog = await execute_confirmed_mutation(
+            engine=_REST_ENGINE,
+            session=sess,
+            source=f"REST ({sess.display_name})",
             action_kind="toggle_compound_rule",
             payload={"rule_id": rule_id, "is_compound": False, "enabled": en},
-            prompt_summary=f"{verb} luật '{existing.get('label') or rule_id}'",
-            source=f"REST ({sess.display_name})",
-            expected_payload_match={"rule_id": rule_id},
+            confirmed=False,
         )
+        if int(res_tog["status_code"]) == 200:
+            await broadcast_rest_state_to_bridges()
+            res_tog["payload"]["snapshot"] = _REST_ENGINE.get_snapshot(session=sess, sync=False)
+            res_tog["payload"]["enabled"] = en
+        return JSONResponse(res_tog["payload"], status_code=int(res_tog["status_code"]))
     return JSONResponse({"ok": False, "error": "Không có trường hợp lệ để cập nhật."}, status_code=400)
 
 
@@ -1227,14 +1228,39 @@ async def api_create_scene(request: Request, payload: dict[str, Any] = Body(defa
     if not allowed_steps:
         return JSONResponse({"ok": False, "rbac_blocked": True, "error": rbac_msg}, status_code=403)
 
+    existing_dup = find_custom_command_by_norm(
+        phrase,
+        owner_user_id=str(sess.user_id),
+        include_disabled=True,
+    )
+    overwrite_flag = bool(body.get("overwrite") or body.get("confirm_overwrite"))
+    if existing_dup is not None and not overwrite_flag and not _extract_confirm_token(request, body):
+        dup_msg = f"Lệnh '{existing_dup['phrase']}' đã tồn tại. Bạn có muốn ghi đè không?"
+        return JSONResponse(
+            {
+                "ok": False,
+                "duplicate": True,
+                "existing_command": existing_dup,
+                "error": dup_msg,
+                "reply": dup_msg,
+                "exact_spoken_reply": dup_msg,
+            },
+            status_code=409,
+        )
+
     step_summary = ", ".join(format_device_action_vi(s["device_id"], s["action"]).lower() for s in clean_steps)
+    prompt_sum = (
+        f"Ghi đè lệnh '{phrase}' thành: {step_summary}"
+        if existing_dup is not None
+        else f"Tạo lệnh '{phrase}' gồm: {step_summary}"
+    )
     return await stage_or_execute_rest_confirmation(
         request=request,
         sess=sess,
         body=body,
         action_kind="create_custom_command",
-        payload={"phrase": phrase, "steps": clean_steps},
-        prompt_summary=f"Tạo lệnh '{phrase}' gồm: {step_summary}",
+        payload={"phrase": phrase, "steps": clean_steps, "overwrite": bool(existing_dup is not None)},
+        prompt_summary=prompt_sum,
         source=f"REST ({sess.display_name})",
     )
 
@@ -1271,6 +1297,30 @@ async def api_update_scene(request: Request, command_id: str, payload: dict[str,
     allowed_steps, rbac_msg = check_steps_rbac(clean_steps, int(sess.tier))
     if not allowed_steps:
         return JSONResponse({"ok": False, "rbac_blocked": True, "error": rbac_msg}, status_code=403)
+
+    only_toggle = set(body.keys()) - {"confirm_token", "pending_id"} == {"enabled"}
+    if only_toggle:
+        res_tog = await execute_confirmed_mutation(
+            engine=_REST_ENGINE,
+            session=sess,
+            source=f"REST ({sess.display_name})",
+            action_kind="update_custom_command",
+            payload={
+                "command_id": command_id,
+                "phrase": phrase,
+                "steps": clean_steps,
+                "enabled": enabled,
+                "only_toggle": True,
+            },
+            confirmed=False,
+        )
+        if int(res_tog["status_code"]) == 200:
+            await broadcast_rest_state_to_bridges()
+            snap_tog = _REST_ENGINE.get_snapshot(session=sess, sync=False)
+            res_tog["payload"]["snapshot"] = snap_tog
+            res_tog["payload"]["scenes"] = snap_tog.get("scenes", [])
+            res_tog["payload"]["enabled"] = enabled
+        return JSONResponse(res_tog["payload"], status_code=int(res_tog["status_code"]))
 
     return await stage_or_execute_rest_confirmation(
         request=request,
@@ -1326,7 +1376,7 @@ async def api_run_scene(request: Request, command_id: str) -> JSONResponse:
         source=f"REST ({sess.display_name})",
     )
     if not res.get("ok"):
-        code = 403 if res.get("rbac_blocked") else 404
+        code = 403 if res.get("rbac_blocked") else (409 if res.get("disabled") else 404)
         return JSONResponse(res, status_code=code)
     await broadcast_rest_state_to_bridges()
     snap = _REST_ENGINE.get_snapshot(session=sess, sync=False)
@@ -1344,7 +1394,7 @@ async def api_set_member_link_permission(
     if err is not None:
         return err
     if int(getattr(sess, "tier", 3) or 3) != 1:
-        msg = GUEST_ONLY_TOGGLE_MSG_VI if int(sess.tier) >= 3 else "Chỉ Chủ nhà (Cấp 1) mới có quyền phân quyền liên kết ạ."
+        msg = GUEST_ONLY_TOGGLE_MSG_VI if int(sess.tier) >= 3 else "Chỉ Chủ nhà (Cấp 1) mới có quyền phân quyền liên kết."
         append_audit_log("SECURITY", "member_perm_blocked", f"RBAC Chặn {sess.display_name} đổi quyền liên kết cho {user_id}", user_name=sess.display_name, tier=int(sess.tier))
         return JSONResponse({"ok": False, "rbac_blocked": True, "error": msg, "exact_spoken_reply": msg}, status_code=403)
     members = {m["user_id"]: m for m in list_household_members(include_inactive=True)}

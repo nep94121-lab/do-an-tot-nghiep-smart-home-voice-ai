@@ -34,8 +34,8 @@ def _fuzzy_ratio(a: str, b: str) -> float:
 
 
 DEFAULT_VI_FALLBACK = "Xin lỗi, tôi chỉ hỗ trợ tiếng Việt."
-FOREIGN_INPUT_REPLY_VI = "Tôi chỉ hỗ trợ tiếng Việt, bạn vui lòng nói lệnh bằng tiếng Việt nhé."
-NONSENSE_INPUT_REPLY_VI = "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn nhé."
+FOREIGN_INPUT_REPLY_VI = "Tôi chỉ hỗ trợ tiếng Việt, hãy nói lệnh bằng tiếng Việt."
+NONSENSE_INPUT_REPLY_VI = "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn."
 UNSUPPORTED_DEVICE_REPLY_VI = "Thiết bị này chưa được hỗ trợ trong hệ thống."
 
 _NON_VI_SCRIPT_RE = re.compile(
@@ -622,14 +622,14 @@ def classify_small_talk_vi(
         return {
             "kind": "small_talk",
             "subkind": "thanks",
-            "reply": "Dạ không có gì ạ.",
+            "reply": "Không có gì.",
         }
 
     # Goodbye
     if norm in ("tam biet", "tam biet ban", "tam biet nhe", "gap lai sau", "hen gap lai", "ket thuc", "ngu ngon", "chuc ngu ngon") or any(
         p in norm for p in ("tam biet", "gap lai sau", "hen gap lai", "chuc ngu ngon")
     ):
-        reply = "Chúc bạn ngủ ngon ạ." if "ngu ngon" in norm else "Dạ chào tạm biệt, hẹn gặp lại ạ."
+        reply = "Chúc bạn ngủ ngon." if "ngu ngon" in norm else "Tạm biệt."
         return {
             "kind": "small_talk",
             "subkind": "goodbye",
@@ -641,25 +641,25 @@ def classify_small_talk_vi(
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào buổi sáng ạ.",
+            "reply": "Chào buổi sáng.",
         }
     if any(p in norm for p in ("chao buoi trua",)):
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào buổi trưa ạ.",
+            "reply": "Chào buổi trưa.",
         }
     if any(p in norm for p in ("chao buoi chieu",)):
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào buổi chiều ạ.",
+            "reply": "Chào buổi chiều.",
         }
     if any(p in norm for p in ("chao buoi toi",)):
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào buổi tối ạ.",
+            "reply": "Chào buổi tối.",
         }
 
     greeting_exact = {
@@ -674,7 +674,7 @@ def classify_small_talk_vi(
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào bạn ạ.",
+            "reply": "Chào bạn, tôi nghe.",
         }
 
     return None
@@ -1227,6 +1227,7 @@ _NON_DIRECT_INTENT_CUES: tuple[str, ...] = (
     " sua lenh ", " chinh sua lenh ", " doi lenh ", " cap nhat lenh ", " xoa lenh ", " huy lenh ", " go lenh ", " go bo lenh ",
     " tao khau lenh ", " them khau lenh ", " thiet lap khau lenh ", " cau lenh ", " tao ngu canh ", " them ngu canh ",
     " tao kich ban ", " them kich ban ", " tao bi danh ", " dat bi danh ",
+    " day cau ", " day lenh ", " day khau lenh ",
     " luu cau ", " dat cau ", " gan cau ", " tao cau ", " noi dung la ", " cho thao tac ",
     " thanh bat ", " thanh tat ", " thanh mo ", " thanh dong ", " thanh lenh ",
     " lenh custom ", " lenh tuy chinh ", " tao luat ", " dat luat ", " them luat ",
@@ -1244,11 +1245,11 @@ _RECURRING_MOI_ACCENTED_RE = re.compile(r"\bmỗi\s+(?:ngày|sáng|trưa|chiều
 _RECURRING_MOI_UNACCENTED_RE = re.compile(r"\bmoi\s+(?:ngay|sang|trua|chieu|toi|dem|tuan)\b", re.IGNORECASE)
 
 _MACRO_LIFECYCLE_GUARD_RE = re.compile(
-    r"(?:^|\s)(?:tao|them|cai|dat|luu|thiet\s+lap|dang\s+ky|gan|ghi\s+nho|nho|"
+    r"(?:^|\s)(?:tao|them|cai|dat|luu|day|huong\s+dan|thiet\s+lap|dang\s+ky|gan|ghi\s+nho|nho|"
     r"sua|chinh\s+sua|chinh|cap\s+nhat|doi|xoa(?:\s+(?:bo|di))?|go(?:\s+bo)?|dep(?:\s+bo)?|loai\s+bo|huy(?:\s+bo)?)\s+"
     r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em|ban)\s+)?"
     r"(?:(?:mot|cai)\s+)?(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:moi|rieng|tat|tuy\s+chinh|custom|giong\s+noi|da\s+luu|cu))?|"
-    r"kich\s+ban|bi\s+danh|phim\s+tat(?:\s+giong\s+noi)?|ngu\s+canh|scene|che\s+do)\b"
+    r"cau|kich\s+ban|bi\s+danh|phim\s+tat(?:\s+giong\s+noi)?|ngu\s+canh|scene|che\s+do)\b"
 )
 
 _CUSTOM_COMMAND_DIRECT_GUARD_RE = re.compile(
@@ -2075,6 +2076,8 @@ def classify_ambiguous_or_unsupported_vi(text: str) -> str | None:
 def format_short_action_reply_vi(
     results: list[dict[str, Any]],
     devices: dict[str, Any] | None = None,
+    *,
+    intent_target: str = "",
 ) -> str:
     """Format ultra-concise Vietnamese post-action confirmation."""
     if not results:
@@ -2112,15 +2115,35 @@ def format_short_action_reply_vi(
         new_st = str(item.get("state") or item.get("new_state") or "").upper()
         return bool(prev_st and new_st and prev_st == new_st)
 
-    # Collapse living_room_light + bedroom_light with identical action into "tất cả đèn"
     dev_ids = [str(it.get("device_id") or "") for it in normalized_items]
-    if len(normalized_items) == 2 and set(dev_ids) == {"living_room_light", "bedroom_light"}:
+    polarities = [
+        ("on" if _verb_and_state_for(str(it.get("device_id") or ""), str(it.get("action") or ""), str(it.get("state") or it.get("new_state") or ""))[0] in ("bật", "mở") else "off")
+        for it in normalized_items
+    ]
+
+    # Collapse all devices (>=5 devices or explicit all_devices intent) with uniform polarity
+    if (
+        len(normalized_items) >= 5
+        or intent_target == "all_devices"
+        or any(did == "all_devices" for did in dev_ids)
+    ) and len(set(polarities)) == 1:
+        all_on = polarities[0] == "on"
+        if all(_is_already(it) for it in normalized_items):
+            return f"Tất cả thiết bị đang {'bật' if all_on else 'tắt'} rồi."
+        return f"Đã {'bật' if all_on else 'tắt'} tất cả thiết bị."
+
+    # Collapse living_room_light + bedroom_light with identical action into "hết đèn"
+    if (
+        (len(normalized_items) == 2 and set(dev_ids) == {"living_room_light", "bedroom_light"})
+        or intent_target == "all_lights"
+        or any(did == "all_lights" for did in dev_ids)
+    ):
         v0, s0 = _verb_and_state_for(dev_ids[0], str(normalized_items[0].get("action") or ""), str(normalized_items[0].get("state") or normalized_items[0].get("new_state") or ""))
-        v1, s1 = _verb_and_state_for(dev_ids[1], str(normalized_items[1].get("action") or ""), str(normalized_items[1].get("state") or normalized_items[1].get("new_state") or ""))
+        v1, _ = _verb_and_state_for(dev_ids[-1], str(normalized_items[-1].get("action") or ""), str(normalized_items[-1].get("state") or normalized_items[-1].get("new_state") or ""))
         if v0 == v1:
             if all(_is_already(it) for it in normalized_items):
                 return f"Tất cả đèn đang {s0} rồi."
-            return f"Đã {v0} tất cả đèn."
+            return f"Đã {v0} hết đèn."
 
     if len(normalized_items) == 1:
         it = normalized_items[0]
@@ -2275,6 +2298,41 @@ def handle_sensor_or_status_query_vi(
             pass
 
     actor_tier = int(getattr(session, "tier", 3) or 3)
+
+    # 0. Current Vietnam clock time queries ("mấy giờ rồi", "bây giờ là mấy giờ", "xem giờ", "giờ hiện tại")
+    _TIME_QUERY_EXCL_RE = re.compile(
+        r"\b(?:lich|hen\s+gio|bat|tat|mo|dong|tuoi|den|cua|bom|coi|loa|thiet\s+bi|nhiet\s+do|do\s+am|cam\s+bien|tieng\s+dong|am\s+thanh)\b"
+    )
+    _TIME_QUERY_RE = re.compile(
+        r"(?:^|\s)(?:"
+        r"(?:bay\s+gio|hien\s+tai|gio\s+nay|dong\s+ho|luc\s+nay|hom\s+nay)?\s*(?:la\s+)?may\s+gio(?:\s+roi)?|"
+        r"(?:cho\s+(?:toi|minh|em|anh|chi)?\s*(?:hoi|biet)|xem|doc|bao)\s+(?:bay\s+gio\s+(?:la\s+)?)?(?:may\s+gio|gio\s+hien\s+tai|gio\s+viet\s+nam|gio)|"
+        r"gio\s+(?:hien\s+tai|viet\s+nam|bay\s+gio)(?:\s+la\s+(?:may\s+gio|bao\s+nhieu))?|"
+        r"bay\s+gio\s+la\s+gio\s+nao"
+        r")(?:\s+(?:roi|nhi|vay|the|ban|oi|a|nhe|nha|ta|khong|chua))*(?:\s|$)"
+    )
+    if (
+        not _TIME_QUERY_EXCL_RE.search(norm)
+        and (
+            _TIME_QUERY_RE.search(padded)
+            or (
+                raw_has_diac := has_vi_diacritics(raw)
+            )
+            and bool(re.search(r"\bmấy\s+giờ\b", raw.lower()))
+        )
+    ):
+        from backend.engine.constants_and_time import get_vn_now
+
+        now_vn = get_vn_now()
+        spoken_time = f"Bây giờ là {now_vn.hour:02d} giờ {now_vn.minute:02d} phút."
+        return {
+            "ok": True,
+            "kind": "time_query",
+            "time_hhmm": now_vn.strftime("%H:%M"),
+            "timezone": "Asia/Ho_Chi_Minh",
+            "reply": spoken_time,
+            "exact_spoken_reply": spoken_time,
+        }
 
     # 1. Auto-pump mode query
     if any(k in padded for k in (" bom tu dong ", " che do bom ", " tuoi tu dong ", " che do tuoi ")):
@@ -2461,7 +2519,7 @@ def handle_sensor_or_status_query_vi(
             )
         else:
             if ask_temp:
-                parts.append(f"nhiệt độ phòng là {float(sensors.get('temperature_c', 28.5)):.1f}°C")
+                parts.append(f"nhiệt độ phòng {float(sensors.get('temperature_c', 28.5)):.1f}°C")
             if ask_air_hum:
                 parts.append(f"độ ẩm không khí {float(sensors.get('humidity_pct', 65.0)):.0f}%")
             if ask_soil:

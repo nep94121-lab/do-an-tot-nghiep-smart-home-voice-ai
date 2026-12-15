@@ -867,20 +867,25 @@
           .map((s) => `<span class="auto-chip is-action">→ ${escapeHtml(formatDeviceActionVi(s.device_id, s.action))}</span>`)
           .join("");
         const canEdit = canModifyItem(cmd.owner_user_id);
+        const enabled = cmd.enabled === undefined ? true : Boolean(cmd.enabled);
         return `
-          <article class="auto-item" data-item-type="command" data-item-id="${escapeHtml(cid)}">
+          <article class="auto-item ${enabled ? "" : "is-disabled"}" data-item-type="command" data-item-id="${escapeHtml(cid)}">
             <div class="auto-item-top">
               <div class="auto-item-title-wrap">
                 <div class="auto-item-title">"${escapeHtml(phrase)}"</div>
               </div>
-              <span class="auto-badge is-meta">${steps.length} bước</span>
+              <div class="auto-badges-row">
+                <span class="auto-badge ${enabled ? "is-on" : "is-off"}">${enabled ? "Đang bật" : "Đang tắt"}</span>
+                <span class="auto-badge is-meta">${steps.length} bước</span>
+              </div>
             </div>
             <div class="auto-chips-wrap">${chipsHtml || '<span class="auto-item-sub">Chưa có bước</span>'}</div>
             <div class="auto-item-actions">
-              <button type="button" class="btn-mini accent" data-ap-action="run-command" data-ap-id="${escapeHtml(cid)}">Chạy</button>
+              <button type="button" class="btn-mini accent" data-ap-action="run-command" data-ap-id="${escapeHtml(cid)}" data-ap-enabled="${enabled ? "1" : "0"}">Chạy</button>
               ${
                 canEdit && cid
-                  ? `<button type="button" class="btn-mini" data-ap-action="edit-command" data-ap-id="${escapeHtml(cid)}">Sửa</button>
+                  ? `<button type="button" class="btn-mini ${enabled ? "" : "accent"}" data-ap-action="toggle-command" data-ap-id="${escapeHtml(cid)}" data-ap-enabled="${enabled ? "1" : "0"}">${enabled ? "Tắt" : "Bật"}</button>
+                     <button type="button" class="btn-mini" data-ap-action="edit-command" data-ap-id="${escapeHtml(cid)}">Sửa</button>
                      <button type="button" class="btn-mini danger" data-ap-action="delete-command" data-ap-id="${escapeHtml(cid)}">Xóa</button>`
                   : ""
               }
@@ -1235,7 +1240,7 @@
     const qEl = modal.querySelector("#autoModalConfirmQuestion");
     if (qEl) {
       qEl.textContent = String(
-        pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply || "Bạn có xác nhận lưu cấu hình tự động hóa này không?"
+        pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply || "Xác nhận lưu cấu hình tự động hóa?"
       );
     }
     if (banner) banner.hidden = false;
@@ -1258,7 +1263,7 @@
     const qEl = q("#autoPageConfirmQuestion");
     if (qEl) {
       qEl.textContent = String(
-        pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply || "Bạn có xác nhận thao tác này không?"
+        pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply || "Bạn muốn thực hiện thao tác này? Nói 'có' để xác nhận."
       );
     }
     if (banner) {
@@ -1679,6 +1684,23 @@
       .filter(Boolean);
   }
 
+  function normalizeCommandPhrase(phrase) {
+    return String(phrase || "").normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function findCommandByPhrase(phrase) {
+    const key = normalizeCommandPhrase(phrase);
+    if (!key) return null;
+    return state.commands.find((c) => normalizeCommandPhrase(c.phrase) === key) || null;
+  }
+
+  function confirmOverwriteCommand(phrase) {
+    const question = `Lệnh '${phrase}' đã tồn tại. Bạn có muốn ghi đè không?`;
+    setModalFeedback(question, "error");
+    if (typeof window.confirm === "function") return Boolean(window.confirm(question));
+    return false;
+  }
+
   async function handleModalSave() {
     const modal = getModalRoot();
     if (!modal) return;
@@ -1752,6 +1774,13 @@
         steps,
         steps_text: steps.map((s) => formatDeviceActionVi(s.device_id, s.action)).join(" rồi "),
       };
+      if (!editId && findCommandByPhrase(phrase)) {
+        if (!confirmOverwriteCommand(phrase)) {
+          setModalFeedback(`Đã hủy. Giữ nguyên lệnh '${phrase}' hiện có, không ghi đè.`, "error");
+          return;
+        }
+        payload.overwrite = true;
+      }
     } else if (kind === "rule") {
       const name = modal.querySelector("#autoRuleNameInput").value.trim();
       const logicRadio = modal.querySelector('input[name="autoRuleLogic"]:checked');
@@ -1801,12 +1830,24 @@
     if (saveBtn) saveBtn.disabled = true;
     setModalFeedback("Đang lưu cấu hình...", "");
     try {
-      const res = await apiFetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
+      const sendSave = async () => {
+        const r = await apiFetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const d = await r.json().catch(() => ({}));
+        return { res: r, data: d };
+      };
+      let { res, data } = await sendSave();
+      if (kind === "command" && !editId && !payload.overwrite && (res.status === 409 || data.duplicate === true)) {
+        if (!confirmOverwriteCommand(payload.phrase)) {
+          setModalFeedback(`Đã hủy. Giữ nguyên lệnh '${payload.phrase}' hiện có, không ghi đè.`, "error");
+          return;
+        }
+        payload.overwrite = true;
+        ({ res, data } = await sendSave());
+      }
       if (!res.ok || data.ok === false) {
         setModalFeedback(data.error || "Không thể lưu tự động hóa.", "error");
         return;
@@ -1862,7 +1903,7 @@
         const replyEl = q("#autoAiReplyText");
         if (replyEl) {
           replyEl.textContent = String(
-            data.reply || data.exact_spoken_reply || (confirmed ? "Đã xác nhận thực hiện." : "Đã hủy thao tác.")
+            data.reply || data.exact_spoken_reply || (confirmed ? "Đã thực hiện." : "Đã hủy.")
           );
         }
         if (data.snapshot) ingestAutomationData(data.snapshot);
@@ -1913,7 +1954,18 @@
       body = JSON.stringify({ enabled: !curEnabled });
     } else if (act === "delete-command") {
       url = `/api/scenes/${encodeURIComponent(id)}`;
+    } else if (act === "toggle-command") {
+      const curEnabled = btnEl && btnEl.getAttribute("data-ap-enabled") === "1";
+      url = `/api/scenes/${encodeURIComponent(id)}`;
+      method = "PATCH";
+      body = JSON.stringify({ enabled: !curEnabled });
     } else if (act === "run-command") {
+      const cmdItem = state.commands.find((c) => String(c.command_id || c.id) === id);
+      const cmdEnabled = cmdItem ? (cmdItem.enabled === undefined ? true : Boolean(cmdItem.enabled)) : true;
+      if (!cmdEnabled) {
+        updateAuthNotice(`Lệnh '${String((cmdItem && cmdItem.phrase) || id)}' đang bị tắt.`, true);
+        return;
+      }
       url = `/api/scenes/${encodeURIComponent(id)}/run`;
       method = "POST";
     } else if (act === "delete-rule") {
@@ -1937,6 +1989,9 @@
       if (data.requires_confirmation && (data.pending_id || data.confirm_token)) {
         showPageConfirmBanner(data);
         return;
+      }
+      if (act === "run-command" && (!res.ok || data.ok === false) && data.error) {
+        updateAuthNotice(String(data.error), true);
       }
       if (data.snapshot) {
         ingestAutomationData(data.snapshot);
@@ -2023,7 +2078,7 @@
       });
       const data = await res.json().catch(() => ({}));
       const replyStr = String(
-        data.exact_spoken_reply || data.reply || data.prompt_question || data.error || "Đã xử lý lệnh."
+        data.exact_spoken_reply || data.reply || data.prompt_question || data.error || "Đã thực hiện."
       );
       if (replyTxt) replyTxt.textContent = replyStr;
       input.value = "";
@@ -2078,7 +2133,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (replyTxt) {
-        replyTxt.textContent = String(data.exact_spoken_reply || data.reply || (confirmed ? "Đã xác nhận." : "Đã hủy."));
+        replyTxt.textContent = String(data.exact_spoken_reply || data.reply || (confirmed ? "Đã thực hiện." : "Đã hủy."));
       }
       if (data.snapshot) ingestAutomationData(data.snapshot);
       else await fetchAutomationState();

@@ -24,10 +24,10 @@ import os
 import re
 import sys
 import time
-from typing import Any
+from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Body, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from backend.api.deps import (
     ROOT,
@@ -859,7 +859,7 @@ async def _api_text_command_impl(request: Request, payload: dict[str, Any] = Bod
     skey_txt = _resolve_session_key(session, "text_command")
     matched_name, _matched_var, stripped_text = strip_optional_assistant_name(raw_text)
     if matched_name and not stripped_text:
-        ack_reply = "Dạ, tôi nghe, bạn cần gì ạ?"
+        ack_reply = "Chào bạn, tôi nghe."
         return JSONResponse(
             {
                 "ok": True,
@@ -966,7 +966,7 @@ async def _api_text_command_core(
         if effective_tier < 3
         else {"status": "none", "command": None}
     )
-    has_saved_custom_txt = saved_custom_txt_match.get("status") in ("match", "ambiguous")
+    has_saved_custom_txt = saved_custom_txt_match.get("status") in ("match", "ambiguous", "disabled")
     if not has_saved_custom_txt:
         small_talk = classify_small_talk_vi(text, user_name=str(effective_user or ""))
         if small_talk is not None:
@@ -1207,13 +1207,42 @@ async def _api_text_command_core(
 
         exec_results: list[dict[str, Any]] = []
         exec_summary_items: list[dict[str, Any]] = []
-        for item in direct_intents:
-            dev_id = item["device_id"]
-            act = item["action"]
-            prev_st = str((_REST_ENGINE.devices.get(dev_id) or {}).get("state") or "")
+        intent_dev_ids = [str(it.get("device_id") or "") for it in direct_intents]
+        intent_polarities = [
+            "on" if str(it.get("action") or "").lower() in ("open", "turn_on", "on") else "off"
+            for it in direct_intents
+        ]
+        all_canonical_ids = {
+            "living_room_light",
+            "bedroom_light",
+            "garden_pump",
+            "alarm_siren",
+            "speaker_amp",
+            "main_door",
+        }
+        intent_target = ""
+        atomic_calls: list[tuple[str, str, list[dict[str, str]]]] = []
+        if len(set(intent_polarities)) == 1 and len(direct_intents) == 6 and set(intent_dev_ids) == all_canonical_ids:
+            intent_target = "all_devices"
+            atomic_act = "turn_on" if intent_polarities[0] == "on" else "turn_off"
+            atomic_calls = [("all_devices", atomic_act, direct_intents)]
+        elif len(set(intent_polarities)) == 1 and len(direct_intents) == 2 and set(intent_dev_ids) == {"living_room_light", "bedroom_light"}:
+            intent_target = "all_lights"
+            atomic_act = "turn_on" if intent_polarities[0] == "on" else "turn_off"
+            atomic_calls = [("all_lights", atomic_act, direct_intents)]
+        else:
+            atomic_calls = [(it["device_id"], it["action"], [it]) for it in direct_intents]
+
+        await asyncio.to_thread(_REST_ENGINE.sync_from_shared_store, True)
+        prev_states_map = {
+            str(it.get("device_id") or ""): str((_REST_ENGINE.devices.get(str(it.get("device_id") or "")) or {}).get("state") or "")
+            for it in direct_intents
+        }
+
+        for call_dev_id, call_act, covered_items in atomic_calls:
             res = await _REST_ENGINE.execute_device_action(
-                dev_id,
-                act,
+                call_dev_id,
+                call_act,
                 source="text_command",
                 bypass_rbac=False,
                 request_tier=effective_tier,
@@ -1240,7 +1269,7 @@ async def _api_text_command_core(
                     "rbac_blocked": is_blk,
                     "board_offline": is_offline,
                     "delivery_status": res.get("delivery_status") or ("BOARD_OFFLINE" if is_offline else "FAILED"),
-                    "device_id": res.get("device_id", dev_id),
+                    "device_id": res.get("device_id", call_dev_id),
                     "tier": effective_tier,
                     "error": err_txt,
                     "reply": err_txt,
@@ -1254,17 +1283,70 @@ async def _api_text_command_core(
                     err_payload["board_health"] = res.get("board_health") or _REST_ENGINE.get_board_health()
                 return JSONResponse(err_payload, status_code=st_code)
             exec_results.append(res)
-            new_st = str((_REST_ENGINE.devices.get(dev_id) or {}).get("state") or "")
-            exec_summary_items.append({
-                "device_id": dev_id,
-                "action": act,
-                "previous_state": prev_st,
-                "state": new_st,
-                "already_in_state": bool(prev_st and new_st and prev_st == new_st),
-            })
+            res_sub_map: dict[str, dict[str, Any]] = {}
+            for sub in (res.get("results") or []):
+                if isinstance(sub, dict) and sub.get("device_id"):
+                    res_sub_map[str(sub["device_id"])] = sub
+            for item in covered_items:
+                dev_id = item["device_id"]
+                act = item["action"]
+                prev_st = prev_states_map.get(dev_id, "")
+                sub_rec = res_sub_map.get(dev_id) or {}
+                new_st = str(
+                    sub_rec.get("state")
+                    or (res.get("state") if res.get("device_id") == dev_id else "")
+                    or (_REST_ENGINE.devices.get(dev_id) or {}).get("state")
+                    or ""
+                ).upper()
+                expected_st = (
+                    ("OPEN" if act in ("open", "turn_on", "on") else "CLOSED")
+                    if dev_id == "main_door"
+                    else ("ON" if act in ("open", "turn_on", "on") else "OFF")
+                )
+                exec_summary_items.append({
+                    "device_id": dev_id,
+                    "action": act,
+                    "previous_state": prev_st,
+                    "state": new_st,
+                    "expected_state": expected_st,
+                    "state_matched": bool(new_st == expected_st),
+                    "stale_ignored": bool(sub_rec.get("stale_ignored")),
+                    "already_in_state": bool(sub_rec.get("already_in_state")) if "already_in_state" in sub_rec else bool(prev_st and new_st and prev_st == new_st),
+                })
 
         await broadcast_rest_state_to_bridges()
-        spoken_ok = ensure_vietnamese_reply(format_short_action_reply_vi(exec_summary_items, _REST_ENGINE.devices))
+        mismatched = [it for it in exec_summary_items if not it.get("state_matched", True)]
+        if mismatched:
+            failed_names = [
+                str((_REST_ENGINE.devices.get(it["device_id"]) or {}).get("name") or it["device_id"]).lower()
+                for it in mismatched
+            ]
+            err_mismatch = ensure_vietnamese_reply(
+                f"Không thể đổi trạng thái {', '.join(failed_names)}."
+            )
+            return JSONResponse(
+                {
+                    "ok": False,
+                    "executed": False,
+                    "confirmed": False,
+                    "requires_confirmation": False,
+                    "rbac_blocked": False,
+                    "tier": effective_tier,
+                    "device_id": mismatched[0]["device_id"],
+                    "state": mismatched[0]["state"],
+                    "intents": direct_intents,
+                    "results": exec_results,
+                    "error": err_mismatch,
+                    "reply": err_mismatch,
+                    "exact_spoken_reply": err_mismatch,
+                    "snapshot": _REST_ENGINE.get_snapshot(session=session, sync=False),
+                },
+                status_code=409,
+            )
+
+        spoken_ok = ensure_vietnamese_reply(
+            format_short_action_reply_vi(exec_summary_items, _REST_ENGINE.devices, intent_target=intent_target)
+        )
         last_item = exec_summary_items[-1]
         return JSONResponse(
             {
@@ -1302,7 +1384,7 @@ async def _api_text_command_core(
         return JSONResponse(rem_pl, status_code=200)
 
     no_act_kind, raw_clar = classify_no_action_response_vi(text)
-    clarification = ensure_vietnamese_reply(raw_clar or "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn nhé.")
+    clarification = ensure_vietnamese_reply(raw_clar or "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn.")
     return JSONResponse({
         "ok": True,
         "kind": no_act_kind,
@@ -1323,7 +1405,7 @@ async def _api_text_command_core(
 async def api_voice_command(request: Request, payload: dict[str, Any] = Body(default={})) -> JSONResponse:
     """Lệnh giọng nói theo phiên: STT/transcript -> ý định -> RBAC phiên (không nhận dạng người nói)."""
     body = payload if isinstance(payload, dict) else {}
-    session = resolve_request_session(request, payload=body, engine=None)
+    session = await asyncio.to_thread(resolve_request_session, request, payload=body, engine=None)
     from backend.voice.session_voice_command import process_session_voice_command
 
     result, status = await process_session_voice_command(
@@ -1348,6 +1430,126 @@ async def api_voice_command(request: Request, payload: dict[str, Any] = Body(def
     return JSONResponse(result, status_code=status)
 
 
+@router.post("/api/voice_command_stream")
+@router.post("/api/voice/command_stream")
+async def api_voice_command_stream(
+    request: Request,
+    payload: dict[str, Any] = Body(default={}),
+) -> Any:
+    """Lệnh giọng nói streaming NDJSON: trả ngay dòng meta sau STT+NLU rồi stream từng chunk Aoede 24kHz."""
+    from backend.live.tts_rejection_vi import (
+        AOEDE_TTS_SPEED,
+        SAMPLE_RATE,
+        skip_live_tts_synthesis,
+        stream_aoede_phrase_chunks,
+    )
+    from backend.voice.session_voice_command import (
+        get_session_echo_guard,
+        process_session_voice_command,
+    )
+
+    body = payload if isinstance(payload, dict) else {}
+    session = await asyncio.to_thread(resolve_request_session, request, payload=body, engine=None)
+
+    with skip_live_tts_synthesis():
+        result, status = await process_session_voice_command(
+            engine=_REST_ENGINE,
+            session=session,
+            payload=body,
+            source=str(body.get("source") or "web_voice"),
+        )
+
+    if status == 401:
+        return JSONResponse(result, status_code=401)
+
+    if result.get("ok") or result.get("executed"):
+        await broadcast_rest_state_to_bridges()
+    if (
+        "snapshot" not in result
+        and hasattr(_REST_ENGINE, "get_snapshot")
+        and session is not None
+        and getattr(session, "is_authenticated", False)
+    ):
+        try:
+            result["snapshot"] = _REST_ENGINE.get_snapshot(session=session, sync=False)
+        except Exception:
+            pass
+
+    cached_pcm_b64 = str(result.get("pcm24k_b64") or "")
+    cached_src = str(result.get("audio_source") or "none")
+    cached_model = result.get("audio_model")
+    spoken = str(
+        result.get("exact_spoken_reply")
+        or result.get("reply")
+        or result.get("reply_text")
+        or ""
+    ).strip()
+    want_audio = (
+        bool(body.get("play_audio", True))
+        and bool(spoken)
+        and not bool(result.get("silent"))
+        and bool(result.get("should_reply", bool(spoken)))
+    )
+
+    meta_payload = dict(result)
+    for k in ("pcm24k_b64", "pcm_b64", "audio_b64", "audio_wav_b64"):
+        meta_payload.pop(k, None)
+    meta_payload["play_audio"] = want_audio
+
+    async def _ndjson_stream() -> AsyncIterator[str]:
+        yield json.dumps({"type": "meta", **meta_payload}, ensure_ascii=False) + "\n"
+        if not want_audio:
+            yield json.dumps({"type": "done", "ok": bool(result.get("ok")), "audio_source": "none", "chunks": 0}, ensure_ascii=False) + "\n"
+            return
+
+        if cached_pcm_b64:
+            chunk_ev: dict[str, Any] = {
+                "type": "audio_chunk",
+                "pcm24k_b64": cached_pcm_b64,
+                "audio_sample_rate": int(result.get("audio_sample_rate") or SAMPLE_RATE),
+                "audio_voice": str(result.get("audio_voice") or "Aoede"),
+                "audio_source": cached_src,
+                "is_final": True,
+            }
+            if cached_model:
+                chunk_ev["audio_model"] = str(cached_model)
+            yield json.dumps(chunk_ev, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "done", "ok": True, "audio_source": cached_src, "chunks": 1}, ensure_ascii=False) + "\n"
+            return
+
+        echo_guard = get_session_echo_guard(session)
+        chunks_sent = 0
+        last_src = "none"
+        async for ch in stream_aoede_phrase_chunks(spoken, speed=AOEDE_TTS_SPEED):
+            last_src = str(ch.get("audio_source") or last_src)
+            b64 = str(ch.get("pcm24k_b64") or "")
+            raw_b = ch.get("pcm24k_bytes") or b""
+            if raw_b:
+                echo_guard.note_ai_audio_chunk(len(raw_b), sample_rate=int(ch.get("audio_sample_rate") or SAMPLE_RATE))
+            if b64:
+                chunks_sent += 1
+            if b64 or ch.get("is_final"):
+                ev: dict[str, Any] = {
+                    "type": "audio_chunk",
+                    "pcm24k_b64": b64,
+                    "audio_sample_rate": int(ch.get("audio_sample_rate") or SAMPLE_RATE),
+                    "audio_voice": str(ch.get("audio_voice") or "Aoede"),
+                    "audio_source": last_src,
+                    "is_final": bool(ch.get("is_final")),
+                }
+                if ch.get("audio_model"):
+                    ev["audio_model"] = str(ch["audio_model"])
+                yield json.dumps(ev, ensure_ascii=False) + "\n"
+        yield json.dumps({"type": "done", "ok": True, "audio_source": last_src, "chunks": chunks_sent}, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(
+        _ndjson_stream(),
+        media_type="application/x-ndjson",
+        status_code=status,
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
 _AOEDE_UNAUTH_BUCKETS: dict[str, list[float]] = {}
 _AOEDE_UNAUTH_LOCK = __import__("threading").Lock()
 AOEDE_UNAUTH_RATE_LIMIT = 30
@@ -1360,22 +1562,21 @@ def _reset_aoede_unauth_rate_limits() -> None:
         _AOEDE_UNAUTH_BUCKETS.clear()
 
 
-@router.post("/api/voice/aoede_phrase")
-async def api_voice_aoede_phrase(request: Request, payload: dict[str, Any] = Body(default={})) -> JSONResponse:
-    """Trả về âm thanh 24kHz PCM/WAV của duy nhất giọng Aoede (Gemini Live)."""
+async def _validate_aoede_phrase_request(
+    request: Request,
+    body: dict[str, Any],
+) -> tuple[str, JSONResponse | None]:
+    """Kiểm tra hợp lệ câu thoại, quyền phiên/allowlist và rate-limit chung cho aoede_phrase & aoede_stream."""
     from backend.api.routes_auth import normalize_client_ip
     from backend.live.tts_rejection_vi import (
         EXTENDED_TTS_SCRIPTS,
         FIXED_REJECTION_PHRASE_VI,
         FIXED_SAFE_DENY_REPEAT_PHRASE_VI,
-        build_aoede_http_audio_fields,
-        synthesize_aoede_phrase_audio,
     )
 
-    body = payload if isinstance(payload, dict) else {}
     phrase = str(body.get("phrase") or body.get("text") or "").strip()
     if not phrase or len(phrase) > 300:
-        return JSONResponse(
+        return "", JSONResponse(
             sanitize_api_payload(
                 {
                     "ok": False,
@@ -1384,14 +1585,14 @@ async def api_voice_aoede_phrase(request: Request, payload: dict[str, Any] = Bod
             ),
             status_code=400,
         )
-    session = resolve_request_session(request, payload=body, engine=None)
+    session = await asyncio.to_thread(resolve_request_session, request, payload=body, engine=None)
     is_auth = session is not None and bool(getattr(session, "is_authenticated", False))
     allowed_public_phrases = frozenset(EXTENDED_TTS_SCRIPTS.values()) | {
         FIXED_REJECTION_PHRASE_VI,
         FIXED_SAFE_DENY_REPEAT_PHRASE_VI,
     }
     if not is_auth and phrase not in allowed_public_phrases:
-        return JSONResponse(
+        return "", JSONResponse(
             sanitize_api_payload(
                 {
                     "ok": False,
@@ -1402,14 +1603,14 @@ async def api_voice_aoede_phrase(request: Request, payload: dict[str, Any] = Bod
         )
     if not is_auth:
         client_ip = normalize_client_ip(request)
-        now = __import__("time").monotonic()
+        now = time.monotonic()
         cutoff = now - AOEDE_UNAUTH_WINDOW_SEC
         with _AOEDE_UNAUTH_LOCK:
             recent = [ts for ts in _AOEDE_UNAUTH_BUCKETS.get(client_ip, []) if ts > cutoff]
             if len(recent) >= AOEDE_UNAUTH_RATE_LIMIT:
                 retry_after = max(1, int(AOEDE_UNAUTH_WINDOW_SEC - (now - recent[0])) + 1)
                 _AOEDE_UNAUTH_BUCKETS[client_ip] = recent
-                return JSONResponse(
+                return "", JSONResponse(
                     sanitize_api_payload(
                         {
                             "ok": False,
@@ -1422,6 +1623,21 @@ async def api_voice_aoede_phrase(request: Request, payload: dict[str, Any] = Bod
                 )
             recent.append(now)
             _AOEDE_UNAUTH_BUCKETS[client_ip] = recent
+    return phrase, None
+
+
+@router.post("/api/voice/aoede_phrase")
+async def api_voice_aoede_phrase(request: Request, payload: dict[str, Any] = Body(default={})) -> JSONResponse:
+    """Trả về âm thanh 24kHz PCM/WAV của duy nhất giọng Aoede (Gemini Live)."""
+    from backend.live.tts_rejection_vi import (
+        build_aoede_http_audio_fields,
+        synthesize_aoede_phrase_audio,
+    )
+
+    body = payload if isinstance(payload, dict) else {}
+    phrase, err_resp = await _validate_aoede_phrase_request(request, body)
+    if err_resp is not None:
+        return err_resp
     bundle = await synthesize_aoede_phrase_audio(phrase)
     return JSONResponse(
         sanitize_api_payload(
@@ -1433,6 +1649,83 @@ async def api_voice_aoede_phrase(request: Request, payload: dict[str, Any] = Bod
         ),
         status_code=200,
     )
+
+
+async def _handle_aoede_stream_request(
+    request: Request,
+    body: dict[str, Any],
+    *,
+    speed: float | None = None,
+) -> Any:
+    from backend.live.tts_rejection_vi import (
+        AOEDE_TTS_SPEED,
+        SAMPLE_RATE,
+        stream_aoede_phrase_chunks,
+    )
+
+    phrase, err_resp = await _validate_aoede_phrase_request(request, body)
+    if err_resp is not None:
+        return err_resp
+    spd = AOEDE_TTS_SPEED if speed is None else float(speed)
+
+    async def _stream_lines() -> AsyncIterator[str]:
+        chunks_sent = 0
+        last_src = "none"
+        async for ch in stream_aoede_phrase_chunks(phrase, speed=spd):
+            last_src = str(ch.get("audio_source") or last_src)
+            b64 = str(ch.get("pcm24k_b64") or "")
+            if b64:
+                chunks_sent += 1
+            if b64 or ch.get("is_final"):
+                ev: dict[str, Any] = {
+                    "type": "audio_chunk",
+                    "pcm24k_b64": b64,
+                    "audio_sample_rate": int(ch.get("audio_sample_rate") or SAMPLE_RATE),
+                    "audio_voice": str(ch.get("audio_voice") or "Aoede"),
+                    "audio_source": last_src,
+                    "is_final": bool(ch.get("is_final")),
+                }
+                if ch.get("audio_model"):
+                    ev["audio_model"] = str(ch["audio_model"])
+                yield json.dumps(ev, ensure_ascii=False) + "\n"
+        yield json.dumps(
+            {"type": "done", "ok": True, "phrase": phrase, "audio_source": last_src, "chunks": chunks_sent},
+            ensure_ascii=False,
+        ) + "\n"
+
+    return StreamingResponse(
+        _stream_lines(),
+        media_type="application/x-ndjson",
+        status_code=200,
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/api/voice/aoede_stream")
+async def api_voice_aoede_stream_get(
+    request: Request,
+    phrase: str = "",
+    text: str = "",
+    speed: float | None = None,
+) -> Any:
+    """Stream từng chunk PCM16 24kHz giọng Aoede qua GET (NDJSON)."""
+    return await _handle_aoede_stream_request(
+        request,
+        {"phrase": phrase or text},
+        speed=speed,
+    )
+
+
+@router.post("/api/voice/aoede_stream")
+async def api_voice_aoede_stream_post(
+    request: Request,
+    payload: dict[str, Any] = Body(default={}),
+) -> Any:
+    """Stream từng chunk PCM16 24kHz giọng Aoede qua POST (NDJSON)."""
+    body = payload if isinstance(payload, dict) else {}
+    raw_speed = body.get("speed")
+    spd = float(raw_speed) if raw_speed is not None else None
+    return await _handle_aoede_stream_request(request, body, speed=spd)
 
 
 @router.get("/api/wokwi_files")

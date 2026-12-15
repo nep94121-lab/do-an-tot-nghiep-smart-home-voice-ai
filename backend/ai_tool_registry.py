@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 import time
 from typing import Any
 
@@ -29,10 +30,12 @@ from backend.automation_nlu import (
     _expand_targets,
     _resolve_session_key,
     _session_actor,
+    execute_immediate_mutation,
     execute_saved_custom_command,
     handle_confirmation_reply,
     parse_multi_steps_from_text,
     prepare_pending_mutation,
+    reset_summary_vi,
 )
 from backend.automation_repo import (
     GUEST_ONLY_TOGGLE_MSG_VI,
@@ -43,6 +46,7 @@ from backend.automation_repo import (
     check_tier1_schedule_conflict,
     compute_candidate_schedule_state,
     delete_automation_rule,
+    find_custom_command_by_norm,
     find_custom_command_by_text,
     format_device_action_vi,
     format_duration_vi,
@@ -208,6 +212,13 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
         category="sensors",
     ),
     ToolSpec(
+        name="get_current_time",
+        description="Đọc giờ hiện tại theo múi giờ Việt Nam (GMT+7) khi người dùng hỏi mấy giờ rồi hoặc giờ hiện tại.",
+        parameters={"type": "OBJECT", "properties": {}},
+        requires_confirmation=False,
+        category="sensors",
+    ),
+    ToolSpec(
         name="set_or_query_sensors",
         description="Đọc hoặc mô phỏng cập nhật giá trị cảm biến nhiệt độ, độ ẩm không khí hoặc độ ẩm đất.",
         parameters={
@@ -243,7 +254,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
     # --- Timers ---
     ToolSpec(
         name="create_timer",
-        description="Tạo hẹn giờ đếm ngược cho thiết bị và lưu nháp hỏi xác nhận bằng tiếng Việt tự nhiên trước khi kích hoạt.",
+        description="Tạo NGAY hẹn giờ đếm ngược cho thiết bị (KHÔNG hỏi xác nhận); báo ngắn gọn kiểu '5 phút nữa sẽ tắt đèn phòng khách.'.",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -256,7 +267,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
             },
             "required": ["device_id", "action"],
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="timers",
     ),
     ToolSpec(
@@ -268,7 +279,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="edit_timer",
-        description="Chỉnh sửa thời gian hoặc hành động của một hẹn giờ đếm ngược đang chờ chạy và hỏi xác nhận trước khi lưu.",
+        description="Chỉnh sửa NGAY thời gian hoặc hành động của một hẹn giờ đếm ngược đang chờ chạy (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -281,12 +292,12 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
                 "repeat": {"type": "STRING", "enum": ["once", "daily", "weekly", "hourly", "monthly"]},
             },
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="timers",
     ),
     ToolSpec(
         name="delete_timer",
-        description="Hủy một hẹn giờ đếm ngược theo mã hoặc thiết bị, hỏi xác nhận trước khi xóa.",
+        description="Hủy NGAY một hẹn giờ đếm ngược theo mã hoặc thiết bị (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -294,15 +305,15 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
                 "device_id": {"type": "STRING", "enum": DEVICE_OR_GROUP_ENUM},
             },
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="timers",
     ),
     # --- Schedules ---
     ToolSpec(
         name="create_schedule",
         description=(
-            "Tạo lịch đồng hồ theo giờ Việt Nam (một lần, hằng ngày hoặc lặp theo các thứ trong tuần). "
-            "Lưu bản nháp và hỏi xác nhận trước khi ghi."
+            "Tạo NGAY lịch đồng hồ theo giờ Việt Nam (một lần, hằng ngày hoặc lặp theo các thứ trong tuần, KHÔNG hỏi xác nhận); "
+            "báo ngắn gọn kiểu '07:00 sẽ bật đèn phòng khách.'."
         ),
         parameters={
             "type": "OBJECT",
@@ -321,7 +332,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
             },
             "required": ["device_id", "action", "time_hhmm"],
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="schedules",
     ),
     ToolSpec(
@@ -338,7 +349,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="edit_schedule",
-        description="Chỉnh sửa giờ, thiết bị, hành động, chế độ lặp hoặc các thứ trong tuần của một lịch đồng hồ và hỏi xác nhận trước khi lưu.",
+        description="Chỉnh sửa NGAY giờ, thiết bị, hành động, chế độ lặp hoặc các thứ trong tuần của một lịch đồng hồ (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -352,12 +363,12 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
                 "label": {"type": "STRING"},
             },
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="schedules",
     ),
     ToolSpec(
         name="toggle_schedule",
-        description="Bật hoặc tạm tắt một lịch đồng hồ hiện có theo mã lịch hoặc giờ/thiết bị, hỏi xác nhận trước khi áp dụng.",
+        description="Bật hoặc tạm tắt NGAY một lịch đồng hồ hiện có theo mã lịch hoặc giờ/thiết bị (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -368,12 +379,12 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
             },
             "required": ["enabled"],
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="schedules",
     ),
     ToolSpec(
         name="delete_schedule",
-        description="Xóa một lịch đồng hồ theo mã lịch hoặc giờ/thiết bị, hỏi xác nhận trước khi xóa.",
+        description="Xóa NGAY một lịch đồng hồ theo mã lịch hoặc giờ/thiết bị (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -382,13 +393,13 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
                 "device_id": {"type": "STRING", "enum": DEVICE_ENUM},
             },
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="schedules",
     ),
     # --- Custom Commands ---
     ToolSpec(
         name="create_custom_command",
-        description="Tạo lệnh tùy chỉnh (kịch bản nhiều thiết bị) theo tên khẩu lệnh và danh sách bước hành động; hỏi xác nhận trước khi lưu.",
+        description="Tạo NGAY lệnh tùy chỉnh (kịch bản nhiều thiết bị) theo tên khẩu lệnh và danh sách bước hành động (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -398,7 +409,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
             },
             "required": ["phrase"],
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="custom_commands",
     ),
     ToolSpec(
@@ -429,7 +440,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="edit_custom_command",
-        description="Sửa tên khẩu lệnh, danh sách bước hành động hoặc trạng thái bật/tắt của lệnh tùy chỉnh; hỏi xác nhận trước khi lưu.",
+        description="Sửa NGAY tên khẩu lệnh, danh sách bước hành động hoặc trạng thái bật/tắt của lệnh tùy chỉnh (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -441,12 +452,12 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
                 "enabled": {"type": "BOOLEAN"},
             },
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="custom_commands",
     ),
     ToolSpec(
         name="delete_custom_command",
-        description="Xóa một lệnh tùy chỉnh theo mã lệnh hoặc tên khẩu lệnh; hỏi xác nhận trước khi xóa.",
+        description="Xóa NGAY một lệnh tùy chỉnh theo mã lệnh hoặc tên khẩu lệnh (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -454,16 +465,16 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
                 "phrase": {"type": "STRING"},
             },
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="custom_commands",
     ),
     # --- Compound & Simple Automation Rules ---
     ToolSpec(
         name="create_automation_rule",
         description=(
-            "Tạo luật tự động đơn giản hoặc phức hợp kết hợp nhiều điều kiện bằng AND/OR "
+            "Tạo NGAY luật tự động đơn giản hoặc phức hợp kết hợp nhiều điều kiện bằng AND/OR "
             "(cảm biến có ngưỡng số hoặc trạng thái, thiết bị, khung giờ, chế độ nhà) với một hoặc nhiều hành động thiết bị, "
-            "kèm chống vòng lặp, vùng trễ ngưỡng và thời gian nghỉ. Luôn đọc lại toàn bộ điều kiện và hành động để người dùng xác nhận."
+            "kèm chống vòng lặp, vùng trễ ngưỡng và thời gian nghỉ (KHÔNG hỏi xác nhận)."
         ),
         parameters={
             "type": "OBJECT",
@@ -479,7 +490,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
             },
             "required": ["conditions", "actions"],
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="rules",
     ),
     ToolSpec(
@@ -494,7 +505,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="edit_automation_rule",
-        description="Chỉnh sửa điều kiện, logic AND/OR, hành động, độ trễ hoặc tên của một luật tự động hiện có và đọc lại luật mới để xác nhận.",
+        description="Chỉnh sửa NGAY điều kiện, logic AND/OR, hành động, độ trễ hoặc tên của một luật tự động hiện có (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -511,12 +522,12 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
                 "label": {"type": "STRING"},
             },
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="rules",
     ),
     ToolSpec(
         name="toggle_automation_rule",
-        description="Bật hoặc tạm tắt một luật tự động theo mã luật hoặc từ khóa mô tả; hỏi xác nhận trước khi thay đổi.",
+        description="Bật hoặc tạm tắt NGAY một luật tự động theo mã luật hoặc từ khóa mô tả (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -526,12 +537,12 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
             },
             "required": ["enabled"],
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="rules",
     ),
     ToolSpec(
         name="delete_automation_rule",
-        description="Xóa một luật tự động (đơn giản hoặc phức hợp) theo mã luật hoặc từ khóa; hỏi xác nhận trước khi xóa.",
+        description="Xóa NGAY một luật tự động (đơn giản hoặc phức hợp) theo mã luật hoặc từ khóa (KHÔNG hỏi xác nhận).",
         parameters={
             "type": "OBJECT",
             "properties": {
@@ -540,7 +551,7 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
                 "device_id": {"type": "STRING", "enum": DEVICE_OR_GROUP_ENUM},
             },
         },
-        requires_confirmation=True,
+        requires_confirmation=False,
         category="rules",
     ),
     # --- Reset & Confirmation ---
@@ -666,6 +677,42 @@ def _err_resp(msg: str, *, status_code: int = 400, rbac_blocked: bool = False, e
     )
 
 
+_RULE_SEARCH_STOPWORDS: frozenset[str] = frozenset({
+    "luat", "tu", "dong", "khi", "neu", "thi", "va", "hoac", "o", "tai", "la",
+    "cho", "voi", "cua", "nay", "do", "c", "phan", "tram", "che",
+})
+
+
+def _normalize_rule_search_text(text: str) -> str:
+    """Normalize rule label/name/keyword with temperature (°C/độ), percentage (%), and comparison units aligned."""
+    raw = str(text or "")
+    raw = re.sub(r"(°\s*[cC]\b|độ\s*[cC]\b|do\s*[cC]\b)", " độ ", raw, flags=re.IGNORECASE)
+    raw = raw.replace("%", " phần trăm ")
+    raw = re.sub(r"\b(\d+)\.0+\b", r"\1", raw)
+    norm = normalize_phrase(raw)
+    if any(k in f" {norm} " for k in (" nhiet ", " nong ", " lanh ")):
+        norm = re.sub(r"\b(\d+)\s*c\b", r"\1 do", norm)
+    norm = re.sub(r"\b(?:lon hon|vuot qua|cao hon|qua)\b", "tren", norm)
+    norm = re.sub(r"\b(?:nho hon|thap hon|it hon)\b", "duoi", norm)
+    return " ".join(norm.split())
+
+
+def _rule_keyword_overlap_score(kw_norm: str, hay_norm: str) -> tuple[float, int, int]:
+    """Return (overlap_ratio, matched_count, kw_meaningful_count) with strict numeric consistency."""
+    if not kw_norm or not hay_norm:
+        return 0.0, 0, 0
+    kw_toks = [t for t in kw_norm.split() if t not in _RULE_SEARCH_STOPWORDS]
+    if not kw_toks:
+        kw_toks = kw_norm.split()
+    unique_kw = list(dict.fromkeys(kw_toks))
+    hay_set = set(hay_norm.split())
+    kw_nums = {t for t in unique_kw if t.isdigit()}
+    if kw_nums and not kw_nums.issubset(hay_set):
+        return 0.0, 0, len(unique_kw)
+    matched = sum(1 for t in unique_kw if t in hay_set)
+    return matched / float(len(unique_kw)), matched, len(unique_kw)
+
+
 def _match_compound_or_simple_rule(
     *,
     rule_id: str = "",
@@ -679,19 +726,48 @@ def _match_compound_or_simple_rule(
     Returns (is_compound, rule_dict_or_None).
     """
     rid = str(rule_id or "").strip()
-    kw_norm = normalize_phrase(keyword)
+    kw_norm = _normalize_rule_search_text(keyword)
     owner_filter = None if actor_tier == 1 else actor_uid
 
     comp_rules = list_compound_rules(include_disabled=True, owner_user_id=owner_filter)
+    simple_rules = list_automation_rules(include_disabled=True, owner_user_id=owner_filter)
+
     if rid:
         hit = next((r for r in list_compound_rules(include_disabled=True) if r["rule_id"] == rid), None)
         if hit is not None:
             return True, hit
+        hit_s = next((r for r in list_automation_rules(include_disabled=True) if r["rule_id"] == rid), None)
+        if hit_s is not None:
+            return False, hit_s
+
     if kw_norm:
         for r in comp_rules:
-            hay = normalize_phrase(f"{r.get('name', '')} {r.get('label', '')} {r.get('rule_id', '')}")
+            hay = _normalize_rule_search_text(f"{r.get('name', '')} {r.get('label', '')} {r.get('rule_id', '')}")
             if kw_norm in hay:
                 return True, r
+        for r in simple_rules:
+            hay = _normalize_rule_search_text(f"{r.get('label', '')} {r.get('rule_id', '')}")
+            if kw_norm in hay:
+                return False, r
+
+        scored: list[tuple[float, int, int, bool, dict[str, Any]]] = []
+        for is_comp, rules_list in ((True, comp_rules), (False, simple_rules)):
+            for r in rules_list:
+                raw_hay = (
+                    f"{r.get('name', '')} {r.get('label', '')} {r.get('rule_id', '')}"
+                    if is_comp
+                    else f"{r.get('label', '')} {r.get('rule_id', '')}"
+                )
+                hay = _normalize_rule_search_text(raw_hay)
+                ratio, matched, kw_len = _rule_keyword_overlap_score(kw_norm, hay)
+                if ratio >= 0.70 and (matched >= 2 or (kw_len == 1 and matched == 1)):
+                    scored.append((ratio, matched, 1 if is_comp else 0, is_comp, r))
+        if scored:
+            scored.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+            best = scored[0]
+            if len(scored) == 1 or (best[0], best[1]) > (scored[1][0], scored[1][1]):
+                return best[3], best[4]
+
     if device_id and not rid:
         for r in comp_rules:
             devs = {c.get("source") for c in (r.get("conditions") or [])} | {
@@ -699,18 +775,6 @@ def _match_compound_or_simple_rule(
             }
             if device_id in devs:
                 return True, r
-
-    simple_rules = list_automation_rules(include_disabled=True, owner_user_id=owner_filter)
-    if rid:
-        hit_s = next((r for r in list_automation_rules(include_disabled=True) if r["rule_id"] == rid), None)
-        if hit_s is not None:
-            return False, hit_s
-    if kw_norm:
-        for r in simple_rules:
-            hay = normalize_phrase(f"{r.get('label', '')} {r.get('rule_id', '')}")
-            if kw_norm in hay:
-                return False, r
-    if device_id:
         for r in simple_rules:
             if r.get("when_device_id") == device_id or r.get("then_device_id") == device_id:
                 return False, r
@@ -781,6 +845,7 @@ async def execute_extended_confirmed_mutation(
     source: str,
     action_kind: str,
     payload: dict[str, Any],
+    confirmed: bool = True,
 ) -> dict[str, Any] | None:
     """Execute newly added confirmed automation mutations cleanly (called from execute_confirmed_mutation)."""
     user_id, tier, user_name, role = _session_actor(session)
@@ -833,13 +898,15 @@ async def execute_extended_confirmed_mutation(
         append_audit_log("AUTOMATION", "compound_rule_created", f"Tạo luật phức hợp {rule['rule_id']} ({rule['label']})", user_name=user_name, tier=tier)
         await engine.emit({"type": "automation_rule_created", "rule": rule, "is_compound": True})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Đã lưu luật tự động rồi ạ."
+        spoken = "Đã tạo luật tự động."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "compound_rule_created",
                 "rule": rule,
                 "compound_rules": snap.get("compound_rules", []),
@@ -898,13 +965,15 @@ async def execute_extended_confirmed_mutation(
         append_audit_log("AUTOMATION", "compound_rule_updated", f"Cập nhật luật {rid} ({updated['label']})", user_name=user_name, tier=tier)
         await engine.emit({"type": "automation_rule_updated", "rule": updated, "is_compound": True})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Đã cập nhật luật tự động rồi ạ."
+        spoken = "Đã cập nhật luật tự động."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "compound_rule_updated",
                 "rule": updated,
                 "compound_rules": snap.get("compound_rules", []),
@@ -967,13 +1036,15 @@ async def execute_extended_confirmed_mutation(
         append_audit_log("AUTOMATION", "rule_toggled", f"Đã {st_vi} luật {rid}", user_name=user_name, tier=tier)
         await engine.emit({"type": "automation_rule_updated", "rule": updated, "enabled": enabled})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = f"Đã xác nhận. Đã {st_vi} luật tự động rồi ạ."
+        spoken = f"Đã {st_vi} luật tự động."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "automation_rule_toggled",
                 "rule": updated,
                 "enabled": enabled,
@@ -1009,13 +1080,15 @@ async def execute_extended_confirmed_mutation(
         append_audit_log("AUTOMATION", "compound_rule_deleted", f"Xóa luật phức hợp {rid}", user_name=user_name, tier=tier)
         await engine.emit({"type": "automation_rule_deleted", "rule_id": rid, "is_compound": True})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Đã xóa luật tự động rồi ạ."
+        spoken = "Đã xóa luật tự động."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "deleted": True,
                 "rule_id": rid,
                 "kind": "compound_rule_deleted",
@@ -1064,13 +1137,15 @@ async def execute_extended_confirmed_mutation(
         append_audit_log("AUTOMATION", "schedule_toggled", f"Đã {st_vi} lịch {sid}", user_name=user_name, tier=tier)
         await engine.emit({"type": "schedule_updated", "schedule": updated})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = f"Đã xác nhận. Đã {st_vi} lịch trình rồi ạ."
+        spoken = f"Đã {st_vi} lịch."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "schedule_toggled",
                 "schedule": updated,
                 "enabled": enabled,
@@ -1091,20 +1166,31 @@ async def execute_extended_confirmed_mutation(
                     session=session,
                     source=source,
                     category="rbac_deny_factory_reset",
-                    msg="Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc ạ.",
+                    msg="Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc.",
                     status_code=403,
                     target="factory",
                 )
             res_f = await engine.factory_reset(scope="all", bypass_rbac=True)
+            if not res_f.get("ok"):
+                return _deny_mutation_error(
+                    session=session,
+                    source=source,
+                    category="factory_reset_failed",
+                    msg=str(res_f.get("error") or "Không thể khôi phục cài đặt gốc."),
+                    status_code=403 if res_f.get("rbac_blocked") else 400,
+                    target="factory_reset",
+                )
             clear_compound_rules_scoped(clear_all=True)
             snap = engine.get_snapshot(session=session, sync=False)
-            spoken = str(res_f.get("exact_spoken_reply") or "Đã khôi phục toàn bộ hệ thống về mặc định.")
+            spoken = "Đã khôi phục cài đặt gốc."
             return {
                 "handled": True,
                 "status_code": 200,
                 "payload": {
                     "ok": True,
-                    "confirmed": True,
+                    "confirmed": bool(confirmed),
+                    "executed": True,
+                    "requires_confirmation": False,
                     "kind": "automations_reset",
                     "scope": scope,
                     "reply": spoken,
@@ -1171,13 +1257,23 @@ async def execute_extended_confirmed_mutation(
         append_audit_log("AUTOMATION", "automations_reset", f"Đặt lại tự động hóa phạm vi '{scope}' ({removed} mục)", user_name=user_name, tier=tier)
         await engine.emit({"type": "pool_reset_completed", "scope": scope, "removed": removed})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Đã đặt lại xong rồi ạ."
+        done_map = {
+            "timers": "Đã xóa toàn bộ hẹn giờ và lịch.",
+            "schedules": "Đã xóa toàn bộ hẹn giờ và lịch.",
+            "custom_commands": "Đã xóa toàn bộ lệnh.",
+            "rules": "Đã xóa toàn bộ luật.",
+            "devices": "Đã đặt lại thiết bị.",
+            "all": "Đã xóa toàn bộ tự động hóa.",
+        }
+        spoken = done_map.get(scope, "Đã đặt lại xong.")
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "automations_reset",
                 "scope": scope,
                 "removed": removed,
@@ -1193,6 +1289,26 @@ async def execute_extended_confirmed_mutation(
 # =============================================================================
 # UNIFIED TOOL DISPATCHER
 # =============================================================================
+
+
+async def _exec_immediate_tool_mutation(
+    *,
+    engine: Any,
+    session: Any,
+    source: str,
+    session_key: str,
+    action_kind: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    res = await execute_immediate_mutation(
+        engine=engine,
+        session=session,
+        source=source,
+        session_key=session_key,
+        action_kind=action_kind,
+        payload=payload,
+    )
+    return _wrap_payload(dict(res["payload"]), status_code=int(res["status_code"]))
 
 
 async def dispatch_tool(
@@ -1294,6 +1410,20 @@ async def dispatch_tool(
             f"cảm biến âm thanh đang {snd_lbl}."
         )
         return _wrap_payload({"ok": True, "sensors": sensors, "reply": reply})
+
+    if name == "get_current_time":
+        from backend.engine.constants_and_time import get_vn_now
+
+        now_vn = get_vn_now()
+        reply = f"Bây giờ là {now_vn.hour:02d} giờ {now_vn.minute:02d} phút."
+        return _wrap_payload({
+            "ok": True,
+            "kind": "time_query",
+            "time_hhmm": now_vn.strftime("%H:%M"),
+            "timezone": "Asia/Ho_Chi_Minh",
+            "reply": reply,
+            "exact_spoken_reply": reply,
+        })
 
     if name == "set_or_query_sensors":
         op = str(tool_args.get("operation") or "query").strip().lower()
@@ -1409,17 +1539,14 @@ async def dispatch_tool(
         c_msg = check_tier1_schedule_conflict(actor_tier=tier, fire_epoch=time.time() + total_sec, schedule_type=repeat, engine=engine)
         if c_msg:
             return _err_resp(c_msg, status_code=409)
-        prompt_q = f"Mình sẽ {format_device_action_vi(dev_id, act).lower()} sau {format_duration_vi(total_sec)}, bạn đồng ý không?"
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="create_timer",
             payload={"device_id": dev_id, "action": act, "hours": hrs, "minutes": mins, "seconds": secs, "repeat": repeat},
-            prompt_summary=prompt_q,
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "edit_timer":
         tid = str(tool_args.get("timer_id") or "").strip()
@@ -1461,17 +1588,14 @@ async def dispatch_tool(
         c_msg = check_tier1_schedule_conflict(actor_tier=tier, fire_epoch=time.time() + total_sec, schedule_type=repeat, exclude_timer_id=tid, engine=engine)
         if c_msg:
             return _err_resp(c_msg, status_code=409)
-        prompt_q = f"Cập nhật hẹn giờ sau {format_duration_vi(total_sec)} sẽ {format_device_action_vi(target_dev, new_act).lower()}"
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="modify_timer",
             payload={"timer_id": tid, "device_id": target_dev, "new_action": new_act, "hours": hrs, "minutes": mins, "seconds": secs, "repeat": repeat},
-            prompt_summary=prompt_q,
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "delete_timer":
         tid = str(tool_args.get("timer_id") or "").strip()
@@ -1488,23 +1612,18 @@ async def dispatch_tool(
             t_owner = str(existing_t.get("owner_user_id") or existing_t.get("owner_id") or "")
             if tier > 1 and (int(existing_t.get("owner_tier") or 1) == 1 or t_owner != user_id):
                 return _err_resp("Bạn chỉ có quyền hủy hẹn giờ của chính mình.", status_code=403, rbac_blocked=True)
-            lbl = str(existing_t.get("label") or tid)
-            prompt_q = f"Hủy hẹn giờ {lbl}"
         else:
             dev_id = engine.resolve_canonical_device_id(dev_id)
             if dev_id not in CANONICAL_6_DEVICES and dev_id not in ("all_lights", "all_devices"):
                 return _err_resp(f"Thiết bị không hợp lệ. {REMOVED_DEVICE_HINT_VI}", status_code=400)
-            prompt_q = f"Hủy hẹn giờ của {DEVICE_LABELS_VI.get(dev_id, dev_id).lower()}"
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="delete_timer",
             payload={"timer_id": tid, "device_id": dev_id},
-            prompt_summary=prompt_q,
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     # --- Schedules ---
     if name == "list_schedules":
@@ -1545,9 +1664,7 @@ async def dispatch_tool(
         c_msg = check_tier1_schedule_conflict(actor_tier=tier, time_hhmm=hhmm_norm, schedule_type=sc_type, run_date_vn=run_date_vn, engine=engine)
         if c_msg:
             return _err_resp(c_msg, status_code=409)
-        rep_vi = format_weekdays_vi(weekdays) if weekdays else ("hằng ngày" if sc_type == "daily" else "một lần")
-        prompt_q = f"Đặt lịch {format_device_action_vi(dev_id, act).lower()} lúc {hhmm_norm} ({rep_vi})"
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
@@ -1562,9 +1679,7 @@ async def dispatch_tool(
                 "run_date_vn": run_date_vn,
                 "label": str(tool_args.get("label") or "").strip(),
             },
-            prompt_summary=prompt_q,
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "edit_schedule":
         sid = str(tool_args.get("schedule_id") or "").strip()
@@ -1614,12 +1729,7 @@ async def dispatch_tool(
             )
             if c_msg:
                 return _err_resp(c_msg, status_code=409)
-        cand_dev = new_dev or existing["device_id"]
-        cand_act = new_act or existing["action"]
-        wd_eff = new_weekdays if new_weekdays is not None else existing.get("weekdays", [])
-        rep_vi = format_weekdays_vi(wd_eff) if wd_eff else ("hằng ngày" if cand_type == "daily" else "một lần")
-        prompt_q = f"Cập nhật lịch {format_device_action_vi(cand_dev, cand_act).lower()} lúc {cand_hhmm} ({rep_vi})"
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
@@ -1635,9 +1745,7 @@ async def dispatch_tool(
                 "enabled": tool_args.get("enabled") if "enabled" in tool_args else None,
                 "label": tool_args.get("label"),
             },
-            prompt_summary=prompt_q,
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "toggle_schedule":
         sid = str(tool_args.get("schedule_id") or "").strip()
@@ -1660,18 +1768,14 @@ async def dispatch_tool(
             return _err_resp("Không tìm thấy lịch trình phù hợp.", status_code=404)
         if tier > 1 and target_s["owner_user_id"] != user_id:
             return _err_resp("Bạn chỉ có quyền bật tắt lịch trình của chính mình.", status_code=403, rbac_blocked=True)
-        verb = "Bật lại" if enabled else "Tạm tắt"
-        prompt_q = f"{verb} lịch trình '{target_s['label']}'"
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="toggle_schedule",
             payload={"schedule_id": target_s["schedule_id"], "enabled": enabled},
-            prompt_summary=prompt_q,
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "delete_schedule":
         sid = str(tool_args.get("schedule_id") or "").strip()
@@ -1691,17 +1795,14 @@ async def dispatch_tool(
             return _err_resp("Không tìm thấy lịch trình cần xóa.", status_code=404)
         if tier > 1 and target_s["owner_user_id"] != user_id:
             return _err_resp("Bạn chỉ có quyền xóa lịch trình của chính mình.", status_code=403, rbac_blocked=True)
-        prompt_q = f"Xóa lịch trình '{target_s['label']}'"
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="delete_schedule",
             payload={"schedule_id": target_s["schedule_id"]},
-            prompt_summary=prompt_q,
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     # --- Custom Commands ---
     if name == "list_custom_commands":
@@ -1727,29 +1828,78 @@ async def dispatch_tool(
         ok_rb, rb_msg = check_steps_rbac(clean_steps, tier)
         if not ok_rb:
             return _err_resp(rb_msg, status_code=403, rbac_blocked=True)
-        summary = ", ".join(format_device_action_vi(s["device_id"], s["action"]).lower() for s in clean_steps)
-        staged = await prepare_pending_mutation(
+        existing_dup = find_custom_command_by_norm(
+            phrase,
+            owner_user_id=user_id,
+            include_disabled=True,
+        )
+        if existing_dup is not None and not bool(tool_args.get("overwrite")):
+            staged_dup = await prepare_pending_mutation(
+                engine=engine,
+                session=session,
+                source=source,
+                session_key=skey,
+                action_kind="create_custom_command",
+                payload={"phrase": phrase, "steps": clean_steps, "overwrite": True},
+                prompt_summary=f"Lệnh '{existing_dup['phrase']}' đã tồn tại, bạn muốn ghi đè không",
+            )
+            pl = dict(staged_dup["payload"])
+            pl["duplicate"] = True
+            pl["existing_command"] = existing_dup
+            return _wrap_payload(pl, status_code=int(staged_dup["status_code"]))
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="create_custom_command",
             payload={"phrase": phrase, "steps": clean_steps},
-            prompt_summary=f"Tạo lệnh '{phrase}' gồm: {summary}",
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "run_custom_command":
         if tier >= 3:
             return _err_resp(GUEST_ONLY_TOGGLE_MSG_VI, status_code=403, rbac_blocked=True)
         cid = str(tool_args.get("command_id") or "").strip()
         phrase = str(tool_args.get("phrase") or "").strip()
-        all_cmds = list_custom_commands(include_disabled=False, owner_user_id=owner_filter)
-        cmd_hit = next((c for c in all_cmds if c["command_id"] == cid), None) if cid else None
+        all_cmds_all = list_custom_commands(include_disabled=True, owner_user_id=owner_filter)
+        cmd_hit = next((c for c in all_cmds_all if c["command_id"] == cid), None) if cid else None
+        if cmd_hit is not None and not bool(cmd_hit.get("enabled", True)):
+            dis_msg = f"Lệnh '{cmd_hit['phrase']}' hiện đang bị tắt."
+            return _wrap_payload(
+                {
+                    "ok": False,
+                    "disabled": True,
+                    "executed": False,
+                    "requires_confirmation": False,
+                    "kind": "custom_command_disabled",
+                    "command": cmd_hit,
+                    "error": dis_msg,
+                    "reply": dis_msg,
+                    "exact_spoken_reply": dis_msg,
+                },
+                status_code=200,
+            )
         if cmd_hit is None and phrase:
             match_res = match_custom_command_with_ambiguity(phrase, owner_user_id=owner_filter)
+            if match_res.get("status") == "disabled":
+                cmd_dis = match_res.get("command") or {}
+                dis_msg = str(match_res.get("reply") or f"Lệnh '{cmd_dis.get('phrase', phrase)}' hiện đang bị tắt.")
+                return _wrap_payload(
+                    {
+                        "ok": False,
+                        "disabled": True,
+                        "executed": False,
+                        "requires_confirmation": False,
+                        "kind": "custom_command_disabled",
+                        "command": cmd_dis,
+                        "error": dis_msg,
+                        "reply": dis_msg,
+                        "exact_spoken_reply": dis_msg,
+                    },
+                    status_code=200,
+                )
             if match_res.get("status") == "ambiguous":
-                clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào ạ?")
+                clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào?")
                 return _wrap_payload(
                     {
                         "ok": True,
@@ -1781,7 +1931,7 @@ async def dispatch_tool(
         all_cmds = list_custom_commands(include_disabled=True)
         existing = next((c for c in all_cmds if c["command_id"] == cid), None) if cid else None
         if existing is None and phrase:
-            existing = find_custom_command_by_text(phrase, owner_user_id=owner_filter)
+            existing = find_custom_command_by_norm(phrase, owner_user_id=owner_filter, include_disabled=True) or find_custom_command_by_text(phrase, owner_user_id=owner_filter)
         if existing is None:
             return _err_resp("Không tìm thấy lệnh tùy chỉnh cần sửa.", status_code=404)
         if tier > 1 and existing["owner_user_id"] != user_id:
@@ -1798,17 +1948,21 @@ async def dispatch_tool(
         if not ok_rb:
             return _err_resp(rb_msg, status_code=403, rbac_blocked=True)
         enabled = bool(tool_args["enabled"]) if "enabled" in tool_args and tool_args["enabled"] is not None else bool(existing["enabled"])
-        summary = ", ".join(format_device_action_vi(s["device_id"], s["action"]).lower() for s in clean_steps)
-        staged = await prepare_pending_mutation(
+        only_toggle = (
+            "enabled" in tool_args
+            and tool_args["enabled"] is not None
+            and not tool_args.get("new_phrase")
+            and not tool_args.get("steps")
+            and not tool_args.get("steps_text")
+        )
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="update_custom_command",
-            payload={"command_id": existing["command_id"], "phrase": new_phrase, "steps": clean_steps, "enabled": enabled},
-            prompt_summary=f"Cập nhật lệnh '{new_phrase}' thành: {summary}",
+            payload={"command_id": existing["command_id"], "phrase": new_phrase, "steps": clean_steps, "enabled": enabled, "only_toggle": only_toggle},
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "delete_custom_command":
         cid = str(tool_args.get("command_id") or "").strip()
@@ -1816,21 +1970,19 @@ async def dispatch_tool(
         all_cmds = list_custom_commands(include_disabled=True)
         existing = next((c for c in all_cmds if c["command_id"] == cid), None) if cid else None
         if existing is None and phrase:
-            existing = find_custom_command_by_text(phrase, owner_user_id=owner_filter)
+            existing = find_custom_command_by_norm(phrase, owner_user_id=owner_filter, include_disabled=True) or find_custom_command_by_text(phrase, owner_user_id=owner_filter)
         if existing is None:
             return _err_resp("Không tìm thấy lệnh tùy chỉnh cần xóa.", status_code=404)
         if tier > 1 and existing["owner_user_id"] != user_id:
             return _err_resp("Bạn chỉ có quyền xóa lệnh tùy chỉnh của chính mình.", status_code=403, rbac_blocked=True)
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="delete_custom_command",
             payload={"command_id": existing["command_id"], "phrase": existing["phrase"]},
-            prompt_summary=f"Xóa lệnh tùy chỉnh '{existing['phrase']}'",
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     # --- Automation Rules (Simple + Compound) ---
     if name == "list_automation_rules":
@@ -1888,7 +2040,7 @@ async def dispatch_tool(
             validated["actions"],
             validated["else_actions"],
         )
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
@@ -1904,9 +2056,7 @@ async def dispatch_tool(
                 "hysteresis": validated["hysteresis"],
                 "label": label_vi,
             },
-            prompt_summary=f"Tạo luật tự động: {label_vi}",
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "edit_automation_rule":
         is_comp, target_r = _match_compound_or_simple_rule(
@@ -1951,7 +2101,7 @@ async def dispatch_tool(
             validated["actions"],
             validated["else_actions"],
         )
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
@@ -1969,9 +2119,7 @@ async def dispatch_tool(
                 "enabled": tool_args.get("enabled") if "enabled" in tool_args else None,
                 "label": new_label,
             },
-            prompt_summary=f"Cập nhật luật tự động thành: {new_label}",
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "toggle_automation_rule":
         enabled = bool(tool_args.get("enabled", True))
@@ -1985,17 +2133,14 @@ async def dispatch_tool(
             return _err_resp("Không tìm thấy luật tự động phù hợp.", status_code=404)
         if tier > 1 and target_r["owner_user_id"] != user_id:
             return _err_resp("Bạn chỉ có quyền bật tắt luật tự động của chính mình.", status_code=403, rbac_blocked=True)
-        verb = "Bật lại" if enabled else "Tạm tắt"
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="toggle_compound_rule",
             payload={"rule_id": target_r["rule_id"], "is_compound": is_comp, "enabled": enabled},
-            prompt_summary=f"{verb} luật tự động '{target_r.get('label') or target_r['rule_id']}'",
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     if name == "delete_automation_rule":
         is_comp, target_r = _match_compound_or_simple_rule(
@@ -2009,16 +2154,14 @@ async def dispatch_tool(
             return _err_resp("Không tìm thấy luật tự động cần xóa.", status_code=404)
         if tier > 1 and target_r["owner_user_id"] != user_id:
             return _err_resp("Bạn chỉ có quyền xóa luật tự động của chính mình.", status_code=403, rbac_blocked=True)
-        staged = await prepare_pending_mutation(
+        return await _exec_immediate_tool_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="delete_compound_rule" if is_comp else "delete_automation_rule",
             payload={"rule_id": target_r["rule_id"]},
-            prompt_summary=f"Xóa luật tự động '{target_r.get('label') or target_r['rule_id']}'",
         )
-        return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 
     # --- Reset ---
     if name == "reset_automations":
@@ -2026,22 +2169,12 @@ async def dispatch_tool(
         if scope not in ("timers", "schedules", "custom_commands", "rules", "all", "devices", "factory"):
             return _err_resp("Phạm vi đặt lại không hợp lệ.", status_code=400)
         if scope == "factory" and tier != 1:
-            return _err_resp("Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc ạ.", status_code=403, rbac_blocked=True)
+            return _err_resp("Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc.", status_code=403, rbac_blocked=True)
         if scope == "devices" and tier != 1:
             return _err_resp("Chỉ chủ nhà cấp 1 mới có quyền đặt lại trạng thái toàn bộ thiết bị.", status_code=403, rbac_blocked=True)
         clear_all_users = bool(tool_args.get("clear_all_users", False))
         if clear_all_users and tier > 1:
-            return _err_resp("Chỉ chủ nhà cấp 1 mới được đặt lại dữ liệu của toàn bộ thành viên ạ.", status_code=403, rbac_blocked=True)
-        scope_vi = {
-            "timers": "tất cả hẹn giờ",
-            "schedules": "tất cả lịch trình",
-            "custom_commands": "tất cả lệnh tùy chỉnh",
-            "rules": "tất cả luật tự động",
-            "all": "toàn bộ tự động hóa",
-            "devices": "trạng thái các thiết bị về mặc định",
-            "factory": "toàn bộ hệ thống về cài đặt gốc",
-        }[scope]
-        owner_note = " của mọi người" if (clear_all_users and tier == 1) else ""
+            return _err_resp("Chỉ chủ nhà cấp 1 mới được đặt lại dữ liệu của toàn bộ thành viên.", status_code=403, rbac_blocked=True)
         staged = await prepare_pending_mutation(
             engine=engine,
             session=session,
@@ -2049,7 +2182,7 @@ async def dispatch_tool(
             session_key=skey,
             action_kind="reset_automations",
             payload={"scope": scope, "clear_all_users": clear_all_users},
-            prompt_summary=f"Đặt lại {scope_vi}{owner_note}",
+            prompt_summary=reset_summary_vi(scope, clear_all_users=clear_all_users),
         )
         return _wrap_payload(dict(staged["payload"]), status_code=int(staged["status_code"]))
 

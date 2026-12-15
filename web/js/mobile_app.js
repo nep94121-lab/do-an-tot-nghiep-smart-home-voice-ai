@@ -1136,7 +1136,18 @@
     /* ═══════════════════════════════════════════
        M3: QUÊN MẬT KHẨU & GMAIL OTP (3 BƯỚC)
        ═══════════════════════════════════════════ */
+    function clearMobileLoginErrors() {
+      ['mobileLoginMsg', 'mobileOtpStatus'].forEach((elId) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.textContent = '';
+        el.style.color = '';
+      });
+      showMobileActionError('');
+    }
+
     function openForgotPassword() {
+      clearMobileLoginErrors();
       const loginForm = document.getElementById('mobileLoginForm');
       const regForm = document.getElementById('mobileRegisterForm');
       const otpPanel = document.getElementById('mobileOtpPanel');
@@ -1165,6 +1176,7 @@
     }
 
     function closeForgotPassword() {
+      clearMobileLoginErrors();
       const loginForm = document.getElementById('mobileLoginForm');
       const forgotPanel = document.getElementById('mobileForgotPasswordPanel');
       if (forgotPanel) forgotPanel.style.display = 'none';
@@ -1770,7 +1782,10 @@
         }
       }
 
-      if (title) title.textContent = isPass ? 'Đã thực hiện lệnh' : 'Không thành công';
+      if (title) title.textContent = !isPass ? 'Không thành công'
+        : cmdData.requires_confirmation ? 'Chờ xác nhận'
+        : cmdData.needs_clarification ? 'Cần làm rõ'
+        : 'Đã xử lý';
       if (resEl) {
         resEl.style.display = 'block';
         if (isPass) {
@@ -1802,7 +1817,7 @@
         }
       }
       setMobileVoiceButtonsVisualState(false);
-      if (isPass && cmdData && cmdData.recognized_text) {
+      if (isPass && cmdData.recognized_text && !cmdData.requires_confirmation && !cmdData.needs_clarification) {
         setTimeout(() => {
           closeVoiceBottomSheet();
         }, 450);
@@ -2741,10 +2756,11 @@
         })
       : null;
 
-    const MOBILE_AUDIO_INITIAL_PREROLL_SEC = 0.09;
-    const MOBILE_SILENCE_END_MS = 1450;
+    const MOBILE_AUDIO_INITIAL_PREROLL_SEC = 0.04;
+    const MOBILE_SILENCE_END_MS = 600;
     const MOBILE_MAX_UTTERANCE_MS = 20000;
     const mobileActiveAudioSources = new Set();
+    let mobilePlaybackGeneration = 0;
 
     const mobileVoiceAudioTelemetry = {
       surface: 'mobile',
@@ -2780,7 +2796,7 @@
           mobileVoiceAudioTelemetry.serverStutterCount = serverMsg.stutter_count;
         }
       }
-      if (mobileVoiceAudioTelemetry.turnActive || mobileVoiceAudioTelemetry.chunkCount > 0) {
+      if (mobileVoiceAudioTelemetry.turnActive) {
         mobileVoiceAudioTelemetry.history.push({
           turnId: mobileVoiceAudioTelemetry.turnId,
           ttfaMs: mobileVoiceAudioTelemetry.ttfaMs,
@@ -2800,6 +2816,7 @@
     }
 
     function clearMobileAudioQueue() {
+      mobilePlaybackGeneration += 1;
       if (mobileEchoGuard) {
         mobileEchoGuard.clearPlayback();
       }
@@ -2817,112 +2834,122 @@
       finalizeMobileVoiceAudioTurn(null);
     }
 
+    function playMobilePcm24kChunk(pcm24kB64, fallbackText = '') {
+      const ttsToggle = document.getElementById('ttsSpeakToggle');
+      if (ttsToggle && ttsToggle.checked === false) return false;
+      if (!pcm24kB64) return false;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        if (!mobileOutAudioCtx) {
+          mobileOutAudioCtx = new AudioCtx({ sampleRate: 24000 });
+        }
+        if (mobileOutAudioCtx.state === 'suspended') {
+          try {
+            Promise.resolve(mobileOutAudioCtx.resume()).catch(() => {});
+          } catch (_) {}
+        }
+        const binaryStr = window.atob(pcm24kB64);
+        const len = binaryStr.length;
+        const evenLen = len - (len % 2);
+        if (evenLen <= 0) return false;
+        const int16Arr = new Int16Array(evenLen / 2);
+        for (let i = 0; i < evenLen; i += 2) {
+          int16Arr[i / 2] = binaryStr.charCodeAt(i) | (binaryStr.charCodeAt(i + 1) << 8);
+        }
+        const float32Arr = new Float32Array(int16Arr.length);
+        for (let i = 0; i < int16Arr.length; i++) {
+          float32Arr[i] = int16Arr[i] / 32768.0;
+        }
+
+        const nowPerf = performance.now();
+        if (!mobileVoiceAudioTelemetry.turnActive) {
+          mobileVoiceAudioTelemetry.turnId += 1;
+          mobileVoiceAudioTelemetry.turnActive = true;
+          mobileVoiceAudioTelemetry.firstChunkPerfMs = nowPerf;
+          mobileVoiceAudioTelemetry.lastChunkPerfMs = nowPerf;
+          mobileVoiceAudioTelemetry.ttfaMs = mobileVoiceAudioTelemetry.speechEndPerfMs
+            ? Math.max(0, Math.round((nowPerf - mobileVoiceAudioTelemetry.speechEndPerfMs) * 10) / 10)
+            : null;
+          mobileVoiceAudioTelemetry.chunkCount = 1;
+          mobileVoiceAudioTelemetry.chunkGapsMs = [];
+          mobileVoiceAudioTelemetry.maxWithinReplyGapMs = 0;
+          mobileVoiceAudioTelemetry.underrunCount = 0;
+          mobileVoiceAudioTelemetry.stutterCount = 0;
+          mobileVoiceAudioTelemetry.serverMaxChunkGapMs = null;
+          mobileVoiceAudioTelemetry.serverStutterCount = null;
+        } else {
+          const gapMs = Math.max(0, Math.round((nowPerf - mobileVoiceAudioTelemetry.lastChunkPerfMs) * 10) / 10);
+          mobileVoiceAudioTelemetry.chunkGapsMs.push(gapMs);
+          if (gapMs > mobileVoiceAudioTelemetry.maxWithinReplyGapMs) {
+            mobileVoiceAudioTelemetry.maxWithinReplyGapMs = gapMs;
+          }
+          if (gapMs > 300) {
+            mobileVoiceAudioTelemetry.stutterCount += 1;
+          }
+          mobileVoiceAudioTelemetry.lastChunkPerfMs = nowPerf;
+          mobileVoiceAudioTelemetry.chunkCount += 1;
+        }
+
+        const audioBuffer = mobileOutAudioCtx.createBuffer(1, float32Arr.length, 24000);
+        audioBuffer.getChannelData(0).set(float32Arr);
+        const source = mobileOutAudioCtx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(mobileOutAudioCtx.destination);
+        mobileActiveAudioSources.add(source);
+        source.onended = () => {
+          mobileActiveAudioSources.delete(source);
+          if (mobileEchoGuard) {
+            mobileEchoGuard.noteSourceEnded();
+          }
+        };
+        const now = mobileOutAudioCtx.currentTime;
+        if (mobileNextPlayTime <= now) {
+          if (mobileVoiceAudioTelemetry.chunkCount > 1 && mobileNextPlayTime > 0) {
+            mobileVoiceAudioTelemetry.underrunCount += 1;
+            const audibleGapMs = Math.round((now - mobileNextPlayTime) * 10000) / 10;
+            if (audibleGapMs > mobileVoiceAudioTelemetry.maxWithinReplyGapMs) {
+              mobileVoiceAudioTelemetry.maxWithinReplyGapMs = audibleGapMs;
+            }
+          }
+          const mobileLeadSec = audioBuffer.duration >= 0.8
+            ? (now > 0 ? 0.02 : 0.0)
+            : MOBILE_AUDIO_INITIAL_PREROLL_SEC;
+          mobileNextPlayTime = now + mobileLeadSec;
+        }
+        const scheduledMobileStartSec = mobileNextPlayTime;
+        source.start(scheduledMobileStartSec);
+        mobileNextPlayTime = scheduledMobileStartSec + audioBuffer.duration;
+        if (mobileEchoGuard) {
+          mobileEchoGuard.notePlaybackQueued(audioBuffer.duration * 1000.0, undefined, {
+            samples: float32Arr,
+            sampleRate: 24000,
+            startOffsetMs: Math.max(0, (scheduledMobileStartSec - now) * 1000.0),
+          });
+          mobileEchoGuard.syncAudioContextPlayback(mobileOutAudioCtx.currentTime, mobileNextPlayTime);
+        }
+        stopMobileSpeechRecognitionVi();
+        if (typeof window !== 'undefined') {
+          window.__aoedePlayedChunksCount = Number(window.__aoedePlayedChunksCount || 0) + 1;
+          window.__lastPlayedAoedeAudio = {
+            voice: 'Aoede',
+            sampleRate: 24000,
+            bytes: evenLen,
+            text: String(fallbackText || ''),
+            ts: Date.now(),
+          };
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
     function playMobilePcm24kOrSpeakVi(pcm24kB64, fallbackText) {
       const ttsToggle = document.getElementById('ttsSpeakToggle');
       if (ttsToggle && ttsToggle.checked === false) return;
-      if (pcm24kB64) {
-        try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) {
-            if (!mobileOutAudioCtx) {
-              mobileOutAudioCtx = new AudioCtx({ sampleRate: 24000 });
-            }
-            if (mobileOutAudioCtx.state === 'suspended') {
-              try {
-                Promise.resolve(mobileOutAudioCtx.resume()).catch(() => {});
-              } catch (_) {}
-            }
-            const binaryStr = window.atob(pcm24kB64);
-            const len = binaryStr.length;
-            const int16Arr = new Int16Array(len / 2);
-            for (let i = 0; i < len; i += 2) {
-              int16Arr[i / 2] = binaryStr.charCodeAt(i) | (binaryStr.charCodeAt(i + 1) << 8);
-            }
-            const float32Arr = new Float32Array(int16Arr.length);
-            for (let i = 0; i < int16Arr.length; i++) {
-              float32Arr[i] = int16Arr[i] / 32768.0;
-            }
-
-            const nowPerf = performance.now();
-            if (!mobileVoiceAudioTelemetry.turnActive) {
-              mobileVoiceAudioTelemetry.turnId += 1;
-              mobileVoiceAudioTelemetry.turnActive = true;
-              mobileVoiceAudioTelemetry.firstChunkPerfMs = nowPerf;
-              mobileVoiceAudioTelemetry.lastChunkPerfMs = nowPerf;
-              mobileVoiceAudioTelemetry.ttfaMs = mobileVoiceAudioTelemetry.speechEndPerfMs
-                ? Math.max(0, Math.round((nowPerf - mobileVoiceAudioTelemetry.speechEndPerfMs) * 10) / 10)
-                : null;
-              mobileVoiceAudioTelemetry.chunkCount = 1;
-              mobileVoiceAudioTelemetry.chunkGapsMs = [];
-              mobileVoiceAudioTelemetry.maxWithinReplyGapMs = 0;
-              mobileVoiceAudioTelemetry.underrunCount = 0;
-              mobileVoiceAudioTelemetry.stutterCount = 0;
-              mobileVoiceAudioTelemetry.serverMaxChunkGapMs = null;
-              mobileVoiceAudioTelemetry.serverStutterCount = null;
-            } else {
-              const gapMs = Math.max(0, Math.round((nowPerf - mobileVoiceAudioTelemetry.lastChunkPerfMs) * 10) / 10);
-              mobileVoiceAudioTelemetry.chunkGapsMs.push(gapMs);
-              if (gapMs > mobileVoiceAudioTelemetry.maxWithinReplyGapMs) {
-                mobileVoiceAudioTelemetry.maxWithinReplyGapMs = gapMs;
-              }
-              if (gapMs > 300) {
-                mobileVoiceAudioTelemetry.stutterCount += 1;
-              }
-              mobileVoiceAudioTelemetry.lastChunkPerfMs = nowPerf;
-              mobileVoiceAudioTelemetry.chunkCount += 1;
-            }
-
-            const audioBuffer = mobileOutAudioCtx.createBuffer(1, float32Arr.length, 24000);
-            audioBuffer.getChannelData(0).set(float32Arr);
-            const source = mobileOutAudioCtx.createBufferSource();
-            source.buffer = audioBuffer;
-            source.connect(mobileOutAudioCtx.destination);
-            mobileActiveAudioSources.add(source);
-            source.onended = () => {
-              mobileActiveAudioSources.delete(source);
-              if (mobileEchoGuard) {
-                mobileEchoGuard.noteSourceEnded();
-              }
-            };
-            const now = mobileOutAudioCtx.currentTime;
-            if (mobileNextPlayTime <= now) {
-              if (mobileVoiceAudioTelemetry.chunkCount > 1 && mobileNextPlayTime > 0) {
-                mobileVoiceAudioTelemetry.underrunCount += 1;
-                const audibleGapMs = Math.round((now - mobileNextPlayTime) * 10000) / 10;
-                if (audibleGapMs > mobileVoiceAudioTelemetry.maxWithinReplyGapMs) {
-                  mobileVoiceAudioTelemetry.maxWithinReplyGapMs = audibleGapMs;
-                }
-              }
-              const mobileLeadSec = audioBuffer.duration >= 0.8
-                ? (now > 0 ? 0.02 : 0.0)
-                : MOBILE_AUDIO_INITIAL_PREROLL_SEC;
-              mobileNextPlayTime = now + mobileLeadSec;
-            }
-            const scheduledMobileStartSec = mobileNextPlayTime;
-            source.start(scheduledMobileStartSec);
-            mobileNextPlayTime = scheduledMobileStartSec + audioBuffer.duration;
-            if (mobileEchoGuard) {
-              mobileEchoGuard.notePlaybackQueued(audioBuffer.duration * 1000.0, undefined, {
-                samples: float32Arr,
-                sampleRate: 24000,
-                startOffsetMs: Math.max(0, (scheduledMobileStartSec - now) * 1000.0),
-              });
-              mobileEchoGuard.syncAudioContextPlayback(mobileOutAudioCtx.currentTime, mobileNextPlayTime);
-            }
-            stopMobileSpeechRecognitionVi();
-            if (typeof window !== 'undefined') {
-              window.__aoedePlayedChunksCount = Number(window.__aoedePlayedChunksCount || 0) + 1;
-              window.__lastPlayedAoedeAudio = {
-                voice: 'Aoede',
-                sampleRate: 24000,
-                bytes: len,
-                text: String(fallbackText || ''),
-                ts: Date.now(),
-              };
-            }
-            return;
-          }
-        } catch (_) {}
+      if (pcm24kB64 && playMobilePcm24kChunk(pcm24kB64, fallbackText)) {
+        return;
       }
       const cleanPhrase = String(fallbackText || '').trim();
       if (cleanPhrase && typeof fetch === 'function') {
@@ -2934,12 +2961,57 @@
           .then((r) => (r && r.ok ? r.json() : null))
           .then((d) => {
             if (d && d.pcm24k_b64) {
-              playMobilePcm24kOrSpeakVi(d.pcm24k_b64, '');
+              playMobilePcm24kChunk(d.pcm24k_b64, cleanPhrase);
             }
           })
           .catch(() => {});
       }
       // Chỉ phát âm thanh 24kHz PCM từ giọng Aoede của Gemini Live (tuyệt đối không dùng browser speechSynthesis)
+    }
+
+    function presentMobileVoiceMetaUi(response, data, payload) {
+      const badge = document.getElementById('voiceStateBadge');
+      const saidText = data.recognized_text || payload?.transcript || 'Khẩu lệnh giọng nói';
+      const isUnauth = response.status === 401 || data.authenticated === false;
+      const blocked = isUnauth || data.authorized === false || data.rbac_blocked;
+      const isPrompt = data.requires_confirmation || data.needs_clarification || data.kind === 'small_talk';
+      const isError = Boolean(blocked || (!isPrompt && !data.cancelled && (!isHttpOk(response) || data.ok === false)));
+      let spokenReply = data.exact_spoken_reply || data.reply_text || data.reply || '';
+      let state = 'Sẵn sàng';
+      let logStatus = 'Thành công';
+      if (isError) {
+        state = isUnauth ? 'Chưa đăng nhập' : 'Thất bại';
+        logStatus = 'Thất bại';
+        spokenReply ||= data.rejection_speech || data.error || (isUnauth
+          ? 'Vui lòng đăng nhập trước khi sử dụng điều khiển giọng nói.'
+          : response.status === 403
+            ? 'Bạn không có quyền thực hiện lệnh giọng nói này.'
+            : response.status === 503
+              ? 'Thiết bị đang mất kết nối.'
+              : 'Không thể xử lý lệnh giọng nói.');
+      } else if (data.silent) {
+        logStatus = 'Không có lệnh';
+      } else if (data.cancelled) {
+        spokenReply ||= 'Đã hủy.';
+        state = logStatus = 'Đã hủy';
+      } else if (data.requires_confirmation) {
+        spokenReply ||= data.prompt_question || "Bạn muốn thực hiện thao tác này? Nói 'có' để xác nhận.";
+        state = logStatus = 'Chờ xác nhận';
+      } else if (isPrompt) {
+        spokenReply ||= data.prompt_question || 'Chào bạn, tôi nghe.';
+        logStatus = data.kind === 'small_talk' ? 'Trò chuyện' : 'Cần làm rõ';
+      } else {
+        spokenReply ||= 'Đã thực hiện.';
+      }
+      if (badge) badge.textContent = state;
+      if (!data.silent) showPwaVoiceResults(saidText, spokenReply);
+      if (!isUnauth) showMobileActionError(isError ? spokenReply : '', false);
+      if (data.snapshot && !isUnauth) {
+        renderState(data.snapshot);
+        if (!isError) publishMobileRealtimeSync(data.snapshot);
+      }
+      const shouldSpeak = !isUnauth && !data.silent && !data.ask_repeat && data.should_reply !== false;
+      return { saidText, spokenReply, shouldSpeak, isError, isUnauth, logStatus };
     }
 
     async function executeMobileVoiceCommandHttp(payload) {
@@ -2952,115 +3024,41 @@
         openMobileLoginGate(true);
         return { ok: false, authorized: false, error: msg };
       }
+      if (!mobileVoiceAudioTelemetry.turnActive) {
+        markMobileVoiceTurnSpeechEnded();
+      }
       if (badge) badge.textContent = 'Đang xử lý';
       try {
-        let res = null;
-        let lastFetchErr = null;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          try {
-            if (attempt > 0) {
-              await new Promise((r) => setTimeout(r, 200 * attempt));
-            }
-            res = await fetch('/api/voice_command', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(Object.assign({ from_voice: true }, payload || {})),
-            });
-            if (res) break;
-          } catch (fErr) {
-            lastFetchErr = fErr;
+        const generation = ++mobilePlaybackGeneration;
+        const reqBody = Object.assign({ from_voice: true }, payload || {});
+        const toggle = document.getElementById('ttsSpeakToggle');
+        reqBody.play_audio = reqBody.play_audio !== false && (!toggle || toggle.checked !== false);
+        let uiState;
+        const { data, response, streamed } = await window.postVoiceCommand(
+          reqBody,
+          (meta, res) => {
+            uiState = presentMobileVoiceMetaUi(res, meta, payload);
+            return uiState.shouldSpeak;
+          },
+          (pcm) => {
+            if (generation === mobilePlaybackGeneration) playMobilePcm24kChunk(pcm, uiState.spokenReply);
           }
+        );
+        addLog(uiState.saidText, 'voice', uiState.logStatus);
+        if (uiState.isUnauth) {
+          handleMobileUnauthorized(uiState.spokenReply);
         }
-        if (!res) throw lastFetchErr || new Error('fetch_failed');
-        const data = await res.json().catch(() => ({}));
-        const saidText = data.recognized_text || (payload && payload.transcript) || 'Khẩu lệnh giọng nói';
-        if (data.cancelled === true) {
-          const cancelReply = data.exact_spoken_reply || data.reply || 'Đã hủy.';
-          showPwaVoiceResults(saidText, cancelReply);
-          showMobileActionError('');
-          if (data.snapshot) {
-            renderState(data.snapshot);
-            publishMobileRealtimeSync(data.snapshot);
-          }
-          if (data.silent !== true && data.ask_repeat !== true && data.should_reply !== false) {
-            playMobilePcm24kOrSpeakVi(data.pcm24k_b64, cancelReply);
-          }
-          if (badge) badge.textContent = 'Đã hủy';
-          addLog(saidText, 'voice', 'Đã hủy');
-          return data;
+        if (generation === mobilePlaybackGeneration && reqBody.play_audio && uiState.shouldSpeak) {
+          if (!streamed) playMobilePcm24kOrSpeakVi(data.pcm24k_b64, uiState.spokenReply);
+          finalizeMobileVoiceAudioTurn(null);
         }
-        if (data.requires_confirmation === true && res.status !== 401 && data.authorized !== false && !data.rbac_blocked) {
-          const confirmReply = data.exact_spoken_reply || data.prompt_question || data.reply || 'Bạn xác nhận thực hiện nhé?';
-          showPwaVoiceResults(saidText, confirmReply);
-          if (badge) badge.textContent = 'Chờ xác nhận';
-          showMobileActionError('');
-          if (data.snapshot) {
-            renderState(data.snapshot);
-            publishMobileRealtimeSync(data.snapshot);
-          }
-          if (data.silent !== true && data.ask_repeat !== true && data.should_reply !== false) {
-            playMobilePcm24kOrSpeakVi(data.pcm24k_b64, confirmReply);
-          }
-          addLog(saidText, 'voice', 'Chờ xác nhận');
-          return data;
-        }
-        if ((data.needs_clarification === true || data.kind === 'small_talk') && res.status !== 401 && data.authorized !== false && !data.rbac_blocked) {
-          const infoReply = data.exact_spoken_reply || data.reply || 'Mình nghe đây, bạn cần hỗ trợ gì ạ?';
-          showPwaVoiceResults(saidText, infoReply);
-          if (badge) badge.textContent = 'Sẵn sàng';
-          showMobileActionError('');
-          if (data.snapshot) {
-            renderState(data.snapshot);
-            publishMobileRealtimeSync(data.snapshot);
-          }
-          if (data.silent !== true && data.ask_repeat !== true && data.should_reply !== false) {
-            playMobilePcm24kOrSpeakVi(data.pcm24k_b64, infoReply);
-          }
-          addLog(saidText, 'voice', data.kind === 'small_talk' ? 'Trò chuyện' : 'Cần làm rõ');
-          return data;
-        }
-        if (!isHttpOk(res) || data.ok === false || data.authorized === false || data.rbac_blocked) {
-          if (data && data.snapshot) {
-            renderState(data.snapshot);
-          }
-          const errReply = data.error || data.rejection_speech || data.exact_spoken_reply ||
-            (res.status === 401
-              ? 'Vui lòng đăng nhập trước khi sử dụng điều khiển giọng nói.'
-              : res.status === 403
-                ? 'Bạn không có quyền thực hiện lệnh giọng nói này.'
-                : res.status === 503
-                  ? 'Thiết bị hiện đang mất kết nối, chưa thể điều khiển lúc này.'
-                  : 'Không thể xử lý lệnh giọng nói.');
-          showPwaVoiceResults(saidText, errReply);
-          if (badge) badge.textContent = res.status === 401 ? 'Chưa đăng nhập' : 'Thất bại';
-          addLog(saidText, 'voice', 'Thất bại');
-          if (res.status === 401) {
-            handleMobileUnauthorized(errReply);
-          } else {
-            showMobileActionError(errReply, false);
-            if (data.silent !== true && data.ask_repeat !== true && data.should_reply !== false) {
-              playMobilePcm24kOrSpeakVi(data.pcm24k_b64, errReply);
-            }
-          }
-          return Object.assign({ ok: false, authorized: false, _httpStatus: res.status, error: errReply }, data);
-        }
-        const replyText = data.exact_spoken_reply || data.reply || 'Đã thực hiện lệnh.';
-        showPwaVoiceResults(saidText, replyText);
-        if (badge) badge.textContent = 'Sẵn sàng';
-        showMobileActionError('');
-        if (data.snapshot) {
-          renderState(data.snapshot);
-          publishMobileRealtimeSync(data.snapshot);
-        }
-        if (data.silent !== true && data.ask_repeat !== true && data.should_reply !== false) {
-          playMobilePcm24kOrSpeakVi(data.pcm24k_b64, replyText);
-        }
-        addLog(saidText, 'voice', 'Thành công');
-        if (!data.snapshot) {
+        if (!uiState.isError && !data.snapshot && !data.silent) {
           await fetchInitial();
           publishMobileRealtimeSync(null);
         }
-        return data;
+        return uiState.isError
+          ? Object.assign({ ok: false, authorized: false, _httpStatus: response.status, error: uiState.spokenReply }, data)
+          : data;
       } catch (err) {
         if (badge) badge.textContent = 'Thất bại';
         showPwaVoiceResults(null, 'Lỗi kết nối máy chủ khi gửi lệnh giọng nói.');
@@ -3330,7 +3328,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (data.requires_confirmation === true && res.status !== 401 && data.authorized !== false && !data.rbac_blocked) {
-          const confirmReply = data.exact_spoken_reply || data.prompt_question || data.reply || 'Bạn xác nhận thực hiện nhé?';
+          const confirmReply = data.exact_spoken_reply || data.prompt_question || data.reply || "Bạn muốn thực hiện thao tác này? Nói 'có' để xác nhận.";
           showPwaVoiceResults(text, confirmReply);
           if (badge) badge.textContent = 'Chờ xác nhận';
           showMobileActionError('');
@@ -3345,7 +3343,7 @@
           return data;
         }
         if ((data.needs_clarification === true || data.kind === 'small_talk') && res.status !== 401 && data.authorized !== false && !data.rbac_blocked) {
-          const infoReply = data.exact_spoken_reply || data.reply || 'Mình nghe đây, bạn cần hỗ trợ gì ạ?';
+          const infoReply = data.exact_spoken_reply || data.reply || 'Chào bạn, tôi nghe.';
           showPwaVoiceResults(text, infoReply);
           if (badge) badge.textContent = 'Sẵn sàng';
           showMobileActionError('');
@@ -3363,7 +3361,7 @@
           if (data && data.snapshot) {
             renderState(data.snapshot);
           }
-          const errReply = data.error || data.rejection_speech || data.exact_spoken_reply ||
+          const errReply = data.exact_spoken_reply || data.rejection_speech || data.error ||
             (res.status === 401
               ? 'Vui lòng đăng nhập để điều khiển thiết bị.'
               : res.status === 403
@@ -3384,7 +3382,7 @@
           }
           return Object.assign({ ok: false, _httpStatus: res.status, error: errReply }, data);
         }
-        const reply = data.said || data.exact_spoken_reply || data.reply || 'Đã thực hiện lệnh.';
+        const reply = data.exact_spoken_reply || data.reply_text || data.reply || 'Đã thực hiện lệnh.';
         showPwaVoiceResults(text, reply);
         if (badge) badge.textContent = 'Sẵn sàng';
         showMobileActionError('');
@@ -3558,14 +3556,16 @@
       if (cList) {
         cList.innerHTML = scenes.map(sc => {
           const cid = String(sc.command_id || '');
+          const isEnabled = sc.enabled === undefined ? true : Boolean(sc.enabled);
+          const statusLabel = isEnabled ? 'Đang bật' : 'Đang tắt';
           const stepTxt = String(sc.steps_summary || '').trim() || (Array.isArray(sc.steps) ? sc.steps : [])
             .map(s => `${MOBILE_ACT_LABELS[s.action] || s.action} ${MOBILE_DEV_LABELS[s.device_id] || s.device_id}`)
             .join(', ');
           const canMod = canRules && (tier === 1 || String(sc.owner_user_id || '') === uid);
           const modBtns = canMod
-            ? `<button type="button" class="mobile-mini-btn" data-mob-auto="edit-scene" data-mob-id="${escMobileHtml(cid)}">Sửa</button><button type="button" class="mobile-mini-btn danger" data-mob-auto="del-scene" data-mob-id="${escMobileHtml(cid)}">Xóa</button>`
+            ? `<button type="button" class="mobile-mini-btn ${isEnabled ? '' : 'accent'}" data-mob-auto="toggle-scene" data-mob-id="${escMobileHtml(cid)}" data-mob-enabled="${isEnabled ? '1' : '0'}">${isEnabled ? 'Tắt' : 'Bật'}</button><button type="button" class="mobile-mini-btn" data-mob-auto="edit-scene" data-mob-id="${escMobileHtml(cid)}">Sửa</button><button type="button" class="mobile-mini-btn danger" data-mob-auto="del-scene" data-mob-id="${escMobileHtml(cid)}">Xóa</button>`
             : '';
-          return `<div class="mobile-auto-item"><div class="mobile-auto-meta"><div class="mobile-auto-label">"${escMobileHtml(sc.phrase)}"</div><div class="mobile-auto-sub">${escMobileHtml(stepTxt)}</div></div><div class="mobile-auto-actions"><button type="button" class="mobile-mini-btn accent" data-mob-auto="run-scene" data-mob-id="${escMobileHtml(cid)}">Chạy</button>${modBtns}</div></div>`;
+          return `<div class="mobile-auto-item ${isEnabled ? '' : 'is-disabled'}"><div class="mobile-auto-meta"><div class="mobile-auto-label">"${escMobileHtml(sc.phrase)}" · ${statusLabel}</div><div class="mobile-auto-sub">${escMobileHtml(stepTxt)}</div></div><div class="mobile-auto-actions"><button type="button" class="mobile-mini-btn accent" data-mob-auto="run-scene" data-mob-id="${escMobileHtml(cid)}" data-mob-enabled="${isEnabled ? '1' : '0'}">Chạy</button>${modBtns}</div></div>`;
         }).join('');
       }
     }
@@ -3589,7 +3589,7 @@
       meta.className = 'mobile-auto-meta';
       const lbl = document.createElement('div');
       lbl.className = 'mobile-auto-label';
-      lbl.textContent = String((pendingData && (pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply)) || 'Xác nhận thao tác này đúng không ạ?');
+      lbl.textContent = String((pendingData && (pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply)) || "Bạn muốn thực hiện thao tác này? Nói 'có' để xác nhận.");
       meta.appendChild(lbl);
       const actions = document.createElement('div');
       actions.className = 'mobile-auto-actions';
@@ -3685,7 +3685,18 @@
         body = JSON.stringify({ enabled: btnEl && btnEl.getAttribute('data-mob-enabled') !== '1' });
       } else if (act === 'del-rule') url = `/api/rules/${encodeURIComponent(itemId)}`;
       else if (act === 'del-scene') url = `/api/scenes/${encodeURIComponent(itemId)}`;
-      else if (act === 'run-scene') {
+      else if (act === 'toggle-scene') {
+        url = `/api/scenes/${encodeURIComponent(itemId)}`;
+        method = 'PATCH';
+        body = JSON.stringify({ enabled: btnEl && btnEl.getAttribute('data-mob-enabled') !== '1' });
+      } else if (act === 'run-scene') {
+        if (btnEl && btnEl.getAttribute('data-mob-enabled') === '0') {
+          const scenes = (latestSnap && (latestSnap.scenes || latestSnap.custom_commands)) || [];
+          const found = scenes.find(s => String(s.command_id || '') === itemId);
+          const phraseLbl = (found && found.phrase) || itemId;
+          showMobileActionError(`Lệnh '${phraseLbl}' hiện đang bị tắt.`, false);
+          return;
+        }
         url = `/api/scenes/${encodeURIComponent(itemId)}/run`;
         method = 'POST';
       }
@@ -3753,12 +3764,10 @@
         if (data.requires_confirmation && (data.pending_id || data.confirm_token)) {
           const schedInline = document.getElementById('upcomingScheduleInline');
           if (schedInline) schedInline.textContent = data.prompt_question || data.reply || '';
-          showMobileAutoConfirmBar(data, () => {
-            showPwaVoiceResults(`Hẹn ${t} ${act.toLowerCase()} ${dev.toLowerCase()}`, 'Đã xác nhận. Xong rồi ạ.');
-          });
+          showMobileAutoConfirmBar(data);
           return;
         }
-        const reply = data.exact_spoken_reply || data.error || 'Đã đặt lịch.';
+        const reply = data.exact_spoken_reply || data.reply || data.error || 'Đã đặt lịch.';
         const schedInline = document.getElementById('upcomingScheduleInline');
         if (data.ok === false && schedInline) {
           schedInline.textContent = reply;
@@ -3797,13 +3806,41 @@
           phrase: (document.getElementById('pwaScenePhrase') && document.getElementById('pwaScenePhrase').value.trim()) || '',
           steps_text: (document.getElementById('pwaSceneSteps') && document.getElementById('pwaSceneSteps').value.trim()) || '',
         };
+        if (!editId && payload.phrase) {
+          const normKey = payload.phrase.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+          const scenes = (latestSnap && (latestSnap.scenes || latestSnap.custom_commands)) || [];
+          const hasDup = scenes.some(s => String(s.phrase || '').normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ') === normKey);
+          if (hasDup) {
+            const q = `Lệnh '${payload.phrase}' đã tồn tại. Bạn có muốn ghi đè không?`;
+            setMobileAutoFeedback(q, true);
+            if (!(typeof window.confirm === 'function' && window.confirm(q))) {
+              setMobileAutoFeedback(`Đã hủy. Giữ nguyên lệnh '${payload.phrase}' hiện có, không ghi đè.`, true);
+              return;
+            }
+            payload.overwrite = true;
+          }
+        }
       }
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
+      const sendAutoReq = async () => {
+        const r = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const d = await r.json().catch(() => ({}));
+        return { res: r, data: d };
+      };
+      let { res, data } = await sendAutoReq();
+      if (mode === 'scene' && method === 'POST' && !payload.overwrite && (res.status === 409 || data.duplicate === true)) {
+        const q = data.error || `Lệnh '${payload.phrase}' đã tồn tại. Bạn có muốn ghi đè không?`;
+        setMobileAutoFeedback(q, true);
+        if (!(typeof window.confirm === 'function' && window.confirm(q))) {
+          setMobileAutoFeedback(`Đã hủy. Giữ nguyên lệnh '${payload.phrase}' hiện có, không ghi đè.`, true);
+          return;
+        }
+        payload.overwrite = true;
+        ({ res, data } = await sendAutoReq());
+      }
       if (!res.ok || data.ok === false) {
         setMobileAutoFeedback(data.error || 'Không thể lưu tự động hóa.', true);
         addLog(`Tự động hóa (${mode})`, 'device', 'Thất bại');
@@ -4137,7 +4174,7 @@
         }
         if (msg.type === 'audio_chunk' && msg.pcm24k_b64) {
           window._lastMobileGeminiAudioChunkTs = performance.now();
-          playMobilePcm24kOrSpeakVi(msg.pcm24k_b64, '');
+          playMobilePcm24kChunk(msg.pcm24k_b64, '');
         }
         if (msg.type === 'interrupted') {
           clearMobileAudioQueue();

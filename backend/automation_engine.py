@@ -571,9 +571,9 @@ def validate_compound_rule_input(
 ) -> dict[str, Any]:
     tier = int(owner_tier or 3)
     if tier >= 3:
-        raise PermissionError("Khách chỉ được bật tắt thiết bị thôi ạ.")
+        raise PermissionError("Khách chỉ được bật tắt thiết bị thôi.")
     if tier == 2 and not can_user_create_links(owner_user_id, tier, engine=engine, db_path=db_path):
-        raise PermissionError("Cấp 2 chưa được Chủ nhà cấp quyền tạo luật tự động ạ.")
+        raise PermissionError("Cấp 2 chưa được Chủ nhà cấp quyền tạo luật tự động.")
 
     norm_logic = str(logic or "AND").strip().upper()
     if norm_logic not in VALID_LOGIC:
@@ -845,7 +845,7 @@ def update_compound_rule(
     eff_tier = int(actor_tier if actor_tier is not None else existing["owner_tier"])
     eff_uid = str(actor_user_id or existing["owner_user_id"])
     if eff_tier >= 3:
-        raise PermissionError("Khách chỉ được bật tắt thiết bị thôi ạ.")
+        raise PermissionError("Khách chỉ được bật tắt thiết bị thôi.")
     if eff_tier > 1 and existing["owner_user_id"] != eff_uid:
         raise PermissionError("Bạn chỉ có quyền sửa luật tự động của chính mình.")
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import re
 import time
 from types import SimpleNamespace
 from typing import Any
@@ -17,21 +18,23 @@ from backend.api.deps import (
 from backend.automation_nlu import (
     _deny_mutation_error,
     _parse_clock_hhmm_vi,
+    execute_immediate_mutation,
     execute_saved_custom_command,
     format_pool_items_summary,
     handle_confirmation_reply,
+    handle_pending_interruption_if_any,
     parse_multi_steps_from_text,
     prepare_pending_mutation,
-    stage_device_intents_for_confirmation,
+    reset_summary_vi,
 )
 from backend.automation_repo import (
     GUEST_ONLY_TOGGLE_MSG_VI,
     can_user_create_links,
     check_steps_rbac,
     check_tier1_schedule_conflict,
+    find_custom_command_by_norm,
     find_custom_command_by_text,
     format_device_action_vi,
-    format_duration_vi,
     list_custom_commands,
     match_custom_command_with_ambiguity,
     resolve_target_user_by_query,
@@ -39,6 +42,55 @@ from backend.automation_repo import (
 from backend.live.prompt_builder import FIXED_REJECTION_PHRASE_VI
 from backend.voice.enrollment_quality import check_enrollment_quality_gate
 
+
+
+def _is_explicit_edit_custom_command_utterance(heard_text: str) -> bool:
+    """True when the spoken turn explicitly asks to edit/update an existing custom command (not create/teach/add)."""
+    raw = str(heard_text or "").strip()
+    if not raw:
+        return False
+    from backend.voice.vietnamese_policy import strip_vi_accents
+
+    norm = re.sub(r"[^a-z0-9]+", " ", strip_vi_accents(raw.lower())).strip()
+    if not norm:
+        return False
+    if re.search(r"^(?:hay |vui long |giup toi |giup minh )?(?:tao|day|them|luu|dat)\b", norm):
+        return False
+    return bool(
+        re.search(
+            r"(?:^|\s)(?:sua|chinh sua|doi|thay doi|cap nhat)\s+(?:lai\s+)?(?:lenh|khau lenh|cau|ngu canh|kich ban)\b",
+            norm,
+        )
+    )
+
+
+def _is_explicit_create_custom_command_utterance(heard_text: str) -> bool:
+    """True when the spoken turn explicitly asks to create/teach/add a custom command (not edit/toggle)."""
+    raw = str(heard_text or "").strip()
+    if not raw:
+        return False
+    from backend.voice.vietnamese_policy import strip_vi_accents
+
+    norm = re.sub(r"[^a-z0-9]+", " ", strip_vi_accents(raw.lower())).strip()
+    if not norm:
+        return False
+    if re.search(
+        r"^(?:hay |vui long |giup toi |giup minh )?(?:sua|chinh sua|doi|thay doi|cap nhat|tat|bat|vo hieu|kich hoat)\b",
+        norm,
+    ):
+        return False
+    if re.search(
+        r"(?:^|\s)(?:sua|chinh sua|doi|thay doi|cap nhat)\s+(?:lai\s+)?(?:lenh|khau lenh|cau|ngu canh|kich ban)\b",
+        norm,
+    ):
+        return False
+    return bool(
+        re.search(
+            r"(?:^|\s)(?:tao|day|them|dat|luu|gan|cai)\s+(?:moi\s+)?(?:lenh|khau lenh|cau|ngu canh|kich ban)\b"
+            r"|(?:^|\s)tu gio\s+(?:neu|khi)\s+(?:toi|minh|em|anh|chi)?\s*noi\b",
+            norm,
+        )
+    )
 
 
 class LiveToolDispatcherMixin:
@@ -242,6 +294,30 @@ class LiveToolDispatcherMixin:
             payload["message"] = spoken
         return payload
 
+    async def _exec_immediate_live_nlu(
+        self,
+        *,
+        actor_sess: Any,
+        live_session_key: str,
+        action_kind: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        nlu_res = await execute_immediate_mutation(
+            engine=self.engine,
+            session=actor_sess,
+            source="gemini_live",
+            session_key=live_session_key,
+            action_kind=action_kind,
+            payload=payload,
+        )
+        wrapped = self._wrap_nlu_tool_result(nlu_res)
+        if wrapped.get("ok"):
+            try:
+                await _broadcast_rest_state_to_bridges()
+            except Exception:
+                pass
+        return wrapped
+
     async def handle_tool_call(self, fc: Any) -> dict[str, Any]:
         name = fc.name
         args = dict(fc.args or {})
@@ -289,7 +365,7 @@ class LiveToolDispatcherMixin:
                     session=actor_sess,
                     source="gemini_live",
                     category=f"rbac_deny_{name}",
-                    msg=GUEST_ONLY_TOGGLE_MSG_VI if actor_tier >= 3 else "Chỉ chủ nhà cấp 1 mới có quyền thực hiện lệnh này ạ.",
+                    msg=GUEST_ONLY_TOGGLE_MSG_VI if actor_tier >= 3 else "Chỉ chủ nhà cấp 1 mới có quyền thực hiện lệnh này.",
                     status_code=403,
                     target=name,
                 )
@@ -315,6 +391,27 @@ class LiveToolDispatcherMixin:
             msg_ret = "Tính năng nhận diện giọng nói đã được gỡ bỏ; phân quyền dùng tài khoản và lời mời."
             return {"ok": False, "status": "RETIRED_ENDPOINT", "error": msg_ret, "exact_spoken_reply": msg_ret}
 
+        heard_turn_raw = "".join(getattr(self, "turn_in_tx", []) or []).strip()
+        if heard_turn_raw:
+            from backend.voice.vietnamese_policy import (
+                FOREIGN_INPUT_REPLY_VI,
+                is_foreign_or_nonsense_input,
+            )
+
+            is_bad_lang, bad_kind = is_foreign_or_nonsense_input(heard_turn_raw)
+            if is_bad_lang and bad_kind == "foreign":
+                return {
+                    "ok": False,
+                    "executed": False,
+                    "foreign_language_blocked": True,
+                    "error": FOREIGN_INPUT_REPLY_VI,
+                    "reply": FOREIGN_INPUT_REPLY_VI,
+                    "exact_spoken_reply": FOREIGN_INPUT_REPLY_VI,
+                    "instruction_for_ai": (
+                        f"TUYỆT ĐỐI KHÔNG thực hiện lệnh. Chỉ đáp đúng nguyên văn: '{FOREIGN_INPUT_REPLY_VI}'"
+                    ),
+                }
+
         _unified_registry_tools = (
             "edit_timer",
             "edit_schedule",
@@ -333,14 +430,73 @@ class LiveToolDispatcherMixin:
             "set_house_mode",
             "get_ui_guidance",
         )
+        if name in {"control_device", "set_device", "run_custom_scene", "execute_alias_rule"}:
+            await handle_pending_interruption_if_any(
+                raw_text=name,
+                engine=self.engine,
+                session=actor_sess,
+                source="gemini_live",
+                session_key=live_session_key,
+                is_new_valid_intent=True,
+            )
         if name in _unified_registry_tools or (
             name == "create_schedule" and (args.get("weekdays") or str(args.get("schedule_type") or "").lower() == "weekly")
         ):
             from backend.ai_tool_registry import dispatch_tool as _dispatch_unified_tool
 
+            call_args = dict(args)
+            dispatch_name = name
+            if name == "create_custom_command" and _is_explicit_edit_custom_command_utterance(heard_turn_raw):
+                edit_phrase = str(call_args.get("phrase") or "").strip()
+                owner_lookup = None if actor_tier == 1 else actor_uid
+                existing_edit = (
+                    find_custom_command_by_norm(edit_phrase, owner_user_id=owner_lookup, include_disabled=True)
+                    if edit_phrase
+                    else None
+                )
+                if existing_edit is not None:
+                    dispatch_name = "edit_custom_command"
+                    call_args["command_id"] = existing_edit["command_id"]
+            elif (
+                name == "edit_custom_command"
+                and not (
+                    "enabled" in call_args
+                    and call_args.get("enabled") is not None
+                    and not call_args.get("steps")
+                    and not call_args.get("steps_text")
+                )
+                and _is_explicit_create_custom_command_utterance(heard_turn_raw)
+            ):
+                create_phrase = str(call_args.get("phrase") or call_args.get("new_phrase") or "").strip()
+                owner_lookup = None if actor_tier == 1 else actor_uid
+                if not create_phrase and call_args.get("command_id"):
+                    cid_lookup = str(call_args.get("command_id") or "").strip()
+                    hit_cmd = next(
+                        (
+                            c
+                            for c in list_custom_commands(include_disabled=True, owner_user_id=owner_lookup)
+                            if c["command_id"] == cid_lookup
+                        ),
+                        None,
+                    )
+                    if hit_cmd is not None:
+                        create_phrase = str(hit_cmd.get("phrase") or "").strip()
+                existing_create_dup = (
+                    find_custom_command_by_norm(create_phrase, owner_user_id=owner_lookup, include_disabled=True)
+                    if create_phrase
+                    else None
+                )
+                if existing_create_dup is not None and (call_args.get("steps") or call_args.get("steps_text")):
+                    dispatch_name = "create_custom_command"
+                    call_args["phrase"] = create_phrase
+                    call_args.pop("overwrite", None)
+            if name == "get_ui_guidance" and not str(call_args.get("query") or "").strip():
+                heard_for_guide = "".join(getattr(self, "turn_in_tx", []) or []).strip()
+                if heard_for_guide:
+                    call_args["query"] = heard_for_guide
             res_u = await _dispatch_unified_tool(
-                name,
-                args,
+                dispatch_name,
+                call_args,
                 engine=self.engine,
                 session=actor_sess,
                 source="gemini_live",
@@ -415,6 +571,20 @@ class LiveToolDispatcherMixin:
                     "sound_pin": str(sensors.get("sound_pin", "D5 (GPIO 14)")),
                     "sound": dict(sensors.get("sound") or {}),
                 },
+            }
+
+        if name == "get_current_time":
+            from backend.engine.constants_and_time import get_vn_now
+
+            now_vn = get_vn_now()
+            reply_time = f"Bây giờ là {now_vn.hour:02d} giờ {now_vn.minute:02d} phút."
+            return {
+                "ok": True,
+                "kind": "time_query",
+                "time_hhmm": now_vn.strftime("%H:%M"),
+                "timezone": "Asia/Ho_Chi_Minh",
+                "reply": reply_time,
+                "exact_spoken_reply": reply_time,
             }
 
         if name == "set_device":
@@ -618,14 +788,9 @@ class LiveToolDispatcherMixin:
                         target="timers",
                     )
                 )
-            dur_vi = self.engine.format_duration_vi(total_sec)
-            act_vi = format_device_action_vi(dev_id, act).lower()
-            prompt_q = f"Mình sẽ {act_vi} sau {dur_vi}, bạn đồng ý không?"
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="create_timer",
                 payload={
                     "device_id": dev_id,
@@ -635,9 +800,7 @@ class LiveToolDispatcherMixin:
                     "seconds": secs,
                     "repeat": repeat,
                 },
-                prompt_summary=prompt_q,
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "delete_timer":
             if actor_tier >= 3:
@@ -677,8 +840,6 @@ class LiveToolDispatcherMixin:
                             target=tid,
                         )
                     )
-                label_vi = str(existing_t.get("label") or "hẹn giờ đã chọn")
-                prompt_q = f"Mình sẽ hủy hẹn giờ {label_vi}, bạn đồng ý không?"
             else:
                 dev_id = self.engine.resolve_canonical_device_id(dev_id)
                 if dev_id not in self.engine.devices and dev_id not in ("all_lights", "all_devices"):
@@ -696,18 +857,12 @@ class LiveToolDispatcherMixin:
                                 target=dev_id,
                             )
                         )
-                d_label = str(self.engine.devices.get(dev_id, {}).get("name") or "các thiết bị").lower()
-                prompt_q = f"Mình sẽ hủy hẹn giờ của {d_label}, bạn đồng ý không?"
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="delete_timer",
                 payload={"timer_id": tid, "device_id": dev_id},
-                prompt_summary=prompt_q,
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "list_schedules":
             if actor_tier >= 3:
@@ -801,14 +956,9 @@ class LiveToolDispatcherMixin:
                         target="schedules",
                     )
                 )
-            rep_vi = "hằng ngày " if sc_type == "daily" else ""
-            act_vi = format_device_action_vi(dev_id, act).lower()
-            prompt_q = f"Mình sẽ đặt lịch lúc {hhmm_norm} {rep_vi}{act_vi}, bạn đồng ý không?"
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="create_schedule",
                 payload={
                     "target_devs": [dev_id],
@@ -816,9 +966,7 @@ class LiveToolDispatcherMixin:
                     "time_hhmm": hhmm_norm,
                     "schedule_type": sc_type,
                 },
-                prompt_summary=prompt_q,
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "delete_schedule":
             if actor_tier >= 3:
@@ -862,21 +1010,15 @@ class LiveToolDispatcherMixin:
                         target=str(target_s.get("schedule_id") or sid or hhmm),
                     )
                 )
-            lbl = str(target_s.get("label") or f"lịch lúc {target_s.get('time_hhmm')}")
-            prompt_q = f"Mình sẽ xóa {lbl}, bạn đồng ý không?"
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="delete_schedule",
                 payload={
                     "schedule_id": target_s.get("schedule_id"),
                     "time_hhmm": target_s.get("time_hhmm"),
                 },
-                prompt_summary=prompt_q,
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "control_device":
             from backend.automation_nlu import _expand_targets
@@ -893,7 +1035,52 @@ class LiveToolDispatcherMixin:
                 else raw_dev
             )
             if cid_ctrl not in self.engine.devices and cid_ctrl not in ("all_lights", "all_devices"):
-                return {"ok": False, "status_code": 404, "error": "Thiết bị này chưa được hỗ trợ trong hệ thống."}
+                unsupported_msg = "Xin lỗi, thiết bị này không có trong hệ thống."
+                return {
+                    "ok": False,
+                    "status_code": 404,
+                    "error": unsupported_msg,
+                    "reply": unsupported_msg,
+                    "exact_spoken_reply": unsupported_msg,
+                    "instruction_for_ai": f"BẮT BUỘC nói ngắn gọn, đúng nguyên văn câu sau: '{unsupported_msg}'",
+                }
+
+            if cid_ctrl == "all_lights":
+                heard_turn = "".join(getattr(self, "turn_in_tx", []) or []).strip()
+                if heard_turn:
+                    from backend.voice.vietnamese_policy import strip_vi_accents
+
+                    heard_norm = re.sub(r"[^a-z0-9]+", " ", strip_vi_accents(heard_turn.lower())).strip()
+                    heard_pad = f" {heard_norm} "
+                    has_plural_light_cue = any(
+                        k in heard_pad
+                        for k in (
+                            " tat ca ",
+                            " het ",
+                            " toan bo ",
+                            " moi ",
+                            " ca hai ",
+                            " hai den ",
+                            " 2 den ",
+                            " hai phong ",
+                            " 2 phong ",
+                            " cac den ",
+                            " toan nha ",
+                            " ca nha ",
+                        )
+                    )
+                    has_room_cue = any(k in heard_pad for k in (" khach ", " ngu ", " buong "))
+                    if " den " in heard_pad and not has_plural_light_cue and not has_room_cue:
+                        act_vi = "tắt" if raw_act.lower() in ("turn_off", "off", "close") else "bật"
+                        clar_q = f"Bạn muốn {act_vi} đèn phòng khách hay đèn phòng ngủ?"
+                        return {
+                            "ok": False,
+                            "executed": False,
+                            "needs_clarification": True,
+                            "reply": clar_q,
+                            "exact_spoken_reply": clar_q,
+                            "instruction_for_ai": f"TUYỆT ĐỐI KHÔNG đổi thiết bị. Chỉ hỏi đúng 1 câu ngắn: '{clar_q}'",
+                        }
 
             targets = _expand_targets(cid_ctrl)
             for td in targets:
@@ -970,7 +1157,9 @@ class LiveToolDispatcherMixin:
                     "already_in_state": bool(prev_st and new_st and prev_st == new_st),
                 })
 
-            spoken_ctrl = ensure_vietnamese_reply(format_short_action_reply_vi(exec_items, self.engine.devices))
+            spoken_ctrl = ensure_vietnamese_reply(
+                format_short_action_reply_vi(exec_items, self.engine.devices, intent_target=cid_ctrl)
+            )
             last_it = exec_items[-1] if exec_items else {"device_id": cid_ctrl, "state": ""}
             return {
                 "ok": True,
@@ -998,7 +1187,7 @@ class LiveToolDispatcherMixin:
             if conf_res is not None:
                 out = self._wrap_nlu_tool_result(conf_res)
                 if out.get("ok"):
-                    await self._sync_rules_context_to_gemini(out.get("exact_spoken_reply", "Đã xác nhận. Xong rồi ạ."))
+                    await self._sync_rules_context_to_gemini(out.get("exact_spoken_reply", "Đã thực hiện."))
                     try:
                         await _broadcast_rest_state_to_bridges()
                     except Exception:
@@ -1060,6 +1249,18 @@ class LiveToolDispatcherMixin:
                 },
             })
 
+        if name == "request_factory_reset" and args.get("scope", "all") == "all":
+            from backend.ai_tool_registry import dispatch_tool
+
+            return await dispatch_tool(
+                "reset_automations",
+                {"scope": "factory"},
+                engine=self.engine,
+                session=actor_sess,
+                source="gemini_live",
+                session_key=live_session_key,
+            )
+
         if name in ("reset_user_pool", "request_factory_reset"):
             raw_pool = str(args.get("pool_kind") or args.get("scope") or "custom_commands").strip().lower()
             pool_map = {
@@ -1071,9 +1272,11 @@ class LiveToolDispatcherMixin:
                 "timers": "timers",
                 "schedules": "timers",
                 "all": "all",
-                "voice": "custom_commands",
             }
-            pool_kind = pool_map.get(raw_pool, "custom_commands")
+            if raw_pool == "voice" or raw_pool not in pool_map:
+                msg = "Phạm vi đặt lại không được hỗ trợ."
+                return {"ok": False, "executed": False, "error": msg, "exact_spoken_reply": msg}
+            pool_kind = pool_map[raw_pool]
             t_name = str(args.get("target_member_name", "") or "").strip()
             clear_all = bool(args.get("clear_all", False))
             if actor_tier >= 3:
@@ -1096,7 +1299,7 @@ class LiveToolDispatcherMixin:
                             session=actor_sess,
                             source="gemini_live",
                             category=f"rbac_deny_reset_all_{pool_kind}",
-                            msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của mọi người ạ.",
+                            msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của mọi người.",
                             status_code=403,
                             target=pool_kind,
                         )
@@ -1105,7 +1308,7 @@ class LiveToolDispatcherMixin:
             elif t_name:
                 resolved = resolve_target_user_by_query(t_name)
                 if resolved is None:
-                    msg_nf = f"Không tìm thấy thành viên '{t_name}' ạ."
+                    msg_nf = f"Không tìm thấy thành viên '{t_name}'."
                     return {"ok": False, "error": msg_nf, "exact_spoken_reply": msg_nf}
                 if actor_tier != 1 and str(resolved["user_id"]) != actor_uid:
                     return self._wrap_nlu_tool_result(
@@ -1113,19 +1316,14 @@ class LiveToolDispatcherMixin:
                             session=actor_sess,
                             source="gemini_live",
                             category=f"rbac_deny_cross_reset_{pool_kind}",
-                            msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của người khác ạ.",
+                            msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của người khác.",
                             status_code=403,
                             target=str(resolved["user_id"]),
                         )
                     )
                 target_uid = str(resolved["user_id"])
                 target_label = f"của {resolved['display_name']}"
-            pool_vi = {
-                "custom_commands": "Reset lệnh custom",
-                "links": "Reset liên kết thiết bị",
-                "timers": "Xóa toàn bộ hẹn giờ và lịch hẹn",
-                "all": "Reset toàn bộ dữ liệu tùy chỉnh",
-            }.get(pool_kind, "Reset dữ liệu")
+            owner_suffix = "" if target_label == "của bạn" else f" {target_label}"
             nlu_res = await prepare_pending_mutation(
                 engine=self.engine,
                 session=actor_sess,
@@ -1138,7 +1336,7 @@ class LiveToolDispatcherMixin:
                     "clear_all": clear_all,
                     "target_display_name": target_label,
                 },
-                prompt_summary=f"{pool_vi} {target_label}",
+                prompt_summary=f"{reset_summary_vi(pool_kind)}{owner_suffix}",
             )
             return self._wrap_nlu_tool_result(nlu_res)
 
@@ -1147,9 +1345,9 @@ class LiveToolDispatcherMixin:
             allowed_flag = bool(args.get("allowed", True))
             resolved = resolve_target_user_by_query(t_name)
             if resolved is None:
-                msg_nf = f"Không tìm thấy thành viên '{t_name}' ạ."
+                msg_nf = f"Không tìm thấy thành viên '{t_name}'."
                 return {"ok": False, "error": msg_nf, "exact_spoken_reply": msg_nf}
-            verb_txt = "Cấp quyền tạo liên kết cho" if allowed_flag else "Thu hồi quyền tạo liên kết của"
+            verb_txt = "cấp quyền tạo liên kết cho" if allowed_flag else "thu hồi quyền tạo liên kết của"
             nlu_res = await prepare_pending_mutation(
                 engine=self.engine,
                 session=actor_sess,
@@ -1230,12 +1428,9 @@ class LiveToolDispatcherMixin:
                                 target="schedules",
                             )
                         )
-                    rep_txt = "hằng ngày " if sc_type == "daily" else ""
-                    nlu_res = await prepare_pending_mutation(
-                        engine=self.engine,
-                        session=actor_sess,
-                        source="gemini_live",
-                        session_key=live_session_key,
+                    return await self._exec_immediate_live_nlu(
+                        actor_sess=actor_sess,
+                        live_session_key=live_session_key,
                         action_kind="create_schedule",
                         payload={
                             "target_devs": [dev_id],
@@ -1243,9 +1438,7 @@ class LiveToolDispatcherMixin:
                             "time_hhmm": hhmm,
                             "schedule_type": sc_type,
                         },
-                        prompt_summary=f"Đặt lịch lúc {hhmm} {rep_txt}{format_device_action_vi(dev_id, act)}",
                     )
-                    return self._wrap_nlu_tool_result(nlu_res)
 
             if total_sec <= 0:
                 total_sec = 10.0
@@ -1277,17 +1470,12 @@ class LiveToolDispatcherMixin:
                         target="timers",
                     )
                 )
-            sec_i = max(1, int(round(total_sec)))
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="create_timer",
-                payload={"device_id": dev_id, "action": act, "seconds": total_sec},
-                prompt_summary=f"Đặt hẹn giờ sau {format_duration_vi(sec_i)} sẽ {format_device_action_vi(dev_id, act).lower()}",
+                payload={"device_id": dev_id, "action": act, "seconds": total_sec, "repeat": repeat},
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "update_timer":
             if actor_tier >= 3:
@@ -1304,16 +1492,12 @@ class LiveToolDispatcherMixin:
             op = str(args.get("operation", "modify") or "modify").strip().lower()
             dev_id = str(args.get("device_id", "all_devices") or "all_devices").strip()
             if op == "cancel":
-                nlu_res = await prepare_pending_mutation(
-                    engine=self.engine,
-                    session=actor_sess,
-                    source="gemini_live",
-                    session_key=live_session_key,
+                return await self._exec_immediate_live_nlu(
+                    actor_sess=actor_sess,
+                    live_session_key=live_session_key,
                     action_kind="delete_timer",
                     payload={"device_id": dev_id},
-                    prompt_summary=f"Hủy hẹn giờ {dev_id}",
                 )
-                return self._wrap_nlu_tool_result(nlu_res)
             sec = float(args.get("seconds", 0) or 0)
             hrs = float(args.get("hours", 0) or 0)
             mins = float(args.get("minutes", 0) or 0)
@@ -1342,11 +1526,9 @@ class LiveToolDispatcherMixin:
                             target="timers",
                         )
                     )
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="modify_timer",
                 payload={
                     "device_id": dev_id,
@@ -1358,9 +1540,7 @@ class LiveToolDispatcherMixin:
                     "vn_date": vn_date,
                     "repeat": repeat,
                 },
-                prompt_summary=f"Cập nhật hẹn giờ {dev_id}",
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "set_word_mapping":
             if actor_tier >= 3:
@@ -1419,17 +1599,43 @@ class LiveToolDispatcherMixin:
                         target="custom_commands",
                     )
                 )
-            steps_summary = ", ".join(format_device_action_vi(s["device_id"], s["action"]) for s in steps)
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            existing_dup = find_custom_command_by_norm(
+                phrase_str,
+                owner_user_id=(None if actor_tier == 1 else actor_uid),
+                include_disabled=True,
+            )
+            if existing_dup is not None and _is_explicit_edit_custom_command_utterance(heard_turn_raw):
+                return await self._exec_immediate_live_nlu(
+                    actor_sess=actor_sess,
+                    live_session_key=live_session_key,
+                    action_kind="update_custom_command",
+                    payload={
+                        "command_id": existing_dup["command_id"],
+                        "phrase": existing_dup["phrase"],
+                        "steps": steps,
+                        "enabled": bool(existing_dup.get("enabled", True)),
+                        "only_toggle": False,
+                    },
+                )
+            if existing_dup is not None and not bool(args.get("overwrite")):
+                staged_dup = await prepare_pending_mutation(
+                    engine=self.engine,
+                    session=actor_sess,
+                    source="gemini_live",
+                    session_key=live_session_key,
+                    action_kind="create_custom_command",
+                    payload={"phrase": phrase_str, "steps": steps, "overwrite": True},
+                    prompt_summary=f"Lệnh '{existing_dup['phrase']}' đã tồn tại, bạn muốn ghi đè không",
+                )
+                staged_dup["payload"]["duplicate"] = True
+                staged_dup["payload"]["existing_command"] = existing_dup
+                return self._wrap_nlu_tool_result(staged_dup)
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="create_custom_command",
                 payload={"phrase": phrase_str, "steps": steps},
-                prompt_summary=f"Tạo lệnh '{phrase_str}' gồm {steps_summary}",
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "execute_alias_rule":
             if actor_tier >= 3:
@@ -1446,8 +1652,28 @@ class LiveToolDispatcherMixin:
             phrase_q = str(args.get("phrase", "")).strip()
             owner_q = None if actor_tier == 1 else actor_uid
             match_res = match_custom_command_with_ambiguity(phrase_q, owner_user_id=owner_q)
+            if match_res.get("status") == "disabled":
+                cmd_dis = match_res.get("command") or {}
+                dis_msg = str(match_res.get("reply") or f"Lệnh '{cmd_dis.get('phrase', phrase_q)}' hiện đang bị tắt.")
+                return self._wrap_nlu_tool_result(
+                    {
+                        "handled": True,
+                        "status_code": 200,
+                        "payload": {
+                            "ok": False,
+                            "disabled": True,
+                            "executed": False,
+                            "requires_confirmation": False,
+                            "kind": "custom_command_disabled",
+                            "command": cmd_dis,
+                            "error": dis_msg,
+                            "reply": dis_msg,
+                            "exact_spoken_reply": dis_msg,
+                        },
+                    }
+                )
             if match_res.get("status") == "ambiguous":
-                clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào ạ?")
+                clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào?")
                 return self._wrap_nlu_tool_result(
                     {
                         "handled": True,
@@ -1502,8 +1728,6 @@ class LiveToolDispatcherMixin:
                         target="automation_rules",
                     )
                 )
-            from backend.automation_repo import SENSOR_TRIGGER_DEVICES, format_sensor_trigger_vi
-
             wdev = str(args.get("when_device_id", "")).strip()
             wstate = str(args.get("when_state", "ON") or "ON").strip()
             tdev = str(args.get("then_device_id", "")).strip()
@@ -1556,18 +1780,9 @@ class LiveToolDispatcherMixin:
                         target=wdev,
                     )
                 )
-            if wdev in SENSOR_TRIGGER_DEVICES:
-                w_desc = format_sensor_trigger_vi(wdev, wstate)
-            else:
-                w_desc = f"{wdev}={wstate}"
-            prompt_desc = f"Tạo liên kết khi {w_desc} thì {format_device_action_vi(tdev, tact).lower()}"
-            if edev:
-                prompt_desc += f", ngược lại {format_device_action_vi(edev, eact).lower()}"
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="create_automation_rule",
                 payload={
                     "when_device_id": wdev,
@@ -1577,9 +1792,7 @@ class LiveToolDispatcherMixin:
                     "else_device_id": edev,
                     "else_action": eact,
                 },
-                prompt_summary=prompt_desc,
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "create_schedule_clock":
             if actor_tier >= 3:
@@ -1626,12 +1839,9 @@ class LiveToolDispatcherMixin:
                         target="schedules",
                     )
                 )
-            rep_txt = "hằng ngày " if sc_type == "daily" else ""
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="create_schedule",
                 payload={
                     "target_devs": [dev_id],
@@ -1639,9 +1849,7 @@ class LiveToolDispatcherMixin:
                     "time_hhmm": hhmm,
                     "schedule_type": sc_type,
                 },
-                prompt_summary=f"Đặt lịch lúc {hhmm} {rep_txt}{format_device_action_vi(dev_id, act)}",
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "create_custom_scene":
             if actor_tier >= 3:
@@ -1673,17 +1881,43 @@ class LiveToolDispatcherMixin:
                         target="custom_commands",
                     )
                 )
-            steps_summary = ", ".join(format_device_action_vi(s["device_id"], s["action"]) for s in steps)
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            existing_dup = find_custom_command_by_norm(
+                phrase,
+                owner_user_id=(None if actor_tier == 1 else actor_uid),
+                include_disabled=True,
+            )
+            if existing_dup is not None and _is_explicit_edit_custom_command_utterance(heard_turn_raw):
+                return await self._exec_immediate_live_nlu(
+                    actor_sess=actor_sess,
+                    live_session_key=live_session_key,
+                    action_kind="update_custom_command",
+                    payload={
+                        "command_id": existing_dup["command_id"],
+                        "phrase": existing_dup["phrase"],
+                        "steps": steps,
+                        "enabled": bool(existing_dup.get("enabled", True)),
+                        "only_toggle": False,
+                    },
+                )
+            if existing_dup is not None and not bool(args.get("overwrite")):
+                staged_dup = await prepare_pending_mutation(
+                    engine=self.engine,
+                    session=actor_sess,
+                    source="gemini_live",
+                    session_key=live_session_key,
+                    action_kind="create_custom_command",
+                    payload={"phrase": phrase, "steps": steps, "overwrite": True},
+                    prompt_summary=f"Lệnh '{existing_dup['phrase']}' đã tồn tại, bạn muốn ghi đè không",
+                )
+                staged_dup["payload"]["duplicate"] = True
+                staged_dup["payload"]["existing_command"] = existing_dup
+                return self._wrap_nlu_tool_result(staged_dup)
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind="create_custom_command",
                 payload={"phrase": phrase, "steps": steps},
-                prompt_summary=f"Tạo lệnh '{phrase}' gồm {steps_summary}",
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "run_custom_scene":
             if actor_tier >= 3:
@@ -1699,12 +1933,51 @@ class LiveToolDispatcherMixin:
                 )
             phrase_or_id = str(args.get("phrase_or_id", "")).strip()
             owner_q = None if actor_tier == 1 else actor_uid
-            all_cmds = list_custom_commands(include_disabled=False, owner_user_id=owner_q)
-            cmd_hit = next((c for c in all_cmds if c["command_id"] == phrase_or_id), None) if phrase_or_id else None
+            all_cmds_all = list_custom_commands(include_disabled=True, owner_user_id=owner_q)
+            cmd_hit = next((c for c in all_cmds_all if c["command_id"] == phrase_or_id), None) if phrase_or_id else None
+            if cmd_hit is not None and not bool(cmd_hit.get("enabled", True)):
+                dis_msg = f"Lệnh '{cmd_hit['phrase']}' hiện đang bị tắt."
+                return self._wrap_nlu_tool_result(
+                    {
+                        "handled": True,
+                        "status_code": 200,
+                        "payload": {
+                            "ok": False,
+                            "disabled": True,
+                            "executed": False,
+                            "requires_confirmation": False,
+                            "kind": "custom_command_disabled",
+                            "command": cmd_hit,
+                            "error": dis_msg,
+                            "reply": dis_msg,
+                            "exact_spoken_reply": dis_msg,
+                        },
+                    }
+                )
             if cmd_hit is None:
                 match_res = match_custom_command_with_ambiguity(phrase_or_id, owner_user_id=owner_q)
+                if match_res.get("status") == "disabled":
+                    cmd_dis = match_res.get("command") or {}
+                    dis_msg = str(match_res.get("reply") or f"Lệnh '{cmd_dis.get('phrase', phrase_or_id)}' hiện đang bị tắt.")
+                    return self._wrap_nlu_tool_result(
+                        {
+                            "handled": True,
+                            "status_code": 200,
+                            "payload": {
+                                "ok": False,
+                                "disabled": True,
+                                "executed": False,
+                                "requires_confirmation": False,
+                                "kind": "custom_command_disabled",
+                                "command": cmd_dis,
+                                "error": dis_msg,
+                                "reply": dis_msg,
+                                "exact_spoken_reply": dis_msg,
+                            },
+                        }
+                    )
                 if match_res.get("status") == "ambiguous":
-                    clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào ạ?")
+                    clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào?")
                     return self._wrap_nlu_tool_result(
                         {
                             "handled": True,
@@ -1751,21 +2024,17 @@ class LiveToolDispatcherMixin:
             kind = str(args.get("kind", "schedule") or "schedule").strip().lower()
             kw = str(args.get("keyword_or_id", "")).strip()
             kind_map = {
-                "schedule": ("delete_schedule", {"time_hhmm": kw if ":" in kw else None, "schedule_id": kw if kw.startswith("sc_") else ""}),
-                "rule": ("delete_automation_rule", {"rule_id": kw if kw.startswith("rule_") else ""}),
-                "scene": ("delete_custom_command", {"phrase": kw, "command_id": kw if kw.startswith("cmd_") else ""}),
+                "schedule": ("delete_schedule", {"time_hhmm": kw if ":" in kw else None, "schedule_id": kw if kw.startswith(("sc_", "sched_")) else ""}),
+                "rule": ("delete_compound_rule" if kw.startswith("crule_") else "delete_automation_rule", {"rule_id": kw if kw.startswith(("rule_", "crule_")) else ""}),
+                "scene": ("delete_custom_command", {"phrase": kw, "command_id": kw if kw.startswith(("cmd_", "scene_")) else ""}),
             }
             act_k, pl = kind_map.get(kind, ("delete_schedule", {}))
-            nlu_res = await prepare_pending_mutation(
-                engine=self.engine,
-                session=actor_sess,
-                source="gemini_live",
-                session_key=live_session_key,
+            return await self._exec_immediate_live_nlu(
+                actor_sess=actor_sess,
+                live_session_key=live_session_key,
                 action_kind=act_k,
                 payload=pl,
-                prompt_summary=f"Xóa {kind} '{kw}'".strip(),
             )
-            return self._wrap_nlu_tool_result(nlu_res)
 
         if name == "query_pools":
             if actor_tier >= 3:
@@ -1983,7 +2252,7 @@ class LiveToolDispatcherMixin:
             cur_sound = dict(getattr(self.engine.mqtt_bridge, "sound_telemetry", None) or {})
             sound_lbl = "phát hiện tiếng động lớn" if cur_sound.get("sound_detected") else "yên tĩnh"
             spoken = (
-                f"Nhiệt độ phòng đang là {float(cur_dht.get('temp_c', 28.5)):.1f} độ C, "
+                f"Nhiệt độ phòng {float(cur_dht.get('temp_c', 28.5)):.1f} độ C, "
                 f"độ ẩm không khí {float(cur_dht.get('humidity_pct', 65.0)):.0f}%, "
                 f"độ ẩm đất {float(cur_soil.get('soil_moisture_pct', 55.0)):.0f}%, "
                 f"cảm biến âm thanh KY-037 đang {sound_lbl}."

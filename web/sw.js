@@ -12,6 +12,8 @@ const SHELL_ASSETS = [
   '/qr_expired.html',
   '/static/css/style.css',
   '/static/css/mobile_app.css',
+  '/static/js/voice_echo_guard.js',
+  '/static/js/voice_command.js',
   '/static/js/app.js',
   '/static/js/mobile_app.js',
   '/favicon.ico'

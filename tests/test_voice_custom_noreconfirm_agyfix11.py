@@ -165,20 +165,15 @@ class TestCustomCommandNoReconfirmAndShortReplies:
         owner = _make_user_session("sess_live_owner_1", "owner_fix11", "Chủ Nhà", 1, "ADMIN")
         bridge, _ = _make_live_bridge(engine, owner)
 
-        # 1. Creating custom command MUST require confirmation once
+        # 1. PHAN A: Creating custom command executes immediately without confirmation
         staged = _call_live_tool(
             bridge,
             "create_custom_scene",
             {"phrase": "đọc sách tối", "steps_text": "mở cửa chính"},
         )
         assert staged["ok"] is True
-        assert staged.get("requires_confirmation") is True
-        assert staged.get("executed") is not True
-        assert len(list_custom_commands(include_disabled=False)) == 0
-
-        # 2. Confirm ONCE -> saved in SQLite
-        confirmed = _call_live_tool(bridge, "confirm_or_cancel_pending_action", {"confirmed": True})
-        assert confirmed["ok"] is True
+        assert staged.get("requires_confirmation") is False
+        assert staged.get("executed") is True
         assert len(list_custom_commands(include_disabled=False)) == 1
 
         # 3. Invoke across run_custom_command, run_custom_scene, execute_alias_rule with 5+ natural variants
@@ -208,7 +203,7 @@ class TestCustomCommandNoReconfirmAndShortReplies:
         engine = SmartHomeEngine()
         owner = _make_user_session("sess_voice_owner_1", "owner_fix11", "Chủ Nhà", 1, "ADMIN")
 
-        # Create once via voice command (requires confirmation once)
+        # Create via voice command (PHAN A: immediate without confirmation)
         r_create, st_create = asyncio.run(
             process_session_voice_command(
                 engine=engine,
@@ -217,18 +212,8 @@ class TestCustomCommandNoReconfirmAndShortReplies:
             )
         )
         assert st_create == 200 and r_create["ok"] is True
-        assert r_create["requires_confirmation"] is True
-        assert r_create["executed"] is False
-        assert len(list_custom_commands(include_disabled=False)) == 0
-
-        r_ok, st_ok = asyncio.run(
-            process_session_voice_command(
-                engine=engine,
-                session=owner,
-                payload={"transcript": "ok"},
-            )
-        )
-        assert st_ok == 200 and r_ok["ok"] is True
+        assert r_create["requires_confirmation"] is False
+        assert r_create["executed"] is True
         assert len(list_custom_commands(include_disabled=False)) == 1
 
         # Reset door closed, then invoke saved custom command with natural variant
@@ -267,7 +252,7 @@ class TestCustomCommandNoReconfirmAndShortReplies:
         client = TestClient(app)
         headers = {"X-Session-Token": owner_sess.session_id}
         try:
-            # 1. Create custom command -> requires confirmation once
+            # 1. Create custom command -> PHAN A: executes immediately without confirmation
             resp_c = client.post(
                 "/api/text_command",
                 headers=headers,
@@ -276,12 +261,8 @@ class TestCustomCommandNoReconfirmAndShortReplies:
             assert resp_c.status_code == 200
             body_c = resp_c.json()
             assert body_c["ok"] is True
-            assert body_c["requires_confirmation"] is True
-            assert body_c.get("executed") is not True
-
-            # 2. Confirm once
-            resp_ok = client.post("/api/text_command", headers=headers, json={"text": "đồng ý"})
-            assert resp_ok.status_code == 200 and resp_ok.json()["ok"] is True
+            assert body_c["requires_confirmation"] is False
+            assert body_c.get("executed") is True
             assert len(list_custom_commands(include_disabled=False)) == 1
 
             # 3. Run all 5+ natural phrasing variants -> immediate execution, no confirmation
@@ -416,13 +397,13 @@ class TestAmbiguityNegationAndManagementGuards:
             assert engine.devices["main_door"]["state"] == "CLOSED"
             assert engine.devices["living_room_light"]["state"] == "OFF"
 
-        # Polite management phrases must NEVER run the custom command immediately
+        # Polite management phrases must NEVER run the custom command itself
         for mgmt in ("tôi muốn xóa lệnh chế độ đọc sách", "vui lòng sửa lệnh chế độ đọc sách"):
             assert match_custom_command_with_ambiguity(mgmt, owner_user_id=owner.user_id)["status"] == "none"
             r_mg, _ = asyncio.run(
                 process_session_voice_command(engine=engine, session=owner, payload={"transcript": mgmt})
             )
-            assert r_mg.get("executed") is not True, f"Management phrase {mgmt!r} executed unexpectedly: {r_mg}"
+            assert r_mg.get("kind") != "custom_command", f"Management phrase {mgmt!r} ran custom command: {r_mg}"
             assert engine.devices["main_door"]["state"] == "CLOSED"
             assert engine.devices["living_room_light"]["state"] == "OFF"
 
@@ -447,12 +428,12 @@ class TestMutationsStillRequireConfirmationAndInvariants:
             owner_name=owner.display_name,
         )
 
-        # 1. Create custom command
+        # 1. Create custom command (PHAN A: immediate)
         r1 = _call_live_tool(bridge, "create_custom_scene", {"phrase": "chế độ sáng", "steps_text": "bật đèn phòng khách"})
-        assert r1["requires_confirmation"] is True and r1.get("executed") is not True
-        assert len(list_custom_commands(include_disabled=False)) == 1
+        assert r1["requires_confirmation"] is False and r1.get("executed") is True
+        assert len(list_custom_commands(include_disabled=False)) == 2
 
-        # 2. Edit custom command (via registry tool)
+        # 2. Edit custom command (PHAN A: immediate)
         r2 = asyncio.run(
             dispatch_tool(
                 name="edit_custom_command",
@@ -463,43 +444,43 @@ class TestMutationsStillRequireConfirmationAndInvariants:
                 session_key="live:sess_mut_1",
             )
         )
-        assert r2["requires_confirmation"] is True and r2.get("executed") is not True
+        assert r2["requires_confirmation"] is False and r2.get("executed") is True
 
-        # 3. Delete custom command
+        # 3. Delete single custom command (PHAN A: immediate)
         r3 = _call_live_tool(bridge, "delete_automation_item", {"kind": "scene", "keyword_or_id": seeded["command_id"]})
-        assert r3["requires_confirmation"] is True and r3.get("executed") is not True
+        assert r3["requires_confirmation"] is False and r3.get("executed") is True
         assert len(list_custom_commands(include_disabled=False)) == 1
 
-        # 4. Create timer
+        # 4. Create timer (PHAN A: immediate, concise reply)
         r4 = _call_live_tool(bridge, "create_timer", {"device_id": "living_room_light", "action": "turn_off", "seconds": 300})
-        assert r4["requires_confirmation"] is True and r4.get("executed") is not True
-        assert len(list_pending_timers()) == 0
+        assert r4["requires_confirmation"] is False and r4.get("executed") is True
+        assert "5 phút nữa sẽ tắt đèn phòng khách" in str(r4.get("exact_spoken_reply") or "").lower()
+        assert len(list_pending_timers()) == 1
 
-        # 5. Update & Delete timer
+        # 5. Update & Delete timer (PHAN A: immediate)
         r5a = _call_live_tool(bridge, "update_timer", {"operation": "cancel", "device_id": "living_room_light"})
-        assert r5a["requires_confirmation"] is True and r5a.get("executed") is not True
+        assert r5a.get("requires_confirmation") is not True
         r5b = _call_live_tool(bridge, "delete_timer", {"device_id": "living_room_light"})
-        assert r5b["requires_confirmation"] is True and r5b.get("executed") is not True
+        assert r5b.get("requires_confirmation") is not True
 
-        # 6. Create & Delete schedule (confirm create once so delete targets a real saved schedule)
+        # 6. Create & Delete schedule (PHAN A: immediate)
         r6a = _call_live_tool(
             bridge,
             "create_schedule_clock",
             {"device_id": "living_room_light", "action": "turn_on", "time_hhmm": "07:30", "schedule_type": "daily"},
         )
-        assert r6a["requires_confirmation"] is True and r6a.get("executed") is not True
-        assert len(list_schedules(include_disabled=False)) == 0
-        r6_ok = _call_live_tool(bridge, "confirm_or_cancel_pending_action", {"confirmed": True})
-        assert r6_ok["ok"] is True and len(list_schedules(include_disabled=False)) == 1
-        r6b = _call_live_tool(bridge, "delete_schedule", {"time_hhmm": "07:30"})
-        assert r6b["requires_confirmation"] is True and r6b.get("executed") is not True
+        assert r6a["requires_confirmation"] is False and r6a.get("executed") is True
         assert len(list_schedules(include_disabled=False)) == 1
+        r6b = _call_live_tool(bridge, "delete_schedule", {"time_hhmm": "07:30"})
+        assert r6b["requires_confirmation"] is False and r6b.get("executed") is True
+        assert len(list_schedules(include_disabled=False)) == 0
 
-        # 7. Reset
-        r7 = _call_live_tool(bridge, "reset_user_pool", {"pool_kind": "timers"})
+        # 7. Dangerous bulk reset STILL requires confirmation once
+        r7 = _call_live_tool(bridge, "reset_user_pool", {"pool_kind": "custom_commands"})
         assert r7["requires_confirmation"] is True and r7.get("executed") is not True
+        assert len(list_custom_commands(include_disabled=False)) == 1
 
-        # 8. Create automation rule / link
+        # 8. Create automation rule / link (PHAN A: immediate)
         r8 = _call_live_tool(
             bridge,
             "set_if_else_rule",
@@ -510,21 +491,28 @@ class TestMutationsStillRequireConfirmationAndInvariants:
                 "then_action": "turn_on",
             },
         )
-        assert r8["requires_confirmation"] is True and r8.get("executed") is not True
-        assert len(list_automation_rules(include_disabled=False)) == 0
+        assert r8["requires_confirmation"] is False and r8.get("executed") is True
+        assert len(list_automation_rules(include_disabled=False)) == 1
 
     @pytest.mark.parametrize("bad_confirmed", ["true", "True", 1, False, None, "yes"])
     def test_confirm_or_cancel_requires_strict_boolean_true(self, bad_confirmed: Any) -> None:
         engine = SmartHomeEngine()
         owner = _make_user_session("sess_strict_1", "owner_strict", "Chủ Nhà", 1, "ADMIN")
         bridge, _ = _make_live_bridge(engine, owner)
+        upsert_custom_command(
+            phrase="lệnh chặt",
+            steps=[{"device_id": "living_room_light", "action": "turn_on"}],
+            owner_user_id=owner.user_id,
+            owner_tier=owner.tier,
+            owner_name=owner.display_name,
+        )
 
-        # Test via LiveBridgeSession
-        r_stage = _call_live_tool(bridge, "create_custom_scene", {"phrase": "lệnh chặt", "steps_text": "bật đèn phòng khách"})
+        # Test via LiveBridgeSession on dangerous bulk reset
+        r_stage = _call_live_tool(bridge, "reset_user_pool", {"pool_kind": "custom_commands"})
         assert r_stage["requires_confirmation"] is True
         r_bad = _call_live_tool(bridge, "confirm_or_cancel_pending_action", {"confirmed": bad_confirmed})
         assert r_bad.get("executed") is not True
-        assert len(list_custom_commands(include_disabled=False)) == 0
+        assert len(list_custom_commands(include_disabled=False)) == 1
 
         # Test via unified ai_tool_registry.dispatch_tool
         skey = "reg_strict_key"
@@ -550,7 +538,7 @@ class TestMutationsStillRequireConfirmationAndInvariants:
             )
         )
         assert r_reg_bad.get("executed") is not True
-        assert len(list_custom_commands(include_disabled=False)) == 0
+        assert len(list_custom_commands(include_disabled=False)) == 1
 
     def test_pending_ttl_at_least_60s_and_new_pending_replaces_old(self) -> None:
         assert PENDING_CONFIRM_TTL_SEC >= 60.0
@@ -720,7 +708,7 @@ class TestCustomCommandRbacAndBoardOffline:
 
 
 # ==============================================================================
-# R4: VAD CONFIG, SERVER STUTTER-GAP DETECTOR & CLIENT JITTER BUFFER / 1450ms VAD
+# R4: VAD CONFIG, SERVER STUTTER-GAP DETECTOR & CLIENT JITTER BUFFER / 600ms VAD
 # ==============================================================================
 
 
@@ -731,9 +719,9 @@ class TestAudioVadStutterAndClientJitterBuffer:
         engine = SmartHomeEngine()
         cfg = make_live_config(engine, strict_lang_fields=True)
         aad = cfg.realtime_input_config.automatic_activity_detection
-        assert aad.silence_duration_ms >= 1300
-        assert aad.end_of_speech_sensitivity == types.EndSensitivity.END_SENSITIVITY_LOW
-        assert aad.prefix_padding_ms >= 200
+        assert aad.silence_duration_ms == 550
+        assert aad.end_of_speech_sensitivity == types.EndSensitivity.END_SENSITIVITY_HIGH
+        assert aad.prefix_padding_ms >= 150
         assert aad.start_of_speech_sensitivity == types.StartSensitivity.START_SENSITIVITY_HIGH
 
         pvc = cfg.speech_config.voice_config.prebuilt_voice_config
@@ -863,7 +851,7 @@ class TestAudioVadStutterAndClientJitterBuffer:
         assert tc2["stutter_count"] == 0
         assert tc2["max_chunk_gap_ms"] < 300.0
 
-    def test_nodejs_client_webaudio_jitter_buffer_and_1450ms_silence_timer(self) -> None:
+    def test_nodejs_client_webaudio_jitter_buffer_and_600ms_silence_timer(self) -> None:
         assert APP_JS.exists() and MOBILE_APP_JS.exists()
         node_script = r"""
 const fs = require('fs');
@@ -883,11 +871,11 @@ const mobilePreroll = extractNum(mobSrc, 'MOBILE_AUDIO_INITIAL_PREROLL_SEC');
 const mobileSilence = extractNum(mobSrc, 'MOBILE_SILENCE_END_MS');
 const mobileMaxUtt = extractNum(mobSrc, 'MOBILE_MAX_UTTERANCE_MS');
 
-if (!(desktopPreroll >= 0.08 && mobilePreroll >= 0.08)) {
-  throw new Error(`Preroll too small: desktop=${desktopPreroll}, mobile=${mobilePreroll}`);
+if (!(desktopPreroll === 0.04 && mobilePreroll === 0.04)) {
+  throw new Error(`Expected 40ms preroll: desktop=${desktopPreroll}, mobile=${mobilePreroll}`);
 }
-if (!(desktopSilence === 1450 && mobileSilence === 1450)) {
-  throw new Error(`Expected 1450ms silence timer, got desktop=${desktopSilence}, mobile=${mobileSilence}`);
+if (!(desktopSilence === 600 && mobileSilence === 600)) {
+  throw new Error(`Expected 600ms silence timer, got desktop=${desktopSilence}, mobile=${mobileSilence}`);
 }
 if (!(desktopMaxUtt >= 15000 && mobileMaxUtt >= 15000)) {
   throw new Error(`Max utterance too short: desktop=${desktopMaxUtt}, mobile=${mobileMaxUtt}`);
@@ -931,7 +919,7 @@ function simulatePlayback(chunkArrivalsMs, chunkDurSec, prerollSec) {
   return { underrunCount, stutterCount, maxGapMs, scheduled };
 }
 
-// 1. Network jitter (60-75ms between 80ms chunks): 90ms preroll absorbs jitter cleanly (0 underruns, 0 stutters)
+// 1. Network jitter (60-75ms between 80ms chunks): 40ms preroll absorbs jitter cleanly (0 underruns, 0 stutters)
 const smoothRes = simulatePlayback([100, 170, 245, 315, 390, 465], 0.08, desktopPreroll);
 if (smoothRes.underrunCount !== 0 || smoothRes.stutterCount !== 0) {
   throw new Error(`Expected 0 underrun & 0 stutter on jittered stream, got ${JSON.stringify(smoothRes)}`);
@@ -943,7 +931,7 @@ if (stallRes.underrunCount < 1 || stallRes.stutterCount < 1) {
   throw new Error(`Expected underrun & stutter on 380ms stall, got ${JSON.stringify(stallRes)}`);
 }
 
-// 3. Simulate 1450ms silence timer: 900ms pause mid-sentence must NOT end utterance; 1450ms+ MUST end utterance
+// 3. Simulate 600ms silence timer: 576ms pause mid-sentence must NOT end utterance; 600ms+ MUST end utterance
 function simulateSilenceTimer(silenceEndMs, frameRmsTimeline) {
   let wasSpeaking = false;
   let silenceStartMs = 0;
@@ -967,19 +955,19 @@ function simulateSilenceTimer(silenceEndMs, frameRmsTimeline) {
   return endedAt;
 }
 
-// 5 speech frames -> 14 silence frames (~896ms pause) -> 5 speech frames -> 25 silence frames (~1600ms)
+// 5 speech frames -> 9 silence frames (576ms pause) -> 5 speech frames -> 10 silence frames (640ms)
 const timeline = [
   ...Array(5).fill(0.05),
-  ...Array(14).fill(0.001),
+  ...Array(9).fill(0.001),
   ...Array(5).fill(0.05),
-  ...Array(25).fill(0.001),
+  ...Array(10).fill(0.001),
 ];
 const ended = simulateSilenceTimer(desktopSilence, timeline);
 if (ended.length !== 1) {
-  throw new Error(`Expected exactly 1 speech end after final 1450ms silence, got ${JSON.stringify(ended)}`);
+  throw new Error(`Expected exactly 1 speech end after final 600ms silence, got ${JSON.stringify(ended)}`);
 }
-if (ended[0] < 24 * 64) {
-  throw new Error(`Speech ended prematurely during 900ms mid-sentence pause at ${ended[0]}ms`);
+if (ended[0] !== 28 * 64) {
+  throw new Error(`Unexpected speech end at ${ended[0]}ms`);
 }
 
 console.log(JSON.stringify({
@@ -1003,8 +991,8 @@ console.log(JSON.stringify({
         assert proc.returncode == 0, f"Node test failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
         data = json.loads(proc.stdout.strip().splitlines()[-1])
         assert data["ok"] is True
-        assert data["desktopSilence"] == 1450
-        assert data["mobileSilence"] == 1450
+        assert data["desktopSilence"] == 600
+        assert data["mobileSilence"] == 600
         assert data["smoothUnderruns"] == 0
         assert data["stallUnderruns"] >= 1
 

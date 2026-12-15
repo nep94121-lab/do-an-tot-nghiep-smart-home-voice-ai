@@ -228,7 +228,7 @@
         minute: "2-digit",
         hour12: true,
       }).format(plus1Min);
-      btnScheduleVnTime.setAttribute("data-cmd", `Hẹn đúng ${hmAmPm} bật đèn phòng khách nhé`);
+      btnScheduleVnTime.setAttribute("data-cmd", `Hẹn đúng ${hmAmPm} bật đèn phòng khách`);
       btnScheduleVnTime.textContent = `Hẹn ${hmAmPm} bật đèn`;
     }
   }
@@ -357,10 +357,11 @@
     silenceStartMs = 0;
   }
 
-  const AUDIO_INITIAL_PREROLL_SEC = 0.09;
-  const CLIENT_SILENCE_END_MS = 1450;
+  const AUDIO_INITIAL_PREROLL_SEC = 0.04;
+  const CLIENT_SILENCE_END_MS = 600;
   const CLIENT_MAX_UTTERANCE_MS = 20000;
   const activeAudioSources = new Set();
+  let playbackGeneration = 0;
 
   const voiceAudioTelemetry = {
     surface: "desktop",
@@ -396,7 +397,7 @@
         voiceAudioTelemetry.serverStutterCount = serverMsg.stutter_count;
       }
     }
-    if (voiceAudioTelemetry.turnActive || voiceAudioTelemetry.chunkCount > 0) {
+    if (voiceAudioTelemetry.turnActive) {
       voiceAudioTelemetry.history.push({
         turnId: voiceAudioTelemetry.turnId,
         ttfaMs: voiceAudioTelemetry.ttfaMs,
@@ -504,7 +505,7 @@
             voiceAudioTelemetry.maxWithinReplyGapMs = audibleGapMs;
           }
         }
-        // Streaming Live API chunks (<0.8s) get 90ms jitter-buffer pre-roll; pre-rendered full clips (>=0.8s) start immediately without extra lag
+        // Streaming Live API chunks (<0.8s) get 40ms jitter-buffer pre-roll; pre-rendered full clips (>=0.8s) start immediately without extra lag
         const leadSec = audioBuffer.duration >= 0.8
           ? (now > 0 ? 0.02 : 0.0)
           : AUDIO_INITIAL_PREROLL_SEC;
@@ -528,6 +529,7 @@
   }
 
   function clearAudioQueue() {
+    playbackGeneration += 1;
     if (desktopEchoGuard) {
       desktopEchoGuard.clearPlayback();
     }
@@ -1484,7 +1486,7 @@
     const bar = document.createElement("div");
     bar.id = "desktopAutoConfirmBar";
     bar.className = "schedule-row-item";
-    const question = String((pendingData && (pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply)) || "Xác nhận thao tác này đúng không ạ?");
+    const question = String((pendingData && (pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply)) || "Bạn muốn thực hiện thao tác này? Nói 'có' để xác nhận.");
     const meta = document.createElement("div");
     meta.className = "schedule-row-meta";
     const titleEl = document.createElement("div");
@@ -1878,6 +1880,67 @@
   let voiceCommandEpoch = 0;
   let voiceCommandBusy = false;
 
+  function computeDesktopVoiceReplyState(data) {
+    const isNonErrorPrompt = Boolean(
+      data && (
+        data.requires_confirmation === true ||
+        data.needs_clarification === true ||
+        data.kind === "small_talk"
+      )
+    );
+    const spokenReply = (data && (
+      data.exact_spoken_reply ||
+      data.reply_text ||
+      data.reply ||
+      data.prompt_question ||
+      data.rejection_speech ||
+      (!isNonErrorPrompt && data.error ? data.error : "")
+    )) || "";
+    const isRepeatPhrase = /vui lòng nói lại|âm thanh chưa rõ/i.test(String(spokenReply || ""));
+    const allowSpeak = Boolean(spokenReply) && data.silent !== true && data.ask_repeat !== true && data.should_reply !== false && !isRepeatPhrase;
+    return { isNonErrorPrompt, spokenReply, allowSpeak };
+  }
+
+  function applyDesktopVoiceMetaUi(httpStatus, data, payload) {
+    if (!data || typeof data !== "object") {
+      return { isNonErrorPrompt: false, spokenReply: "", allowSpeak: false, isUnauth: false, hasAppliedSnapshot: false };
+    }
+    if (httpStatus === 401 || data.authenticated === false) {
+      serverSessionConfirmed = false;
+      setVoiceConfirmActionsVisible(false);
+      if (typeof clearAuthState === "function") clearAuthState();
+      if (typeof openLoginGateModal === "function") openLoginGateModal();
+      if (gateStatusBox) gateStatusBox.textContent = data.error || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+      return { isNonErrorPrompt: false, spokenReply: "", allowSpeak: false, isUnauth: true, hasAppliedSnapshot: false };
+    }
+    if (data.recognized_text) {
+      setUserTranscriptText(data.recognized_text);
+    } else if (payload && payload.transcript) {
+      setUserTranscriptText(payload.transcript);
+    }
+    const { isNonErrorPrompt, spokenReply, allowSpeak } = computeDesktopVoiceReplyState(data);
+    if (allowSpeak || (!data.silent && spokenReply && isNonErrorPrompt)) setAiReplyText(spokenReply);
+    setVoiceConfirmActionsVisible(data.requires_confirmation === true);
+    if (httpStatus === 503 || data.board_offline === true) {
+      if (data.board_health) {
+        latestBoardHealth = data.board_health;
+        if (typeof window !== "undefined") window._boardHealth = latestBoardHealth;
+        updateConnectionUI(window._serverConnected, null, latestBoardHealth);
+      }
+      if (spokenReply) updateBoardOfflineBanner(spokenReply);
+    }
+    let hasAppliedSnapshot = false;
+    if (data.snapshot) {
+      applySnapshot(data.snapshot);
+      publishRealtimeSync(data.snapshot);
+      hasAppliedSnapshot = true;
+    }
+    if (data.tool_ms !== undefined || data.audio_ms !== undefined || data.lead_ms !== undefined) {
+      updateLatencyUI(data.tool_ms ?? null, data.audio_ms ?? null, data.lead_ms ?? null);
+    }
+    return { isNonErrorPrompt, spokenReply, allowSpeak, isUnauth: false, hasAppliedSnapshot };
+  }
+
   async function executeVoiceCommandHttp(payload) {
     if (typeof hasValidLoginSession === "function" && !hasValidLoginSession()) {
       if (typeof openLoginGateModal === "function") openLoginGateModal();
@@ -1895,82 +1958,36 @@
         },
         payload || {}
       );
-      let res = null;
-      let lastFetchErr = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          if (attempt > 0) {
-            await new Promise((r) => setTimeout(r, 200 * attempt));
-          }
-          res = await fetch("/api/voice_command", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify(reqBody),
-          });
-          if (res) break;
-        } catch (fErr) {
-          lastFetchErr = fErr;
+      const generation = ++playbackGeneration;
+      reqBody.play_audio = reqBody.play_audio !== false && (!chkPlayAiVoice || chkPlayAiVoice.checked !== false);
+      let uiState;
+      const { data, streamed } = await window.postVoiceCommand(
+        reqBody,
+        (meta, response) => {
+          voiceCommandEpoch += 1;
+          uiState = applyDesktopVoiceMetaUi(response.status, meta, payload);
+          return uiState.allowSpeak && !uiState.isUnauth;
+        },
+        (pcm) => {
+          if (generation === playbackGeneration) playPcm24kChunk(pcm);
         }
-      }
-      if (!res) throw lastFetchErr || new Error("fetch_failed");
-      const data = await res.json().catch(() => ({}));
-      voiceCommandEpoch += 1;
-      if (res.status === 401 || data.authenticated === false) {
-        serverSessionConfirmed = false;
-        setVoiceConfirmActionsVisible(false);
-        if (typeof clearAuthState === "function") clearAuthState();
-        if (typeof openLoginGateModal === "function") openLoginGateModal();
-        if (gateStatusBox) gateStatusBox.textContent = data.error || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
-        return data;
-      }
-      if (data.recognized_text) {
-        setUserTranscriptText(data.recognized_text);
-      } else if (payload && payload.transcript) {
-        setUserTranscriptText(payload.transcript);
-      }
-      const isNonErrorPrompt = Boolean(
-        data.requires_confirmation === true ||
-        data.needs_clarification === true ||
-        data.kind === "small_talk"
       );
-      const spokenReply = data.exact_spoken_reply || data.reply || data.prompt_question || data.rejection_speech || (!isNonErrorPrompt && data.error ? data.error : "") || "";
-      const isRepeatPhrase = /vui lòng nói lại|âm thanh chưa rõ/i.test(String(spokenReply || ""));
-      const allowSpeak = Boolean(spokenReply) && data.silent !== true && data.ask_repeat !== true && data.should_reply !== false && !isRepeatPhrase;
-      if (allowSpeak) {
-        setAiReplyText(spokenReply);
-      } else if (data.silent) {
-        /* Im lặng: không phát TTS, không vòng nhắc nói lại. */
-      } else if (spokenReply && isNonErrorPrompt) {
-        setAiReplyText(spokenReply);
-      }
-      setVoiceConfirmActionsVisible(data.requires_confirmation === true);
-      if (res.status === 503 || data.board_offline === true) {
-        if (data.board_health) {
-          latestBoardHealth = data.board_health;
-          if (typeof window !== "undefined") window._boardHealth = latestBoardHealth;
-          updateConnectionUI(window._serverConnected, null, latestBoardHealth);
+      if (uiState.isUnauth) return data;
+      if (generation === playbackGeneration && reqBody.play_audio && uiState.allowSpeak) {
+        if (!streamed) {
+          if (data.pcm24k_b64) playPcm24kChunk(data.pcm24k_b64);
+          else requestAoedeSpokenPhrase(uiState.spokenReply);
         }
-        if (spokenReply) updateBoardOfflineBanner(spokenReply);
+        finalizeVoiceAudioTurn(null);
       }
-      if (data.snapshot) {
-        applySnapshot(data.snapshot);
-        publishRealtimeSync(data.snapshot);
-      }
-      if (!chkPlayAiVoice || chkPlayAiVoice.checked !== false) {
-        if (data.pcm24k_b64 && allowSpeak) {
-          playPcm24kChunk(data.pcm24k_b64);
-        } else if (allowSpeak) {
-          requestAoedeSpokenPhrase(spokenReply);
-        }
-      }
-      if (!data.snapshot) {
+      if (!uiState.hasAppliedSnapshot && !data.silent) {
+        voiceCommandBusy = false;
         await pollRestStateFallback(true);
         publishRealtimeSync(null);
       }
       logEvent(
         `[Voice L${data.level || 1}] ${data.recognized_text || ""} -> ${data.intent || ""} (${data.permission || "ALLOWED"}, ${data.latency_ms || 0}ms)`,
-        (data.ok === false && !isNonErrorPrompt) ? "error" : "tool"
+        (data.ok === false && !uiState.isNonErrorPrompt) ? "error" : "tool"
       );
       return data;
     } catch (err) {
@@ -3775,9 +3792,15 @@
     return `${baseMsg}`;
   }
 
-  function switchLoginGateTab(tabName) {
+  function clearGateStatusBox() {
+    if (!gateStatusBox) return;
+    gateStatusBox.textContent = "";
+    gateStatusBox.className = "subtle";
+  }
+
+  function switchLoginGateTab(tabName, options) {
     hideGateOtpPanel();
-    if (gatePanelLogin) gatePanelLogin.style.display = tabName === "login" ? "grid" : "none";
+    if (!(options && options.keepStatus)) clearGateStatusBox();    if (gatePanelLogin) gatePanelLogin.style.display = tabName === "login" ? "grid" : "none";
     if (gatePanelRegister) gatePanelRegister.style.display = tabName === "register" ? "grid" : "none";
     if (gatePanelForgot) gatePanelForgot.style.display = tabName === "forgot" ? "grid" : "none";
     if (btnTabGateLogin) btnTabGateLogin.className = tabName === "login" ? "btn btn-primary" : "btn btn-secondary";
@@ -4825,7 +4848,7 @@
         if (pw2El) pw2El.value = "";
         if (otpEl) otpEl.value = "";
         if (gateStatusBox) gateStatusBox.textContent = data.message || "Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.";
-        switchLoginGateTab("login");
+        switchLoginGateTab("login", { keepStatus: true });
         const loginEmailEl = byId("gateLoginEmail");
         if (loginEmailEl && email) loginEmailEl.value = email;
       } else if (gateStatusBox) {

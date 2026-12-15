@@ -271,7 +271,11 @@ class ConditionalGZipMiddleware:
         self.gzip_app = GZipMiddleware(app, minimum_size=minimum_size)
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
-        if scope.get("type") == "http" and scope.get("path") == "/api/events":
+        if scope.get("type") == "http" and scope.get("path") in (
+            "/api/events",
+            "/api/voice_command_stream",
+            "/api/voice/command_stream",
+        ):
             await self.app(scope, receive, send)
             return
         await self.gzip_app(scope, receive, send)
@@ -715,6 +719,16 @@ async def service_worker_file() -> FileResponse:
     return response
 
 
+@app.get("/manifest")
+@app.get("/manifest.json")
+@app.get("/manifest.webmanifest")
+async def web_app_manifest() -> Response:
+    """PWA manifest công khai (không yêu cầu đăng nhập)."""
+    manifest_path = STATIC_DIR / "manifest.webmanifest"
+    if not manifest_path.is_file():
+        return JSONResponse({"ok": False, "error": "manifest not found"}, status_code=404)
+    return FileResponse(manifest_path, media_type="application/manifest+json")
+
 @app.get("/offline")
 @app.get("/offline.html")
 async def offline_page() -> FileResponse:
@@ -918,8 +932,8 @@ async def _on_server_startup_prewarm() -> None:
         return
     if os.environ.get("SMARTHOME_DISABLE_LOCAL_STT", "0").strip() != "1" and os.environ.get("SMARTHOME_SKIP_STT_PRELOAD", "0").strip() != "1":
         async def _delayed_preload_local_stt() -> None:
-            # Yield briefly so uvicorn finishes binding its HTTP socket before heavy torch/ONNX imports.
-            await asyncio.sleep(0.6)
+            # Yield briefly so uvicorn finishes binding its HTTP socket before probing local STT.
+            await asyncio.sleep(0.15)
             try:
                 from backend.voice.vietnamese_stt import preload_local_stt_models
 
@@ -930,6 +944,16 @@ async def _on_server_startup_prewarm() -> None:
         asyncio.create_task(_delayed_preload_local_stt())
     if os.environ.get("SIMULATOR_OFFLINE_SANDBOX", "").strip() == "1":
         return
+    async def _preload_gemini_stt_keepalive() -> None:
+        await asyncio.sleep(0.05)
+        try:
+            from backend.voice.gemini_stt import preload_gemini_stt_client
+
+            await asyncio.to_thread(preload_gemini_stt_client, warm_connection=True)
+        except Exception:
+            pass
+
+    asyncio.create_task(_preload_gemini_stt_keepalive())
     try:
         from backend.live.tts_rejection_vi import prewarm_aoede_common_phrases
 
@@ -946,6 +970,10 @@ async def _on_server_shutdown_cleanup() -> None:
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await _SCHEDULER_TASK
     _SCHEDULER_TASK = None
+    with contextlib.suppress(Exception):
+        from backend.live.tts_rejection_vi import close_aoede_live_session_pool
+
+        await close_aoede_live_session_pool()
 
 
 # Cầu nối WebSocket Gemini 3.8 Live Bidirectional Streaming

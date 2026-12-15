@@ -206,7 +206,7 @@ class TestSchemaSecurityAndDelivery:
         assert any(
             isinstance(rd, dict)
             and bool(rd.get("permanent"))
-            and "laptop-6i654f8c.tail3020d6.ts.net" in str(rd.get("destination", ""))
+            and "tail3020d6.ts.net" in str(rd.get("destination", ""))
             for rd in redirects
         )
         v_ign = (ROOT / ".vercelignore").read_text(encoding="utf-8")
@@ -329,40 +329,71 @@ class TestAddendumPoolsConfirmAndQueries:
 
     @pytest.mark.parametrize("confirm_word", ["xác nhận", "đúng", "ừ", "ok"])
     def test_4step_confirmation_commits_on_positive_words(self, client: TestClient, confirm_word: str) -> None:
-        r1 = client.post(
+        # PHAN A: Normal timer executes immediately without confirmation
+        r_tm = client.post(
             "/api/text_command",
             headers=H_TIER1,
             json={"text": "5 giây nữa bật đèn phòng ngủ"},
         )
+        assert r_tm.status_code == 200
+        d_tm = r_tm.json()
+        assert d_tm.get("ok") is True and d_tm.get("requires_confirmation") is False
+        assert "ạ" not in str(d_tm.get("exact_spoken_reply", "")).lower().split()
+        assert len(list_pending_timers()) == 1
+
+        # Dangerous reset requires confirmation once and commits on positive words
+        upsert_custom_command(
+            owner_user_id="tuan_anh",
+            owner_tier=1,
+            owner_name="Nguyễn Tuấn Anh",
+            phrase="chế độ test",
+            steps=[{"device_id": "living_room_light", "action": "turn_on"}],
+        )
+        r1 = client.post(
+            "/api/text_command",
+            headers=H_TIER1,
+            json={"text": "reset lệnh custom"},
+        )
         assert r1.status_code == 200
         d1 = r1.json()
         assert d1.get("requires_confirmation") is True
-        assert str(d1.get("exact_spoken_reply", "")).endswith("đúng không ạ?")
-        assert len(list_pending_timers()) == 0
+        assert "ạ" not in str(d1.get("exact_spoken_reply", "")).lower().split()
+        assert len(list_custom_commands()) == 1
 
         r2 = client.post("/api/text_command", headers=H_TIER1, json={"text": confirm_word})
         assert r2.status_code == 200
         d2 = r2.json()
         assert d2.get("ok") is True
-        assert len(list_pending_timers()) == 1
+        assert len(list_custom_commands()) == 0
 
     @pytest.mark.parametrize("cancel_word", ["không", "hủy", "đừng", "dừng"])
     def test_4step_confirmation_cancels_including_dung_vs_duong(self, client: TestClient, cancel_word: str) -> None:
-        r1 = client.post(
+        # PHAN A: Creating a custom command executes immediately without confirmation
+        r_create = client.post(
             "/api/text_command",
             headers=H_TIER1,
             json={"text": "tạo lệnh chế độ đi ngủ gồm tắt đèn phòng khách"},
         )
+        assert r_create.status_code == 200
+        assert r_create.json().get("requires_confirmation") is False
+        assert len(list_custom_commands()) == 1
+
+        # Dangerous reset asks confirmation and cancels cleanly on cancel words
+        r1 = client.post(
+            "/api/text_command",
+            headers=H_TIER1,
+            json={"text": "xóa toàn bộ lệnh"},
+        )
         assert r1.status_code == 200
         assert r1.json().get("requires_confirmation") is True
-        assert len(list_custom_commands()) == 0
+        assert len(list_custom_commands()) == 1
 
         r2 = client.post("/api/text_command", headers=H_TIER1, json={"text": cancel_word})
         assert r2.status_code == 200
         d2 = r2.json()
         assert d2.get("cancelled") is True
         assert "Đã hủy" in str(d2.get("exact_spoken_reply", ""))
-        assert len(list_custom_commands()) == 0
+        assert len(list_custom_commands()) == 1
 
     def test_4step_confirmation_20s_ttl_expiration(self) -> None:
         async def _run() -> None:

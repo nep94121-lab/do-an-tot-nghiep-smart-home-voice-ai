@@ -1,18 +1,18 @@
 {
   "dataset_source": "tuanmanh28/VIVOS_CommonVoice_FOSD_CleanControl_dataset",
-  "voices_dir": "C:\\Users\\LENOVO\\datn-wt\\voices",
+  "voices_dir": "voices",
   "level1_owner_hook": {
     "custom_owner_file_present": true,
-    "owner_enroll_path": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_owner.wav",
-    "commands_dir": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_commands",
+    "owner_enroll_path": "voices/level1_owner.wav",
+    "commands_dir": "voices/level1_commands",
     "commands": {
-      "cau_1_xin_chao_chu_nha_cap1": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_commands\\cau_1_xin_chao_chu_nha_cap1.wav",
-      "cau_2_mo_cua_chinh": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_commands\\cau_2_mo_cua_chinh.wav",
-      "cau_3_dong_cua_chinh": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_commands\\cau_3_dong_cua_chinh.wav",
-      "cau_4_bat_den_phong_khach": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_commands\\cau_4_bat_den_phong_khach.wav",
-      "cau_5_bat_quat_tran_va_dieu_hoa_phong_ngu": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_commands\\cau_5_bat_quat_tran_va_dieu_hoa_phong_ngu.wav",
-      "cau_6_tat_het_den": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_commands\\cau_6_tat_het_den.wav",
-      "cau_7_dong_het_cua": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_commands\\cau_7_dong_het_cua.wav"
+      "cau_1_xin_chao_chu_nha_cap1": "voices/level1_commands/cau_1_xin_chao_chu_nha_cap1.wav",
+      "cau_2_mo_cua_chinh": "voices/level1_commands/cau_2_mo_cua_chinh.wav",
+      "cau_3_dong_cua_chinh": "voices/level1_commands/cau_3_dong_cua_chinh.wav",
+      "cau_4_bat_den_phong_khach": "voices/level1_commands/cau_4_bat_den_phong_khach.wav",
+      "cau_5_bat_quat_tran_va_dieu_hoa_phong_ngu": "voices/level1_commands/cau_5_bat_quat_tran_va_dieu_hoa_phong_ngu.wav",
+      "cau_6_tat_het_den": "voices/level1_commands/cau_6_tat_het_den.wav",
+      "cau_7_dong_het_cua": "voices/level1_commands/cau_7_dong_het_cua.wav"
     }
   },
   "speaker_summary": {
@@ -21,7 +21,7 @@
       "speaker_id": "owner_voice_1",
       "user_id": "tuan_anh",
       "name": "Chủ nhà Nguyễn Tuấn Anh (Cấp 1)",
-      "custom_file_glob": "C:\\Users\\LENOVO\\datn-wt\\voices\\level1_owner.*"
+      "custom_file_glob": "voices/level1_owner.*"
     },
     "level2": {
       "tier": 2,

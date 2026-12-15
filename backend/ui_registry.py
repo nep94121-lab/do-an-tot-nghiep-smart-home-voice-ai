@@ -310,6 +310,35 @@ def _build_guides() -> dict[str, dict[str, Any]]:
                 "Nhấn nút Micro để trò chuyện trực tiếp bằng giọng nói tiếng Việt hoặc nhập lệnh vào ô văn bản ngay tại khung Trợ lý AI.",
             ],
         },
+        "voice_enrollment": {
+            "topic": "voice_enrollment",
+            "title": "Đăng ký giọng nói đã gỡ bỏ",
+            "route": nav_auth["path"],
+            "nav_id": nav_auth["id"],
+            "nav_label": nav_auth["label"],
+            "panel_id": "",
+            "panel_title": "",
+            "tab_id": "",
+            "tab_label": "",
+            "button_id": "",
+            "button_label": "",
+            "keywords": (
+                "dang ky giong",
+                "dang ky giong noi",
+                "thu giong",
+                "thu mau giong",
+                "mau giong",
+                "luu giong",
+                "nhan dang giong",
+                "nhan dien giong",
+                "voice enroll",
+                "guest_enroll",
+            ),
+            "steps": [
+                "Tính năng đăng ký giọng nói đã được gỡ bỏ.",
+                f"Hệ thống phân quyền bằng tài khoản đăng nhập và mã mời QR tại mục '{nav_auth['label']}' ({nav_auth['path']}).",
+            ],
+        },
         "auth": {
             "topic": "auth",
             "title": nav_auth["label"],
@@ -424,6 +453,9 @@ _TOPIC_ALIASES: dict[str, str] = {
     "sensors": "sensors",
     "voice": "voice",
     "mic": "voice",
+    "voice_enrollment": "voice_enrollment",
+    "voice_enroll": "voice_enrollment",
+    "enroll": "voice_enrollment",
     "house_mode": "house_mode",
     "presence": "house_mode",
     "away": "house_mode",
@@ -444,13 +476,27 @@ _TOPIC_ALIASES: dict[str, str] = {
 
 
 def _match_guide_topic(query: str = "", topic: str = "") -> str:
+    q_norm = _norm(query)
+    if q_norm and any(
+        kw in q_norm
+        for kw in (
+            "dang ky giong",
+            "thu giong",
+            "mau giong",
+            "luu giong",
+            "nhan dang giong",
+            "nhan dien giong",
+            "voice enroll",
+            "guest enroll",
+        )
+    ):
+        return "voice_enrollment"
     t_key = _norm(topic).replace(" ", "_")
     if t_key in _TOPIC_ALIASES:
         return _TOPIC_ALIASES[t_key]
     if t_key in UI_GUIDES:
         return t_key
 
-    q_norm = _norm(query)
     if not q_norm:
         return "automation_overview"
     padded = f" {q_norm} "

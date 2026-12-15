@@ -4,7 +4,7 @@ Handles ADDENDUM A-D rules across REST (/api/text_command, /api/voice_command)
 and Gemini Live WebSocket tool dispatch:
 - Scoped queries for timers/schedules, custom commands, linked rules, members
 - Scoped reset ('của tôi' default, Tier 1 can target 'của <tên>' / 'của mọi người')
-- 4-step confirmation store per (owner_user_id, session_key), 20s TTL
+- Session-scoped confirmation for resets and permission changes
 - Tier 3 immediate HTTP 403 block on all automation/query/mutation paths
 - Tier 2 link permission check + +/-60s Tier 1 schedule/timer conflict (HTTP 409)
 - Zero-emoji audit logging for every denial
@@ -47,10 +47,10 @@ from backend.automation_repo import (
     delete_automation_rule,
     delete_custom_command,
     delete_schedule,
+    find_custom_command_by_norm,
     find_custom_command_by_text,
     format_device_action_vi,
     format_duration_vi,
-    format_sensor_trigger_vi,
     get_pending_confirmation,
     is_custom_query_step,
     list_automation_rules,
@@ -726,16 +726,12 @@ def _expand_targets(dev: str) -> list[str]:
     return [dev]
 
 
-_DESTRUCTIVE_PENDING_KINDS: frozenset[str] = frozenset({
-    "delete_timer",
-    "delete_schedule",
-    "delete_automation_rule",
-    "delete_custom_command",
-    "delete_compound_rule",
+_ASSISTANT_CONFIRMATION_REQUIRED = frozenset({
     "reset_pool",
     "reset_devices",
     "factory_reset",
     "reset_automations",
+    "set_member_link_permission",
 })
 
 
@@ -747,7 +743,9 @@ def _classify_confirmation_utterance(
 ) -> str | None:
     """Return 'confirm', 'cancel', or None while distinguishing 'đúng' vs 'đừng'/'dừng' and natural Vietnamese replies."""
     raw_s_full = str(raw_text or "").strip()
-    raw_low = re.sub(r"[?!.,;:]+$", "", raw_s_full.lower()).strip()
+    if has_pending and "?" in raw_s_full:
+        return None
+    raw_low = re.sub(r"[?!.,;:…]+$", "", raw_s_full.lower()).strip()
     if not raw_low:
         return None
     raw_collapsed = re.sub(r"\s+", " ", re.sub(r"[,;]+", " ", raw_low)).strip()
@@ -799,6 +797,21 @@ def _classify_confirmation_utterance(
     ):
         return "cancel"
 
+    if has_pending and pending_action_kind in _ASSISTANT_CONFIRMATION_REQUIRED:
+        # Only a standalone answer can authorize a reset. "Ok, bật đèn" is a new command.
+        if re.search(r"\b(?:huy|khong|chua|thoi|khoan)\b", norm) or re.search(r"\b(?:đừng|dừng)\b", raw_collapsed):
+            return "cancel"
+        if re.fullmatch(
+            r"(?:(?:vâng|vang|dạ|da|ừ|u|ok|tôi|toi) )?"
+            r"(?:có(?: chứ| rồi| có)?|co(?: chu| roi| co)?|xác nhận|xac nhan|đồng ý|dong y|"
+            r"ok|oke|okay|được|duoc|đúng(?: rồi)?|dung roi|vâng|vang|ừ|u|dạ|da|yes|chốt|chot|"
+            r"nhất trí|nhat tri|làm đi|lam di)"
+            r"(?: (?:đi|di|nhé|nhe|nha|ạ|a|luôn|luon|ngay|xác nhận|xac nhan|đồng ý|dong y|xóa|xoa|reset|làm|lam))*",
+            raw_collapsed,
+        ):
+            return "confirm"
+        return None
+
     confirm_verbs_vi = (
         r"(?:làm|thực\s+hiện|tiến\s+hành|triển\s+khai|tiếp\s+tục|lưu|tạo|đặt|cài|chạy|xóa|xoá|reset|mở|bật|tắt|đóng)\s+"
         r"(?:lại|đi|luôn|ngay|nhé|nha|ạ|rồi|giúp\s+(?:anh|chị|em|tôi|mình)|giùm\s+(?:anh|chị|em|tôi|mình)|hộ\s+(?:anh|chị|em|tôi|mình))"
@@ -815,7 +828,7 @@ def _classify_confirmation_utterance(
         r"ừ(?:\s+ừ){0,2}|ừm(?:\s+ừm){0,2}|ư|ờ|"
         r"ok(?:\s+ok){0,2}|okay(?:\s+okay){0,2}|oke(?:\s+oke){0,2}|okie|ô\s*kê|"
         r"đc|được(?:\s+được){0,2}|được\s+(?:rồi|đấy)|rồi(?:\s+rồi)?|yes|"
-        r"vâng(?:\s+vâng){0,2}|dạ(?:\s+dạ){0,2}|dạ\s+(?:vâng|được|đúng|ok|oke|chốt|đồng\s+ý|nhất\s+trí|rồi)|có(?:\s+có){0,2}|"
+        r"vâng(?:\s+vâng){0,2}|dạ(?:\s+dạ){0,2}|dạ\s+(?:vâng|được|đúng|ok|oke|chốt|đồng\s+ý|nhất\s+trí|rồi)|có(?:\s+(?:có|chứ|rồi|đi))?|"
         r"thực\s+hiện|tiến\s+hành|triển\s+khai|tiếp\s+tục|"
         rf"{confirm_verbs_vi}"
         rf"){polite_vi}\s*$",
@@ -830,7 +843,7 @@ def _classify_confirmation_utterance(
         r"ok(?:\s+ok){0,2}|okay(?:\s+okay){0,2}|oke(?:\s+oke){0,2}|okie|o\s*ke|dc|yes|confirm|"
         r"u(?:\s+u){0,2}|uh|um(?:\s+um){0,2}|duoc(?:\s+duoc){0,2}|duoc\s+(?:roi|day)|roi(?:\s+roi)?|"
         r"dung(?:\s+dung){0,2}|dung\s+(?:roi|vay|y|the)|"
-        r"vang(?:\s+vang){0,2}|da(?:\s+da){0,2}|da\s+(?:vang|duoc|dung|ok|oke|chot|dong\s+y|nhat\s+tri|roi)|co(?:\s+co){0,2}|"
+        r"vang(?:\s+vang){0,2}|da(?:\s+da){0,2}|da\s+(?:vang|duoc|dung|ok|oke|chot|dong\s+y|nhat\s+tri|roi)|co(?:\s+(?:co|chu|roi|di))?|"
         r"thuc\s+hien|tien\s+hanh|trien\s+khai|tiep\s+tuc|"
         rf"{confirm_verbs_en}"
         rf"){polite_en}\s*$",
@@ -841,7 +854,7 @@ def _classify_confirmation_utterance(
     # General natural Vietnamese multi-word confirmation / cancellation when a pending confirmation is actively waiting
     if has_pending:
         # Never hijack genuine questions into confirm/cancel
-        if "?" in raw_s_full or re.search(
+        if re.search(
             r"\b(?:bao\s+nhieu|the\s+nao|ra\s+sao|o\s+dau|la\s+ai|la\s+gi|may\s+gio|may\s+do|co\s+nhung)\b",
             norm,
         ):
@@ -850,8 +863,6 @@ def _classify_confirmation_utterance(
         has_diac = any(ord(ch) > 127 for ch in raw_collapsed)
         if re.search(r"^(?:ờ|o)(?:\s+(?:ạ|nhé|nha|đi|luôn|rồi|em|bạn|a|nhe|di|luon|roi|ban))*\s*$", raw_collapsed):
             return "confirm"
-
-        is_destructive_pending = pending_action_kind in _DESTRUCTIVE_PENDING_KINDS
 
         # Accent-safe refusal/negation cues (excluding bare 'hủy'/'xóa' so destructive pending confirms like 'ừ hủy đi' work)
         has_refusal_non_huy = bool(
@@ -891,7 +902,8 @@ def _classify_confirmation_utterance(
                     r"tiến\s+hành|triển\s+khai|thực\s+hiện|tiếp\s+tục|"
                     r"làm\s+(?:đi|ngay|luôn|giúp|giùm|hộ|vậy|thế)|"
                     r"lưu\s+(?:đi|lại|ngay|luôn|giúp|giùm|hộ)|"
-                    r"cứ\s+(?:thế|vậy|như\s+thế|như\s+vậy|lưu|tạo|đặt|chạy|xóa|xoá|hủy|huỷ|reset|làm|tiến\s+hành|thực\s+hiện|triển\s+khai|hẹn|sửa|đổi|khôi\s+phục))\b|"
+                    r"cứ\s+(?:thế|vậy|như\s+thế|như\s+vậy|lưu|tạo|đặt|chạy|xóa|xoá|hủy|huỷ|reset|làm|tiến\s+hành|thực\s+hiện|triển\s+khai|hẹn|sửa|đổi|khôi\s+phục)|"
+                    r"có\s+(?:chứ|rồi|đồng\s+ý|xác\s+nhận|nhé|nha|ạ))\b|"
                     r"^(?:ừ|ừa|ừm|vâng|dạ)\b",
                     raw_collapsed,
                 )
@@ -905,17 +917,15 @@ def _classify_confirmation_utterance(
                     r"tien\s+hanh|trien\s+khai|thuc\s+hien|tiep\s+tuc|"
                     r"lam\s+(?:di|ngay|luon|giup|gium|ho|vay|the)|"
                     r"luu\s+(?:di|lai|ngay|luon|giup|gium|ho)|"
-                    r"cu\s+(?:the|vay|nhu\s+the|nhu\s+vay|luu|tao|dat|chay|xoa|huy|reset|lam|tien\s+hanh|thuc\s+hien|trien\s+khai|hen|sua|doi|khoi\s+phuc))\b|"
+                    r"cu\s+(?:the|vay|nhu\s+the|nhu\s+vay|luu|tao|dat|chay|xoa|huy|reset|lam|tien\s+hanh|thuc\s+hien|trien\s+khai|hen|sua|doi|khoi\s+phuc)|"
+                    r"co\s+(?:chu|roi|dong\s+y|xac\s+nhan|nhe|nha|a))\b|"
                     r"^(?:u|ua|um|vang|da)\b",
                     norm,
                 )
             )
         )
 
-        # Confirm pending destructive/delete/reset action when affirmative + NO non-huy refusal (e.g. 'ừ hủy đi', 'đồng ý xóa đi')
         if has_affirmative and not has_refusal_non_huy:
-            if is_destructive_pending:
-                return "confirm"
             if not has_huy_word:
                 return "confirm"
             if not pending_action_kind and re.match(
@@ -1082,138 +1092,37 @@ def _parse_sensor_trigger(clause: str) -> tuple[str, str] | None:
 
 
 def _ensure_confirmation_question(summary_text: str) -> str:
-    raw = str(summary_text or "").strip()
-    if raw.endswith("?"):
-        return raw
-    txt = raw.rstrip("?!.,;:")
-    if not txt:
-        txt = "Thực hiện thay đổi này"
-    low = txt.lower()
-    if low.endswith("đúng không ạ") or low.endswith("đồng ý không") or low.endswith("đúng không"):
-        return f"{txt}?"
-    return f"{txt}, đúng không ạ?"
+    summary = str(summary_text or "").strip().rstrip("?!.,;:")
+    suffix = "Nói 'có' để xác nhận"
+    if summary.lower().endswith(suffix.lower()):
+        return f"{summary}."
+    summary = re.sub(
+        r",?\s*(?:đúng không(?: ạ)?|(?:bạn )?đồng ý không)$", "", summary, flags=re.IGNORECASE
+    ).strip() or "thực hiện thao tác này"
+    if re.search(r"đã tồn tại", summary, flags=re.IGNORECASE):
+        if not summary.endswith("?"):
+            return f"{summary}? {suffix}."
+        return f"{summary} {suffix}."
+    if not summary.lower().startswith("bạn muốn "):
+        summary = f"Bạn muốn {summary[0].lower()}{summary[1:]}"
+    return f"{summary}? {suffix}."
 
 
-async def stage_device_intents_for_confirmation(
-    *,
-    engine: Any,
-    session: Any,
-    source: str,
-    intents: list[dict[str, Any]],
-    session_key: str = "",
-    ttl_sec: float = PENDING_CONFIRM_TTL_SEC,
-) -> dict[str, Any]:
-    """Validate RBAC upfront, normalize toggle intents, and stage a pending set_device confirmation.
-
-    Shared across /api/voice_command and /api/text_command so direct device commands always
-    repeat back in natural Vietnamese and wait for explicit user confirmation ("ok"/"được"/"làm đi").
-    """
-    from backend.live.echo_and_speech_guard import sanitize_spoken_vietnamese_text
-
-    _user_id, tier, _user_name, _role = _session_actor(session)
-    skey = session_key or _resolve_session_key(session, source)
-
-    validated_intents: list[dict[str, Any]] = []
-    seen_pairs: set[tuple[str, str]] = set()
-    for intent in intents:
-        raw_dev = str(intent.get("device_id") or "").strip()
-        raw_act = str(intent.get("action") or intent.get("target_state") or "toggle").strip().lower() or "toggle"
-        if not raw_dev:
-            continue
-        for td in _expand_targets(raw_dev):
-            cid = engine.resolve_canonical_device_id(td) if hasattr(engine, "resolve_canonical_device_id") else td
-            act = raw_act
-            if act == "toggle":
-                cur_state = str((getattr(engine, "devices", {}).get(cid) or {}).get("state") or "").upper()
-                if cid == "main_door":
-                    act = "close" if cur_state == "OPEN" else "open"
-                else:
-                    act = "turn_off" if cur_state == "ON" else "turn_on"
-            elif act in ("on", "open"):
-                act = "open" if cid == "main_door" else "turn_on"
-            elif act in ("off", "close"):
-                act = "close" if cid == "main_door" else "turn_off"
-            elif cid == "main_door" and act in ("turn_on", "turn_off"):
-                act = "open" if act == "turn_on" else "close"
-
-            ok_v, v_info = engine.validate_device_set_request(
-                cid,
-                action=act,
-                brightness_pct=intent.get("brightness_pct"),
-                temperature_c=intent.get("temperature_c"),
-                fan_speed=intent.get("fan_speed"),
-                actor_tier=tier,
-                actor_user_id=_user_id,
-            )
-            if not ok_v:
-                is_rbac = bool(v_info.get("rbac_blocked")) or int(v_info.get("status_code") or 0) == 403
-                err_msg = str(
-                    v_info.get("exact_spoken_reply")
-                    or v_info.get("error")
-                    or "Xin lỗi, bạn không có quyền thực hiện lệnh này."
-                )
-                return _deny_mutation_error(
-                    session=session,
-                    source=source,
-                    category=f"rbac_deny_{source}" if is_rbac else f"invalid_{source}",
-                    msg=err_msg,
-                    status_code=int(v_info.get("status_code") or (403 if is_rbac else 400)),
-                    target=cid or raw_dev or "device",
-                    extra={"results": [v_info], "intents": intents},
-                )
-
-            norm_cid = str(v_info["device_id"])
-            norm_act = str(v_info["action"])
-            norm_params = dict(v_info.get("params") or {})
-            pair_key = (norm_cid, norm_act)
-            if pair_key not in seen_pairs:
-                seen_pairs.add(pair_key)
-                validated_intents.append({
-                    "device_id": norm_cid,
-                    "action": norm_act,
-                    "brightness_pct": norm_params.get("brightness_pct"),
-                    "temperature_c": norm_params.get("temperature_c"),
-                    "fan_speed": norm_params.get("fan_speed"),
-                })
-
-    if not validated_intents:
-        return _deny_mutation_error(
-            session=session,
-            source=source,
-            category=f"invalid_{source}",
-            msg="Không xác định được thiết bị cần điều khiển ạ.",
-            status_code=400,
-            target="device",
-        )
-
-    action_phrases = [
-        format_device_action_vi(it["device_id"], it["action"]).lower()
-        for it in validated_intents
-    ]
-    raw_prompt = f"Mình sẽ {' và '.join(action_phrases)}, bạn đồng ý không?"
-    prompt_q = sanitize_spoken_vietnamese_text(raw_prompt) or raw_prompt
-    pending_payload: dict[str, Any] = {
-        "device_id": validated_intents[0]["device_id"],
-        "action": validated_intents[0]["action"],
-        "brightness_pct": validated_intents[0].get("brightness_pct"),
-        "temperature_c": validated_intents[0].get("temperature_c"),
-        "fan_speed": validated_intents[0].get("fan_speed"),
-        "intents": validated_intents,
-    }
-    staged = await prepare_pending_mutation(
-        engine=engine,
-        session=session,
-        source=source,
-        session_key=skey,
-        action_kind="set_device",
-        payload=pending_payload,
-        prompt_summary=prompt_q,
-        ttl_sec=ttl_sec,
-    )
-    staged["payload"]["executed"] = False
-    staged["payload"]["intents"] = validated_intents
-    staged["payload"]["results"] = []
-    return staged
+def reset_summary_vi(scope: str, *, clear_all_users: bool = False) -> str:
+    if scope == "factory":
+        return "khôi phục cài đặt gốc"
+    if scope == "devices":
+        return "đặt lại toàn bộ thiết bị"
+    target = {
+        "timers": "hẹn giờ và lịch",
+        "schedules": "hẹn giờ và lịch",
+        "custom_commands": "lệnh",
+        "rules": "luật tự động",
+        "links": "luật liên kết",
+        "all": "dữ liệu tùy chỉnh",
+    }[scope]
+    suffix = " của mọi người" if clear_all_users else ""
+    return f"xóa toàn bộ {target}{suffix}"
 
 
 async def prepare_pending_mutation(
@@ -1227,7 +1136,7 @@ async def prepare_pending_mutation(
     session_key: str = "",
     ttl_sec: float = PENDING_CONFIRM_TTL_SEC,
 ) -> dict[str, Any]:
-    """Store 20s server-side pending draft and return Step-1 confirmation question."""
+    """Store a server-side pending draft and return its confirmation question."""
     user_id, tier, user_name, _ = _session_actor(session)
     if tier >= 3 and action_kind != "set_device":
         return _deny_mutation_error(
@@ -1267,6 +1176,7 @@ async def prepare_pending_mutation(
         "payload": {
             "ok": True,
             "confirmed": False,
+            "executed": False,
             "requires_confirmation": True,
             "kind": "confirmation_required",
             "pending_id": pending["pending_id"],
@@ -1288,8 +1198,11 @@ async def execute_confirmed_mutation(
     source: str,
     action_kind: str,
     payload: dict[str, Any],
+    confirmed: bool = True,
 ) -> dict[str, Any]:
-    """Execute Step-2 validated mutation against SQLite + engine pools."""
+    """Apply an authorized mutation and report whether it followed a confirmation."""
+    if not confirmed and action_kind in _ASSISTANT_CONFIRMATION_REQUIRED:
+        raise ValueError("Thao tác này cần xác nhận.")
     user_id, tier, user_name, role = _session_actor(session)
     if tier >= 3 and action_kind != "set_device":
         return _deny_mutation_error(
@@ -1351,17 +1264,18 @@ async def execute_confirmed_mutation(
                     target="device",
                 )
             if len(exec_results) == 1:
-                spoken = str(exec_results[0].get("exact_spoken_reply") or "Đã thực hiện xong rồi ạ.")
+                spoken = str(exec_results[0].get("exact_spoken_reply") or "Đã thực hiện.")
             else:
-                spoken = f"Mình đã {' và '.join(spoken_parts)} rồi ạ."
+                spoken = f"Đã {' và '.join(spoken_parts)}."
             last_res = exec_results[-1]
             return {
                 "handled": True,
                 "status_code": 200,
                 "payload": {
                     "ok": True,
-                    "confirmed": True,
+                    "confirmed": bool(confirmed),
                     "executed": True,
+                    "requires_confirmation": False,
                     "kind": "device_set",
                     "device_id": last_res.get("device_id"),
                     "device_name": last_res.get("device_name"),
@@ -1398,14 +1312,15 @@ async def execute_confirmed_mutation(
                 status_code=int(res_set.get("status_code") or (403 if res_set.get("rbac_blocked") else 400)),
                 target=dev_id or "device",
             )
-        spoken = str(res_set.get("exact_spoken_reply") or "Đã thực hiện xong rồi ạ.")
+        spoken = str(res_set.get("exact_spoken_reply") or "Đã thực hiện.")
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
                 "executed": True,
+                "requires_confirmation": False,
                 "kind": "device_set",
                 "device_id": res_set.get("device_id"),
                 "device_name": res_set.get("device_name"),
@@ -1451,13 +1366,15 @@ async def execute_confirmed_mutation(
         append_audit_log("AUTOMATION", "scene_created", f"Lưu ngữ cảnh '{created['phrase']}'", user_name=user_name, tier=tier)
         await engine.emit({"type": "custom_command_created", "command": created})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        spoken = "Đã tạo lệnh tùy chỉnh."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "custom_command_created",
                 "scene": created,
                 "command": created,
@@ -1524,14 +1441,20 @@ async def execute_confirmed_mutation(
         append_audit_log("AUTOMATION", "scene_updated", f"Cập nhật ngữ cảnh '{scene['phrase']}'", user_name=user_name, tier=tier)
         await engine.emit({"type": "custom_command_updated", "command": scene})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        if bool(payload.get("only_toggle")):
+            spoken = f"Đã {'bật' if enabled else 'tắt'} lệnh '{scene['phrase']}'."
+        else:
+            spoken = "Đã cập nhật lệnh tùy chỉnh."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "custom_command_updated",
+                "enabled": bool(scene.get("enabled", True)),
                 "scene": scene,
                 "command": scene,
                 "scenes": snap.get("scenes", []),
@@ -1619,13 +1542,15 @@ async def execute_confirmed_mutation(
         append_audit_log("AUTOMATION", "rule_created", f"Tạo luật {rule['rule_id']} ({rule['label']})", user_name=user_name, tier=tier)
         await engine.emit({"type": "automation_rule_created", "rule": rule})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        spoken = "Đã tạo luật tự động."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "automation_rule_created",
                 "rule": rule,
                 "rules": snap.get("automation_rules", []),
@@ -1718,13 +1643,24 @@ async def execute_confirmed_mutation(
             append_audit_log("AUTOMATION", "schedule_created", f"Đặt lịch {sc['schedule_id']} ({sc['device_id']}:{sc['action']} lúc {sc['time_hhmm']})", user_name=user_name, tier=tier)
         await engine.emit({"type": "schedule_created", "schedules": created_list, "owner_user_id": user_id})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        acts_vi = " và ".join(format_device_action_vi(td, act).lower() for td in target_devs)
+        from backend.automation_engine import format_weekdays_vi
+
+        wd_str = format_weekdays_vi(weekdays) if weekdays else ""
+        if wd_str:
+            spoken = f"{wd_str[0].upper()}{wd_str[1:]} lúc {hhmm} sẽ {acts_vi}."
+        elif schedule_type == "daily":
+            spoken = f"Hằng ngày lúc {hhmm} sẽ {acts_vi}."
+        else:
+            spoken = f"{hhmm} sẽ {acts_vi}."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "schedule_created",
                 "schedule": created_list[0] if created_list else None,
                 "schedules": snap.get("schedules", []),
@@ -1840,13 +1776,16 @@ async def execute_confirmed_mutation(
         append_audit_log("AUTOMATION", "schedule_updated", f"Cập nhật lịch {sid}", user_name=user_name, tier=tier)
         await engine.emit({"type": "schedule_updated", "schedule": updated})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        upd_hhmm = str((updated or {}).get("time_hhmm") or payload.get("time_hhmm") or "").strip()
+        spoken = f"Đã cập nhật lịch lúc {upd_hhmm}." if upd_hhmm else "Đã cập nhật lịch."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "schedule_updated",
                 "schedule": updated,
                 "schedules": snap.get("schedules", []),
@@ -1874,8 +1813,14 @@ async def execute_confirmed_mutation(
         repeat = str(payload.get("repeat") or "once").strip() or "once"
         total_sec = hours * 3600.0 + minutes * 60.0 + seconds
         if total_sec <= 0:
-            seconds = 10.0
-            total_sec = 10.0
+            return _deny_mutation_error(
+                session=session,
+                source=source,
+                category="invalid_timer",
+                msg="Bạn muốn hẹn giờ sau bao lâu?",
+                status_code=400,
+                target="timers",
+            )
         for td in _expand_targets(dev):
             allowed_td, reason_td = engine.check_device_permission(td, actor_tier=tier, actor_user_id=user_id)
             if not allowed_td:
@@ -1931,13 +1876,18 @@ async def execute_confirmed_mutation(
             )
         append_audit_log("AUTOMATION", "timer_created", f"Tạo hẹn giờ {res_t.get('timer_id')} ({dev}:{act})", user_name=user_name, tier=tier)
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        spoken = str(
+            res_t.get("exact_spoken_reply")
+            or f"{format_duration_vi(total_sec)} nữa sẽ {format_device_action_vi(dev, act).lower()}."
+        )
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "timer_created",
                 "timer_id": res_t.get("timer_id"),
                 "timer": res_t,
@@ -2090,13 +2040,15 @@ async def execute_confirmed_mutation(
             )
         append_audit_log("AUTOMATION", "timer_updated", f"Cập nhật hẹn giờ {res_m.get('timer_id')}", user_name=user_name, tier=tier)
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        spoken = str(res_m.get("exact_spoken_reply") or "Đã cập nhật hẹn giờ.")
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "timer_updated",
                 "timer_id": res_m.get("timer_id"),
                 "timer": res_m,
@@ -2134,13 +2086,15 @@ async def execute_confirmed_mutation(
                 target=tid or dev,
             )
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        spoken = str(res_c.get("exact_spoken_reply") or res_c.get("message") or "Đã hủy hẹn giờ.")
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "deleted": True,
                 "timer_id": tid or None,
                 "kind": "timer_deleted",
@@ -2195,13 +2149,15 @@ async def execute_confirmed_mutation(
         engine.sync_automation_pools_from_sqlite(emit_snapshot=False)
         await engine.emit({"type": "schedule_deleted", "schedule_id": sid, "owner_user_id": deleted_owner, "deleted": deleted})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ." if deleted else "Không tìm thấy lịch phù hợp để xóa."
+        spoken = "Đã xóa lịch." if deleted else "Không tìm thấy lịch phù hợp để xóa."
         return {
             "handled": True,
             "status_code": 200 if deleted else 404,
             "payload": {
                 "ok": deleted > 0,
-                "confirmed": deleted > 0,
+                "confirmed": bool(confirmed and deleted > 0),
+                "executed": deleted > 0,
+                "requires_confirmation": False,
                 "deleted": deleted > 0,
                 "schedule_id": sid or None,
                 "kind": "schedule_deleted",
@@ -2254,13 +2210,15 @@ async def execute_confirmed_mutation(
         engine.sync_automation_pools_from_sqlite(emit_snapshot=False)
         await engine.emit({"type": "automation_rule_deleted", "rule_id": rid, "owner_user_id": deleted_owner, "deleted": deleted})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ." if deleted else "Không tìm thấy liên kết phù hợp để xóa."
+        spoken = "Đã xóa luật tự động." if deleted else "Không tìm thấy liên kết phù hợp để xóa."
         return {
             "handled": True,
             "status_code": 200 if deleted else 404,
             "payload": {
                 "ok": deleted > 0,
-                "confirmed": deleted > 0,
+                "confirmed": bool(confirmed and deleted > 0),
+                "executed": deleted > 0,
+                "requires_confirmation": False,
                 "deleted": deleted > 0,
                 "rule_id": rid or None,
                 "kind": "automation_rule_deleted",
@@ -2312,13 +2270,15 @@ async def execute_confirmed_mutation(
         engine.sync_automation_pools_from_sqlite(emit_snapshot=False)
         await engine.emit({"type": "custom_command_deleted", "command_id": cid, "owner_user_id": deleted_owner, "deleted": deleted})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ." if deleted else "Không tìm thấy lệnh tùy chỉnh phù hợp để xóa."
+        spoken = "Đã xóa lệnh tùy chỉnh." if deleted else "Không tìm thấy lệnh tùy chỉnh phù hợp để xóa."
         return {
             "handled": True,
             "status_code": 200 if deleted else 404,
             "payload": {
                 "ok": deleted > 0,
-                "confirmed": deleted > 0,
+                "confirmed": bool(confirmed and deleted > 0),
+                "executed": deleted > 0,
+                "requires_confirmation": False,
                 "deleted": deleted > 0,
                 "command_id": cid or None,
                 "kind": "custom_command_deleted",
@@ -2337,7 +2297,7 @@ async def execute_confirmed_mutation(
                 session=session,
                 source=source,
                 category="rbac_deny_cross_user_reset",
-                msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của người khác ạ.",
+                msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của người khác.",
                 status_code=403,
                 target=pool_kind,
             )
@@ -2371,13 +2331,25 @@ async def execute_confirmed_mutation(
             }
         )
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        pool_done_vi = {
+            "custom_commands": "Đã xóa toàn bộ lệnh.",
+            "rules": "Đã xóa toàn bộ lệnh.",
+            "commands": "Đã xóa toàn bộ lệnh.",
+            "links": "Đã xóa toàn bộ luật liên kết.",
+            "if_else": "Đã xóa toàn bộ luật liên kết.",
+            "timers": "Đã xóa toàn bộ hẹn giờ và lịch.",
+            "schedules": "Đã xóa toàn bộ hẹn giờ và lịch.",
+            "all": "Đã xóa toàn bộ dữ liệu tùy chỉnh.",
+        }
+        spoken = pool_done_vi.get(pool_kind, "Đã xóa dữ liệu.")
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "pool_reset_completed",
                 "pool_kind": pool_kind,
                 "removed": removed,
@@ -2393,7 +2365,7 @@ async def execute_confirmed_mutation(
                 session=session,
                 source=source,
                 category="rbac_deny_grant_link_perm",
-                msg="Chỉ chủ nhà cấp 1 mới được cấp hoặc thu hồi quyền liên kết ạ.",
+                msg="Chỉ chủ nhà cấp 1 mới được cấp hoặc thu hồi quyền liên kết.",
                 status_code=403,
                 target=str(payload.get("target_user_id") or ""),
             )
@@ -2427,13 +2399,19 @@ async def execute_confirmed_mutation(
         )
         await engine.emit({"type": "member_permission_updated", "member": res_u})
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = "Đã xác nhận. Xong rồi ạ."
+        spoken = (
+            f"Đã cấp quyền tạo liên kết cho {t_name}."
+            if allowed
+            else f"Đã thu hồi quyền tạo liên kết của {t_name}."
+        )
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
+                "executed": True,
+                "requires_confirmation": False,
                 "kind": "member_permission_updated",
                 **res_u,
                 "member": res_u,
@@ -2543,8 +2521,9 @@ async def execute_confirmed_mutation(
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
                 "executed": True,
+                "requires_confirmation": False,
                 "kind": "devices_reset",
                 "results": reset_results,
                 "reply": spoken,
@@ -2559,7 +2538,7 @@ async def execute_confirmed_mutation(
                 session=session,
                 source=source,
                 category="rbac_deny_factory_reset",
-                msg="Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc ạ.",
+                msg="Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc.",
                 status_code=403,
                 target="factory_reset",
             )
@@ -2567,15 +2546,25 @@ async def execute_confirmed_mutation(
             res_rst = await engine.factory_reset(scope="all", bypass_rbac=True)
         else:
             res_rst = await engine.confirm_factory_reset(confirmed=True)
+        if not res_rst.get("ok"):
+            return _deny_mutation_error(
+                session=session,
+                source=source,
+                category="factory_reset_failed",
+                msg=str(res_rst.get("error") or "Không thể khôi phục cài đặt gốc."),
+                status_code=403 if res_rst.get("rbac_blocked") else 400,
+                target="factory_reset",
+            )
         snap = engine.get_snapshot(session=session, sync=False)
-        spoken = str(res_rst.get("exact_spoken_reply") or "Đã xác nhận. Đã khôi phục cài đặt gốc toàn hệ thống.")
+        spoken = "Đã khôi phục cài đặt gốc."
         return {
             "handled": True,
             "status_code": 200,
             "payload": {
                 "ok": True,
-                "confirmed": True,
+                "confirmed": bool(confirmed),
                 "executed": True,
+                "requires_confirmation": False,
                 "kind": "factory_reset",
                 "reply": spoken,
                 "exact_spoken_reply": spoken,
@@ -2599,6 +2588,7 @@ async def execute_confirmed_mutation(
             source=source,
             action_kind=action_kind,
             payload=payload,
+            confirmed=confirmed,
         )
         if ext_res is not None:
             return ext_res
@@ -2609,8 +2599,8 @@ async def execute_confirmed_mutation(
         "payload": {
             "ok": False,
             "error": f"Loại thao tác chưa được hỗ trợ: {action_kind}",
-            "reply": "Không thể xác nhận thao tác này ạ.",
-            "exact_spoken_reply": "Không thể xác nhận thao tác này ạ.",
+            "reply": "Không thể xác nhận thao tác này.",
+            "exact_spoken_reply": "Không thể xác nhận thao tác này.",
         },
     }
 
@@ -2623,7 +2613,7 @@ async def handle_confirmation_reply(
     source: str,
     session_key: str = "",
 ) -> dict[str, Any] | None:
-    """Resolve Step-2 confirmation ('xác nhận'/'đúng'/'ừ'/'ok'/'chốt đi' vs 'không'/'hủy'/>20s TTL)."""
+    """Resolve one pending confirmation for this session."""
     user_id, tier, _, _ = _session_actor(session)
     skey = session_key or _resolve_session_key(session, source)
     pending, was_expired = get_pending_confirmation(owner_user_id=user_id, session_key=skey)
@@ -2750,8 +2740,7 @@ async def handle_pending_interruption_if_any(
             new_status="cancelled",
         )
         return None
-    q = str(pending.get("prompt_question") or "Xác nhận thao tác đang chờ?").strip()
-    spoken = f"Đang chờ xác nhận: {q} Bạn nói đồng ý hoặc hủy nhé."
+    spoken = str(pending.get("prompt_question") or "Nói 'có' để xác nhận hoặc 'hủy' để bỏ qua.").strip()
     return {
         "handled": True,
         "status_code": 200,
@@ -2813,7 +2802,7 @@ def _resolve_query_owner_scope(
     if target_query:
         resolved = resolve_target_user_by_query(target_query)
         if resolved is None:
-            return None, f"Không tìm thấy thành viên '{target_query}' trong hệ thống ạ."
+            return None, f"Không tìm thấy thành viên '{target_query}' trong hệ thống."
         return str(resolved["user_id"]), None
     return (None if include_all_default else user_id), None
 
@@ -2833,10 +2822,10 @@ def format_pool_items_summary(
     if pool_kind == "members":
         members = list_household_members(include_inactive=False)
         if tier >= 2:
-            spoken = f"Bạn đang đăng nhập tài khoản {user_name} (cấp {tier}). Tài khoản cấp {tier} chỉ xem thông tin của chính mình ạ."
+            spoken = f"Bạn đang đăng nhập tài khoản {user_name} (cấp {tier}). Tài khoản cấp {tier} chỉ xem thông tin của chính mình."
             return True, 200, spoken, {"members": [{"user_id": user_id, "display_name": user_name, "tier": tier}]}
         if not members:
-            return True, 200, "Hiện chưa có thành viên nào trong hệ thống ạ.", {"members": []}
+            return True, 200, "Hiện chưa có thành viên nào trong hệ thống.", {"members": []}
         parts = [f"{m.get('display_name') or m.get('full_name') or m['user_id']} (cấp {m['tier']})" for m in members]
         spoken = f"Nhà có {len(members)} thành viên: {', '.join(parts)}."
         return True, 200, spoken, {"members": members}
@@ -2868,7 +2857,7 @@ def format_pool_items_summary(
             own = str(sc.get("owner_name") or sc.get("owner_user_id") or "")
             items.append(f"{act_txt} lúc {sc['time_hhmm']}{rep}" + (f" của {own}" if tier == 1 else ""))
         if not items:
-            spoken = "Hiện chưa có hẹn giờ hoặc lịch hẹn nào ạ."
+            spoken = "Hiện chưa có hẹn giờ hoặc lịch hẹn nào."
         else:
             prefix = f"Hiện có {len(items)} hẹn giờ" if tier == 1 else f"Bạn có {len(items)} hẹn giờ"
             spoken = f"{prefix}: {'; '.join(items)}."
@@ -2879,7 +2868,7 @@ def format_pool_items_summary(
         if tier >= 2:
             cmds = [c for c in cmds if str(c.get("owner_user_id") or "") == user_id]
         if not cmds:
-            spoken = "Hiện chưa có lệnh custom nào ạ."
+            spoken = "Hiện chưa có lệnh custom nào."
             return True, 200, spoken, {"custom_commands": []}
         items = []
         for c in cmds:
@@ -2897,7 +2886,7 @@ def format_pool_items_summary(
         if tier >= 2:
             rules = [r for r in rules if str(r.get("owner_user_id") or "") == user_id]
         if not rules:
-            spoken = "Hiện chưa có liên kết thiết bị nào ạ."
+            spoken = "Hiện chưa có liên kết thiết bị nào."
             return True, 200, spoken, {"automation_rules": []}
         items = []
         for r in rules:
@@ -2910,7 +2899,7 @@ def format_pool_items_summary(
         spoken = f"{prefix}: {'; '.join(items)}."
         return True, 200, spoken, {"automation_rules": rules}
 
-    return False, 400, "Loại truy vấn chưa được hỗ trợ ạ.", {}
+    return False, 400, "Loại truy vấn chưa được hỗ trợ.", {}
 
 
 def answer_pool_or_member_query(
@@ -3063,6 +3052,13 @@ def _detect_scoped_reset_intent(raw_text: str) -> tuple[str, bool, str | None] |
         norm,
     ).strip()
     polite_infix = r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em)\s+)?"
+    if re.fullmatch(
+        rf"(?:xoa|don|reset)(?:\s+(?:bo|sach|het|toan\s+bo|tat\s+ca))?\s+{polite_infix}"
+        r"du\s+lieu(?:\s+tuy\s+chinh)?(?:\s+cua\s+.+)?",
+        norm_no_lead,
+    ):
+        clear_all, target_q = _extract_target_member_scope(raw_clean)
+        return "all", clear_all, target_q
     has_reset = bool(
         re.match(
             rf"^(?:reset|ri\s+set|dat\s+lai|thiet\s+lap\s+lai|khoi\s+tao\s+lai)\b|"
@@ -3115,7 +3111,7 @@ _STEP4_ACTION_VERB_START_RE = (
     r"bat|tat|mo|dong|khoa|ngat|dung|ngung|cup|tuoi|doc|xem|kiem\s+tra)"
 )
 _STEP4_IMPLICIT_BLOCKED_PREFIX_RE = re.compile(
-    r"^(?:khi|neu|he|cu|tu\s+gio|hen\s+gio|dat\s+lich|sua\s+lich|doi\s+lich|cap\s+nhat\s+lich|"
+    r"^(?:khi|neu|he|cu|tu\s+gio|day|huong\s+dan|hen\s+gio|dat\s+lich|sua\s+lich|doi\s+lich|cap\s+nhat\s+lich|"
     r"doi\s+hen\s+gio|sua\s+hen\s+gio|xoa|huy|reset|ri\s+set|dat\s+lai|thiet\s+lap\s+lai|khoi\s+phuc|"
     r"hoi\s+phuc|cap\s+quyen|thu\s+hoi|xem|kiem\s+tra|trang\s+thai)\b"
 )
@@ -3159,44 +3155,60 @@ def _parse_custom_command_create_or_edit(
     has_unsupported = bool(_UNSUPPORTED_DEVICE_RE.search(f" {norm_full} "))
 
     def _clean_custom_phrase(p: str) -> str:
-        c = p.strip(" '\".,:")
-        c = re.sub(r"^(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?|goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+", "", c, flags=re.IGNORECASE).strip(" '\".,:")
-        c = re.sub(r"[,;:\s]+(?:nội\s+dung|noi\s+dung)$", "", c, flags=re.IGNORECASE).strip(" '\".,:")
-        c = re.sub(r"^(?:khẩu\s+lệnh|câu\s+lệnh|lệnh|câu|chế\s+độ|bí\s+danh|khau\s+lenh|cau\s+lenh|lenh|cau|che\s+do|bi\s+danh)\s+", "", c, flags=re.IGNORECASE).strip(" '\".,:")
+        c = p.strip(" '\"“”‘’.,:")
+        c = re.sub(
+            r"^(?:dạy(?:\s+(?:tôi|mình|em|anh|chị|bạn))?\s+|day(?:\s+(?:toi|minh|em|anh|chi|ban))?\s+)",
+            "",
+            c,
+            flags=re.IGNORECASE,
+        ).strip(" '\"“”‘’.,:")
+        c = re.sub(r"^(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?|goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+", "", c, flags=re.IGNORECASE).strip(" '\"“”‘’.,:")
+        c = re.sub(r"[,;:\s]+(?:nội\s+dung|noi\s+dung)$", "", c, flags=re.IGNORECASE).strip(" '\"“”‘’.,:")
+        c = re.sub(r"^(?:khẩu\s+lệnh|câu\s+lệnh|lệnh|câu|chế\s+độ|bí\s+danh|khau\s+lenh|cau\s+lenh|lenh|cau|che\s+do|bi\s+danh)\s+", "", c, flags=re.IGNORECASE).strip(" '\"“”‘’.,:")
         return c
 
     # Branch 1: Explicit compositional macro-creation / edit grammar (preserves HTTP 400 on invalid/unsupported steps)
     m_strict = re.match(
-        r"^(?P<verb>tạo|thêm|đặt|lưu|gán|cài|thiết\s+lập|đăng\s+ký|ghi\s+nhớ|nhớ|chỉnh\s+sửa|sửa|cập\s+nhật|đổi)\s+"
+        r"^(?P<verb>tạo|thêm|đặt|lưu|gán|cài|dạy|hướng\s+dẫn|thiết\s+lập|đăng\s+ký|ghi\s+nhớ|nhớ|chỉnh\s+sửa|sửa|cập\s+nhật|đổi)\s+"
         r"(?:(?:giúp|giùm|dùm|hộ|cho)\s+(?:tôi|mình|anh|chị|em|bạn)\s+)?"
         r"(?:một\s+)?"
         r"(?:khẩu\s+lệnh|câu\s+lệnh|lệnh(?:\s+(?:mới|riêng|tắt|tùy\s+chỉnh|custom|giọng\s+nói))?|"
         r"câu|ngữ\s+cảnh|kịch\s+bản|scene|chế\s+độ|bí\s+danh|phím\s+tắt(?:\s+giọng\s+nói)?)"
         r"(?:\s+mới|\s+moi)?\s+"
         r"(?:(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?)\s+)?"
-        r"(?:'([^']+)'|\"([^\"]+)\"|(.+?))\s+"
+        r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s+"
         r"(?:(?:,\s*)?nội\s+dung\s+là|cho\s+thao\s+tác|thành\s+lệnh|để|là|gồm|bao\s+gồm|sẽ|thành|như\s+sau|:|=|->)\s+(.+)$",
         raw_s,
         flags=re.IGNORECASE,
     )
     if not m_strict:
         m_strict = re.match(
-            r"^(?P<verb>tao|them|dat|luu|gan|cai|thiet\s+lap|dang\s+ky|ghi\s+nho|nho|chinh\s+sua|sua|cap\s+nhat|doi)\s+"
+            r"^(?P<verb>tao|them|dat|luu|gan|cai|day|huong\s+dan|thiet\s+lap|dang\s+ky|ghi\s+nho|nho|chinh\s+sua|sua|cap\s+nhat|doi)\s+"
             r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em|ban)\s+)?"
             r"(?:mot\s+)?"
             r"(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:moi|rieng|tat|tuy\s+chinh|custom|giong\s+noi))?|"
             r"cau|ngu\s+canh|kich\s+ban|scene|che\s+do|bi\s+danh|phim\s+tat(?:\s+giong\s+noi)?)"
             r"(?:\s+moi)?\s+"
             r"(?:(?:goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+)?"
-            r"(?:'([^']+)'|\"([^\"]+)\"|(.+?))\s+"
+            r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s+"
             r"(?:(?:,\s*)?noi\s+dung\s+la|cho\s+thao\s+tac|thanh\s+lenh|de|la|gom|bao\s+gom|se|thanh|nhu\s+sau|:|=|->)\s+(.+)$",
             strip_accents(raw_s),
             flags=re.IGNORECASE,
         )
     if m_strict:
         verb_norm = normalize_phrase(m_strict.group("verb") or "")
-        phrase = _clean_custom_phrase(m_strict.group(2) or m_strict.group(3) or m_strict.group(4) or "")
-        steps_text = (m_strict.group(5) or "").strip()
+        quoted_phrase = (
+            m_strict.group(2)
+            or m_strict.group(3)
+            or m_strict.group(4)
+            or m_strict.group(5)
+            or ""
+        )
+        if quoted_phrase:
+            phrase = quoted_phrase.strip(" '\"“”‘’.,:")
+        else:
+            phrase = _clean_custom_phrase(m_strict.group(6) or "")
+        steps_text = (m_strict.group(7) or "").strip()
         if phrase and not _has_clock_or_timer_marker(phrase, reject_any_digit=False):
             # Guard against conditional cue prefixes inside the macro name
             if re.match(r"^(?:cu|khi|neu|he)\s+", normalize_phrase(phrase)):
@@ -3207,6 +3219,63 @@ def _parse_custom_command_create_or_edit(
                 steps = parse_multi_steps_from_text(steps_text)
             is_edit = verb_norm in ("sua", "chinh sua", "cap nhat", "doi")
             return phrase, steps, is_edit, True
+
+    # Branch 1b: Spoken-trigger macro teaching ("Từ giờ khi tôi nói <phrase> thì <steps>", "Khi tôi nói <phrase> thì <steps>")
+    m_spoken_teach = re.match(
+        r"^(?:(?:từ\s+(?:bây\s+)?giờ|sau\s+này|mỗi\s+(?:lần|khi))\s*,?\s*)?"
+        r"(?:khi|nếu|hễ|cứ|lúc)\s+"
+        r"(?:(?:tôi|mình|em|anh|chị|người\s+dùng)\s+)?"
+        r"(?:nói|bảo|gọi|đọc|hô|ra\s+lệnh)\s+"
+        r"(?:(?:câu|khẩu\s+lệnh|câu\s+lệnh|lệnh)\s+)?"
+        r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s*"
+        r"(?:,\s*)?(?:thì|là|->|:)\s+"
+        r"(?:(?:hãy|tự\s+động|giúp\s+(?:tôi|mình)|sẽ)\s+)?(.+)$",
+        raw_s,
+        flags=re.IGNORECASE,
+    )
+    if not m_spoken_teach:
+        m_spoken_teach = re.match(
+            r"^(?:(?:tu\s+(?:bay\s+)?gio|sau\s+nay|moi\s+(?:lan|khi))\s*,?\s*)?"
+            r"(?:khi|neu|he|cu|luc)\s+"
+            r"(?:(?:toi|minh|em|anh|chi|nguoi\s+dung)\s+)?"
+            r"(?:noi|bao|goi|doc|ho|ra\s+lenh)\s+"
+            r"(?:(?:cau|khau\s+lenh|cau\s+lenh|lenh)\s+)?"
+            r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s*"
+            r"(?:,\s*)?(?:thi|la|->|:)\s+"
+            r"(?:(?:hay|tu\s+dong|giup\s+(?:toi|minh)|se)\s+)?(.+)$",
+            strip_accents(raw_s),
+            flags=re.IGNORECASE,
+        )
+    if m_spoken_teach:
+        raw_phrase_sp = (
+            m_spoken_teach.group(1)
+            or m_spoken_teach.group(2)
+            or m_spoken_teach.group(3)
+            or m_spoken_teach.group(4)
+            or m_spoken_teach.group(5)
+            or ""
+        )
+        # Preserve original "chế độ ..." phrase when user explicitly says "khi tôi nói chế độ đi ngủ thì ..."
+        phrase_sp = raw_phrase_sp.strip(" '\"“”‘’.,:")
+        phrase_sp = re.sub(
+            r"^(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?|goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+",
+            "",
+            phrase_sp,
+            flags=re.IGNORECASE,
+        ).strip(" '\"“”‘’.,:")
+        steps_text_sp = re.sub(
+            r"\s+(?:nhé|nha|nhá|ạ|đi|giúp\s+(?:tôi|mình)|hộ\s+(?:tôi|mình)|nhe|nha|a|di)[.!?]*$",
+            "",
+            (m_spoken_teach.group(6) or "").strip(),
+            flags=re.IGNORECASE,
+        ).strip()
+        if phrase_sp and not _has_clock_or_timer_marker(phrase_sp, reject_any_digit=False):
+            if _UNSUPPORTED_DEVICE_RE.search(f" {normalize_phrase(steps_text_sp)} "):
+                steps_sp = []
+            else:
+                steps_sp = parse_multi_steps_from_text(steps_text_sp)
+            if steps_sp:
+                return phrase_sp, steps_sp, False, True
 
     # Non-strict branch never accepts unsupported devices or clock/timer/rule markers
     if has_unsupported or _STEP4_IMPLICIT_BLOCKED_PREFIX_RE.search(norm_full) or " thi " in f" {norm_full} ":
@@ -3238,6 +3307,34 @@ def _parse_custom_command_create_or_edit(
                         return phrase, steps, is_edit, False
 
     return None
+
+
+async def execute_immediate_mutation(
+    *,
+    engine: Any,
+    session: Any,
+    source: str,
+    session_key: str = "",
+    action_kind: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Cancel a superseded prompt before applying a routine assistant command."""
+    await handle_pending_interruption_if_any(
+        raw_text=action_kind,
+        engine=engine,
+        session=session,
+        source=source,
+        session_key=session_key,
+        is_new_valid_intent=True,
+    )
+    return await execute_confirmed_mutation(
+        engine=engine,
+        session=session,
+        source=source,
+        action_kind=action_kind,
+        payload=payload,
+        confirmed=False,
+    )
 
 
 async def process_automation_nlu_command(
@@ -3302,7 +3399,7 @@ async def process_automation_nlu_command(
                 session=session,
                 source=source,
                 category="rbac_deny_grant_link_perm",
-                msg="Chỉ chủ nhà cấp 1 mới được cấp hoặc thu hồi quyền liên kết ạ.",
+                msg="Chỉ chủ nhà cấp 1 mới được cấp hoặc thu hồi quyền liên kết.",
                 status_code=403,
                 target="link_permission",
             )
@@ -3313,12 +3410,12 @@ async def process_automation_nlu_command(
                 "status_code": 404,
                 "payload": {
                     "ok": False,
-                    "error": f"Không tìm thấy thành viên '{target_name}' ạ.",
-                    "reply": f"Không tìm thấy thành viên '{target_name}' ạ.",
-                    "exact_spoken_reply": f"Không tìm thấy thành viên '{target_name}' ạ.",
+                    "error": f"Không tìm thấy thành viên '{target_name}'.",
+                    "reply": f"Không tìm thấy thành viên '{target_name}'.",
+                    "exact_spoken_reply": f"Không tìm thấy thành viên '{target_name}'.",
                 },
             }
-        verb_txt = "Cấp quyền tạo liên kết cho" if allowed_flag else "Thu hồi quyền tạo liên kết của"
+        verb_txt = "cấp quyền tạo liên kết cho" if allowed_flag else "thu hồi quyền tạo liên kết của"
         return await prepare_pending_mutation(
             engine=engine,
             session=session,
@@ -3392,7 +3489,7 @@ async def process_automation_nlu_command(
             session_key=skey,
             action_kind="reset_devices",
             payload={"scope": "devices"},
-            prompt_summary="Đặt lại trạng thái các thiết bị về mặc định",
+            prompt_summary="đặt lại toàn bộ thiết bị",
         )
 
     if not is_non_destructive_save_or_status and not has_keep_settings and "he thong tuoi" not in norm and re.search(
@@ -3422,7 +3519,7 @@ async def process_automation_nlu_command(
                 session=session,
                 source=source,
                 category="rbac_deny_factory_reset",
-                msg="Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc ạ.",
+                msg="Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc.",
                 status_code=403,
                 target="factory_reset",
             )
@@ -3433,7 +3530,7 @@ async def process_automation_nlu_command(
             session_key=skey,
             action_kind="factory_reset",
             payload={"confirmed_via": source},
-            prompt_summary="Khôi phục cài đặt gốc toàn hệ thống",
+            prompt_summary="khôi phục cài đặt gốc",
         )
 
     reset_intent = None if is_non_destructive_save_or_status else _detect_scoped_reset_intent(raw)
@@ -3456,7 +3553,7 @@ async def process_automation_nlu_command(
                     session=session,
                     source=source,
                     category=f"rbac_deny_reset_all_{pool_kind}",
-                    msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của mọi người ạ.",
+                    msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của mọi người.",
                     status_code=403,
                     target=pool_kind,
                 )
@@ -3469,9 +3566,9 @@ async def process_automation_nlu_command(
                     "status_code": 404,
                     "payload": {
                         "ok": False,
-                        "error": f"Không tìm thấy thành viên '{target_q}' ạ.",
-                        "reply": f"Không tìm thấy thành viên '{target_q}' ạ.",
-                        "exact_spoken_reply": f"Không tìm thấy thành viên '{target_q}' ạ.",
+                        "error": f"Không tìm thấy thành viên '{target_q}'.",
+                        "reply": f"Không tìm thấy thành viên '{target_q}'.",
+                        "exact_spoken_reply": f"Không tìm thấy thành viên '{target_q}'.",
                     },
                 }
             if tier != 1 and resolved["user_id"] != user_id:
@@ -3479,19 +3576,14 @@ async def process_automation_nlu_command(
                     session=session,
                     source=source,
                     category=f"rbac_deny_cross_reset_{pool_kind}",
-                    msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của người khác ạ.",
+                    msg="Chỉ chủ nhà cấp 1 mới được reset dữ liệu của người khác.",
                     status_code=403,
                     target=str(resolved["user_id"]),
                 )
             target_uid = str(resolved["user_id"])
             target_label = f"của {resolved['display_name']}"
 
-        pool_vi = {
-            "custom_commands": "Reset lệnh custom",
-            "links": "Reset liên kết thiết bị",
-            "timers": "Xóa toàn bộ hẹn giờ và lịch hẹn",
-            "all": "Reset toàn bộ dữ liệu tùy chỉnh",
-        }.get(pool_kind, "Reset dữ liệu")
+        owner_suffix = "" if target_label == "của bạn" else f" {target_label}"
         return await prepare_pending_mutation(
             engine=engine,
             session=session,
@@ -3504,7 +3596,7 @@ async def process_automation_nlu_command(
                 "clear_all": clear_all,
                 "target_display_name": target_label,
             },
-            prompt_summary=f"{pool_vi} {target_label}",
+            prompt_summary=f"{reset_summary_vi(pool_kind)}{owner_suffix}",
         )
 
     # ------------------------------------------------------------------
@@ -3547,7 +3639,6 @@ async def process_automation_nlu_command(
                     status_code=403,
                     target="custom_commands",
                 )
-            steps_summary = ", ".join(format_device_action_vi(st["device_id"], st["action"]) for st in steps)
 
             existing_match = None
             if is_edit_custom:
@@ -3577,24 +3668,41 @@ async def process_automation_nlu_command(
 
             if existing_match is not None:
                 clean_phrase = existing_match["phrase"]
-                return await prepare_pending_mutation(
+                return await execute_immediate_mutation(
                     engine=engine,
                     session=session,
                     source=source,
                     session_key=skey,
                     action_kind="update_custom_command",
                     payload={"command_id": existing_match["command_id"], "phrase": clean_phrase, "steps": steps},
-                    prompt_summary=f"Cập nhật lệnh '{clean_phrase}' gồm {steps_summary}",
                 )
 
-            return await prepare_pending_mutation(
+            existing_dup = find_custom_command_by_norm(
+                phrase,
+                owner_user_id=user_id,
+                include_disabled=True,
+            )
+            if existing_dup is not None:
+                staged_dup = await prepare_pending_mutation(
+                    engine=engine,
+                    session=session,
+                    source=source,
+                    session_key=skey,
+                    action_kind="create_custom_command",
+                    payload={"phrase": phrase, "steps": steps, "overwrite": True},
+                    prompt_summary=f"Lệnh '{existing_dup['phrase']}' đã tồn tại, bạn muốn ghi đè không",
+                )
+                staged_dup["payload"]["duplicate"] = True
+                staged_dup["payload"]["existing_command"] = existing_dup
+                return staged_dup
+
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
                 session_key=skey,
                 action_kind="create_custom_command",
                 payload={"phrase": phrase, "steps": steps},
-                prompt_summary=f"Tạo lệnh '{phrase}' gồm {steps_summary}",
             )
 
     # ------------------------------------------------------------------
@@ -3690,14 +3798,13 @@ async def process_automation_nlu_command(
                 upd_payload["device_id"] = new_dev
             if new_act and new_act in ACTION_TO_STATE:
                 upd_payload["action"] = new_act
-            return await prepare_pending_mutation(
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
                 session_key=skey,
                 action_kind="update_schedule",
                 payload=upd_payload,
-                prompt_summary=f"Đổi lịch {target_sc['time_hhmm']} thành {eff_hhmm}",
             )
 
     m_mod_timer = re.match(
@@ -3743,10 +3850,8 @@ async def process_automation_nlu_command(
                     status_code=409,
                     target="timers",
                 )
-            sec_i = max(1, int(round(total_sec)))
             dev_target = dev_mod or (str(target_tm.get("device_id") or "all_devices") if target_tm else "all_devices")
-            dev_name = DEFAULT_DEVICES.get(dev_target, {}).get("name", "thiết bị").lower()
-            return await prepare_pending_mutation(
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
@@ -3758,7 +3863,6 @@ async def process_automation_nlu_command(
                     "new_action": act_mod or "",
                     "seconds": total_sec,
                 },
-                prompt_summary=f"Đổi hẹn giờ {dev_name} thành {format_duration_vi(sec_i)}",
             )
 
     # ------------------------------------------------------------------
@@ -3926,16 +4030,7 @@ async def process_automation_nlu_command(
                     target=w_dev,
                 )
 
-            w_label = (
-                format_sensor_trigger_vi(w_dev, w_state, threshold_op=th_op, threshold_value=th_val)
-                if is_sensor_when
-                else format_device_action_vi(w_dev, w_act or "turn_on").lower()
-            )
-            t_label = format_device_action_vi(t_dev, t_act).lower()
-            prompt_desc = f"Tạo liên kết khi {w_label} thì {t_label}"
-            if e_dev:
-                prompt_desc += f", ngược lại {format_device_action_vi(e_dev, e_act).lower()}"
-            return await prepare_pending_mutation(
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
@@ -3951,7 +4046,82 @@ async def process_automation_nlu_command(
                     "else_device_id": e_dev,
                     "else_action": e_act,
                 },
-                prompt_summary=prompt_desc,
+            )
+
+    # ------------------------------------------------------------------
+    # STEP 5b. TOGGLE CUSTOM COMMAND ENABLED/DISABLED ("tắt lệnh X", "bật lại lệnh X")
+    # ------------------------------------------------------------------
+    norm_tog_cmd = re.sub(
+        r"^(?:(?:toi|minh|em)\s+muon\s+|giup\s+(?:toi|minh|anh|chi|em)\s+|ban\s+|hay\s+|xin\s+|vui\s+long\s+|lam\s+on\s+)+",
+        "",
+        norm,
+    ).strip()
+    m_cmd_off = re.match(
+        r"^(?:tam\s+tat|tam\s+dung|tam\s+ngung|vo\s+hieu\s+hoa|tat)\s+"
+        r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em)\s+)?"
+        r"(?:(?:cai|mot)\s+)?"
+        r"(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:rieng|tat|tuy\s+chinh|custom|giong\s+noi|da\s+luu))?|"
+        r"phim\s+tat(?:\s+giong\s+noi)?|ngu\s+canh|scene|kich\s+ban|bi\s+danh)\s+"
+        r"(?:(?:goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+)?(.+)$",
+        norm_tog_cmd,
+    )
+    m_cmd_on = re.match(
+        r"^(?:bat\s+lai|kich\s+hoat\s+lai|mo\s+lai|cho\s+chay\s+lai|bat)\s+"
+        r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em)\s+)?"
+        r"(?:(?:cai|mot)\s+)?"
+        r"(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:rieng|tat|tuy\s+chinh|custom|giong\s+noi|da\s+luu))?|"
+        r"phim\s+tat(?:\s+giong\s+noi)?|ngu\s+canh|scene|kich\s+ban|bi\s+danh)\s+"
+        r"(?:(?:goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+)?(.+)$",
+        norm_tog_cmd,
+    )
+    if m_cmd_off or m_cmd_on:
+        if tier >= 3:
+            return _deny_mutation_error(
+                session=session,
+                source=source,
+                category="rbac_deny_toggle_custom_command",
+                msg=GUEST_ONLY_TOGGLE_MSG_VI,
+                status_code=403,
+                target="custom_commands",
+            )
+        en_target = bool(m_cmd_on)
+        tail_tog = (m_cmd_on.group(1) if m_cmd_on else m_cmd_off.group(1)).strip(" '\".,:")  # type: ignore[union-attr]
+        tail_tog = re.sub(
+            r"\s+(?:giup\s+(?:minh|toi|anh|chi|em)|cho\s+(?:minh|toi|anh|chi|em)|ho\s+(?:minh|toi|anh|chi|em)|(?:gium|dum)(?:\s+(?:minh|toi|tui|em))?|di|luon|ngay|nhe|nha|a)+$",
+            "",
+            tail_tog,
+        ).strip(" '\".,:")
+        owner_scope_t = None if tier == 1 else user_id
+        existing_cmds_t = list_custom_commands(include_disabled=True, owner_user_id=owner_scope_t)
+        matched_tog = None
+        if tail_tog:
+            for cmd in existing_cmds_t:
+                c_norm = str(cmd.get("phrase_norm") or normalize_phrase(str(cmd.get("phrase") or ""))).strip()
+                if c_norm == tail_tog or c_norm in tail_tog or tail_tog in c_norm:
+                    matched_tog = cmd
+                    break
+            if matched_tog is None:
+                best_sc = 0.0
+                for cmd in existing_cmds_t:
+                    c_norm = str(cmd.get("phrase_norm") or normalize_phrase(str(cmd.get("phrase") or ""))).strip()
+                    sc = _fuzzy_ratio(tail_tog, c_norm)
+                    if sc >= 72.0 and sc > best_sc:
+                        best_sc = sc
+                        matched_tog = cmd
+        if matched_tog is not None:
+            return await execute_immediate_mutation(
+                engine=engine,
+                session=session,
+                source=source,
+                session_key=skey,
+                action_kind="update_custom_command",
+                payload={
+                    "command_id": matched_tog["command_id"],
+                    "phrase": matched_tog["phrase"],
+                    "steps": matched_tog["steps"],
+                    "enabled": en_target,
+                    "only_toggle": True,
+                },
             )
 
     # ------------------------------------------------------------------
@@ -3990,44 +4160,34 @@ async def process_automation_nlu_command(
         if "hen gio" in norm_del:
             dev, _ = parse_single_device_and_action(raw)
             dev_target = dev or "all_devices"
-            dev_label = DEFAULT_DEVICES.get(dev_target, {}).get("name", dev_target)
-            return await prepare_pending_mutation(
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
                 session_key=skey,
                 action_kind="delete_timer",
                 payload={"device_id": dev_target},
-                prompt_summary=f"Hủy hẹn giờ {dev_label}" if dev else "Hủy hẹn giờ hiện tại",
             )
         if "lich" in norm_del:
             dev, _ = parse_single_device_and_action(raw)
             hhmm, _, _ = _parse_clock_hhmm_vi(raw)
-            desc = "Xóa lịch hẹn"
-            if dev:
-                desc += f" {DEFAULT_DEVICES.get(dev, {}).get('name', dev)}"
-            if hhmm:
-                desc += f" lúc {hhmm}"
-            return await prepare_pending_mutation(
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
                 session_key=skey,
                 action_kind="delete_schedule",
                 payload={"device_id": dev, "time_hhmm": hhmm},
-                prompt_summary=desc,
             )
         if any(k in norm_del for k in ("luat", "quy tac", "lien ket")):
             dev, _ = parse_single_device_and_action(raw)
-            desc = "Xóa liên kết" + (f" liên quan tới {DEFAULT_DEVICES.get(dev, {}).get('name', dev)}" if dev else "")
-            return await prepare_pending_mutation(
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
                 session_key=skey,
                 action_kind="delete_automation_rule",
                 payload={"device_id": dev},
-                prompt_summary=desc,
             )
         if any(k in norm_del for k in ("lenh", "khau lenh", "cau lenh", "phim tat", "ngu canh", "scene", "kich ban", "bi danh")):
             phrase_clean = re.sub(
@@ -4065,15 +4225,13 @@ async def process_automation_nlu_command(
             del_payload: dict[str, Any] = {"phrase": matched_del["phrase"] if matched_del else (phrase_clean or norm_del)}
             if matched_del is not None:
                 del_payload["command_id"] = matched_del["command_id"]
-            del_label = matched_del["phrase"] if matched_del else (phrase_clean or raw)
-            return await prepare_pending_mutation(
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
                 session_key=skey,
                 action_kind="delete_custom_command",
                 payload=del_payload,
-                prompt_summary=f"Xóa lệnh '{del_label}'",
             )
 
     # ------------------------------------------------------------------
@@ -4207,9 +4365,7 @@ async def process_automation_nlu_command(
                     status_code=409,
                     target="schedules",
                 )
-            rep_txt = "hằng ngày " if is_daily else ""
-            acts_txt = ", ".join(format_device_action_vi(td, act) for td in target_devs)
-            return await prepare_pending_mutation(
+            return await execute_immediate_mutation(
                 engine=engine,
                 session=session,
                 source=source,
@@ -4221,7 +4377,6 @@ async def process_automation_nlu_command(
                     "time_hhmm": hhmm,
                     "schedule_type": schedule_type,
                 },
-                prompt_summary=f"Đặt lịch lúc {hhmm} {rep_txt}{acts_txt}",
             )
 
     # ------------------------------------------------------------------
@@ -4322,16 +4477,13 @@ async def process_automation_nlu_command(
                 status_code=409,
                 target="timers",
             )
-        sec_i = max(1, int(round(total_sec)))
-        act_label = format_device_action_vi(dev, act)
-        return await prepare_pending_mutation(
+        return await execute_immediate_mutation(
             engine=engine,
             session=session,
             source=source,
             session_key=skey,
             action_kind="create_timer",
             payload={"device_id": dev, "action": act, "seconds": total_sec},
-            prompt_summary=f"Đặt hẹn giờ sau {format_duration_vi(sec_i)} sẽ {act_label.lower()}",
         )
 
     # Defense-in-depth: explicit schedule creation without clock time MUST clarify instead of leaking to direct execution
@@ -4373,6 +4525,35 @@ async def process_automation_nlu_command(
         if raw_punct_clean and raw_punct_clean != raw:
             match_res = match_custom_command_with_ambiguity(raw_punct_clean, owner_user_id=user_id)
 
+    if match_res.get("status") == "disabled":
+        if tier >= 3:
+            return _deny_mutation_error(
+                session=session,
+                source=source,
+                category="rbac_deny_run_custom_command",
+                msg=GUEST_ONLY_TOGGLE_MSG_VI,
+                status_code=403,
+                target="custom_command",
+            )
+        cmd_dis = match_res.get("command") or {}
+        dis_msg = str(match_res.get("reply") or f"Lệnh '{cmd_dis.get('phrase', raw)}' hiện đang bị tắt.")
+        return {
+            "handled": True,
+            "status_code": 200,
+            "payload": {
+                "ok": False,
+                "disabled": True,
+                "executed": False,
+                "requires_confirmation": False,
+                "kind": "custom_command_disabled",
+                "command": cmd_dis,
+                "error": dis_msg,
+                "reply": dis_msg,
+                "exact_spoken_reply": dis_msg,
+                "snapshot": engine.get_snapshot(session=session, sync=False) if hasattr(engine, "get_snapshot") else {},
+            },
+        }
+
     if match_res.get("status") == "ambiguous":
         if tier >= 3:
             return _deny_mutation_error(
@@ -4383,7 +4564,7 @@ async def process_automation_nlu_command(
                 status_code=403,
                 target="custom_command",
             )
-        clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào ạ?")
+        clar_q = str(match_res.get("clarification_question") or "Bạn muốn chạy lệnh tùy chỉnh nào?")
         return {
             "handled": True,
             "status_code": 200,

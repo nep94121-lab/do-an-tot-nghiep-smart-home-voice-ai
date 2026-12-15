@@ -71,9 +71,17 @@ _KEEP_UNCHANGED_GUARD_RE = re.compile(
 
 _MACRO_CREATION_PREFIX_RE = re.compile(
     r"^(?:(?:toi|minh|em)\s+muon\s+|giup\s+(?:toi|minh|anh|chi|em)\s+|hay\s+|xin\s+|vui\s+long\s+)?"
-    r"(?:tao|them|dat|luu|gan|cai|thiet\s+lap|dang\s+ky|ghi\s+nho|nho|sua|chinh\s+sua|chinh|cap\s+nhat|doi|go(?:\s+bo)?|xoa(?:\s+(?:bo|di))?|dep(?:\s+bo)?|loai\s+bo|huy(?:\s+bo)?|bo)\s+"
+    r"(?:tao|them|dat|luu|gan|cai|day|huong\s+dan|thiet\s+lap|dang\s+ky|ghi\s+nho|nho|sua|chinh\s+sua|chinh|cap\s+nhat|doi|go(?:\s+bo)?|xoa(?:\s+(?:bo|di))?|dep(?:\s+bo)?|loai\s+bo|huy(?:\s+bo)?|bo)\s+"
     r"(?:(?:giup|gium|dum|ho|cho)\s+(?:toi|minh|anh|chi|em|ban)\s+)?"
     r"(?:(?:mot|cai)\s+)?(?:khau\s+lenh|cau\s+lenh|lenh(?:\s+(?:moi|rieng|tat|tuy\s+chinh|custom|giong\s+noi|da\s+luu|cu))?|cau|ngu\s+canh|kich\s+ban|scene|che\s+do|bi\s+danh|phim\s+tat(?:\s+giong\s+noi)?)\b"
+)
+
+_SPOKEN_CUSTOM_COMMAND_TRIGGER_RE = re.compile(
+    r"^(?:(?:tu\s+(?:bay\s+)?gio|sau\s+nay|moi\s+(?:lan|khi))\s+)?"
+    r"(?:khi|neu|he|cu|luc)\s+"
+    r"(?:(?:toi|minh|em|anh|chi|nguoi\s+dung)\s+)?"
+    r"(?:noi|bao|goi|doc|ho|ra\s+lenh)\s+"
+    r".+\s+(?:thi|la)\s+.+$"
 )
 
 _MACRO_CONDITIONAL_BODY_RE = re.compile(
@@ -367,6 +375,9 @@ def _parse_compound_rule_text(text: str) -> dict[str, Any] | None:
     # Never hijack reset/delete/restore/clear commands or keep-unchanged clauses
     if _RESET_OR_CLEAR_GUARD_RE.search(f" {norm_safe} "):
         return None
+    # Never hijack spoken custom-command teaching ("từ giờ khi tôi nói <phrase> thì <actions>")
+    if _SPOKEN_CUSTOM_COMMAND_TRIGGER_RE.match(norm_safe):
+        return None
     # Never hijack custom-command/scene creation unless the body is an explicit conditional rule (<cue> <condition> <sep> <action>).
     is_macro_cond = bool(_MACRO_CONDITIONAL_BODY_RE.match(norm_safe))
     if _MACRO_CREATION_PREFIX_RE.match(norm_safe) and not is_macro_cond:
@@ -546,8 +557,8 @@ async def process_compound_nlu_command(
     # 2. Polite refusal for removed / unsupported devices (let explicit macro creation return 400 in automation_nlu)
     norm_safe = _norm_protect_air(raw)
     if _REMOVED_OR_UNSUPPORTED_DEVICE_RE.search(padded) and not _MACRO_CREATION_PREFIX_RE.match(norm_safe):
-        # Short, exact, polite Vietnamese refusal (R2 concise speech policy)
-        msg = "Xin lỗi, thiết bị này không có trong hệ thống ạ."
+        # Short, exact, concise Vietnamese refusal
+        msg = "Xin lỗi, thiết bị này không có trong hệ thống."
         return {
             "handled": True,
             "status_code": 200,
@@ -565,6 +576,7 @@ async def process_compound_nlu_command(
     # 3. Direct house presence mode commands (skip if it's a rule, custom-command CRUD, or matches an existing custom command)
     is_custom_cmd_mgmt = bool(
         _MACRO_CREATION_PREFIX_RE.match(norm_safe)
+        or _SPOKEN_CUSTOM_COMMAND_TRIGGER_RE.match(norm_safe)
         or re.match(
             r"^(?:(?:hay|vui\s+long|lam\s+on|toi\s+muon|minh\s+muon|giup\s+(?:toi|minh))\s+){0,2}"
             r"(?:sua|chinh\s+sua|doi|cap\s+nhat|xoa|huy|bo|go|dep)\s+"

@@ -331,6 +331,8 @@
     if (forgotLink && forgotPanel) {
       forgotLink.addEventListener('click', function (e) {
         e.preventDefault();
+        clearStatus(statusBox);
+        clearStatus(forgotStatusBox);
         const isHidden = forgotPanel.style.display === 'none' || forgotPanel.hidden;
         if (isHidden) {
           forgotPanel.style.display = 'block';

@@ -82,10 +82,10 @@ class EngineTimersMixin:
             rep_part = f" {rep_vi}" if rep_vi else ""
             if parsed["both_ampm"] and len(slots) == 2:
                 date_part = f" {parsed['date_label']}" if parsed.get("date_label") else ""
-                spoken = f"Đã hẹn {slots[0]['clock_label']} và {slots[1]['clock_label']}{date_part}{rep_part} {act_phrase}."
+                spoken = f"{slots[0]['clock_label']} và {slots[1]['clock_label']}{date_part}{rep_part} sẽ {act_phrase}."
             else:
                 date_part = f" {parsed['date_label']}" if parsed.get("date_label") else ""
-                spoken = f"Đã hẹn {slots[0]['clock_label']}{date_part}{rep_part} {act_phrase}."
+                spoken = f"{slots[0]['clock_label']}{date_part}{rep_part} sẽ {act_phrase}."
 
             return {
                 "ok": True,
@@ -116,7 +116,7 @@ class EngineTimersMixin:
             return res
 
         rep_part = f" ({rep_vi})" if rep_vi else ""
-        spoken = f"Đã hẹn {dur_str} nữa{rep_part} {act_phrase}."
+        spoken = f"{dur_str} nữa{rep_part} sẽ {act_phrase}."
         return {
             "ok": True,
             "timer_id": res["timer_id"],
@@ -237,10 +237,10 @@ class EngineTimersMixin:
         await self.emit({"type": "state_snapshot", "snapshot": self.get_snapshot()})
         act_phrase = self._action_device_phrase_vi(device_id, action)
         if target_vn_time:
-            spoken = f"Đã hẹn {target_vn_time} {act_phrase}."
+            spoken = f"{target_vn_time} sẽ {act_phrase}."
         else:
             dur_str = self.format_duration_vi(delay_seconds)
-            spoken = f"Đã hẹn {dur_str} nữa {act_phrase}."
+            spoken = f"{dur_str} nữa sẽ {act_phrase}."
         return {
             "ok": True,
             "timer_id": tid,
@@ -327,7 +327,7 @@ class EngineTimersMixin:
         eff_tier = int(actor_tier if actor_tier is not None else self.current_tier)
         eff_uid = str(actor_user_id or self._current_user_id or "")
         if eff_tier >= 3:
-            return {"ok": False, "rbac_blocked": True, "error": "Khách chỉ được bật tắt thiết bị thôi ạ."}
+            return {"ok": False, "rbac_blocked": True, "error": "Khách chỉ được bật tắt thiết bị thôi."}
         db_row = None
         if info is None:
             try:
@@ -459,7 +459,7 @@ class EngineTimersMixin:
         repeat: str = "once",
     ) -> dict[str, Any]:
         if self.current_tier >= 3:
-            msg = "Khách chỉ được bật tắt thiết bị thôi ạ."
+            msg = "Khách chỉ được bật tắt thiết bị thôi."
             await self.emit({"type": "rbac_blocked", "device_id": device_id, "action": "update_or_cancel_timer", "role": self.current_role, "reason": msg})
             return {"ok": False, "rbac_blocked": True, "error": msg, "exact_spoken_reply": msg}
 

@@ -449,7 +449,7 @@ async def execute_session_voice_intents(
         if actor_tier < 3
         else {"status": "none", "command": None}
     )
-    has_saved_custom = saved_custom_match.get("status") in ("match", "ambiguous")
+    has_saved_custom = saved_custom_match.get("status") in ("match", "ambiguous", "disabled")
     if not has_saved_custom:
         small_talk = classify_small_talk_vi(transcript, user_name=str(session.display_name or ""))
         if small_talk is not None:
@@ -694,13 +694,40 @@ async def execute_session_voice_intents(
 
         exec_results: list[dict[str, Any]] = []
         exec_summary_items: list[dict[str, Any]] = []
-        for item in intents:
-            dev_id = item["device_id"]
-            act = item["action"]
-            prev_st = str((engine.devices.get(dev_id) or {}).get("state") or "")
+        intent_dev_ids = [str(it.get("device_id") or "") for it in intents]
+        intent_polarities = [
+            "on" if str(it.get("action") or "").lower() in ("open", "turn_on", "on") else "off"
+            for it in intents
+        ]
+        all_canonical_ids = {
+            "living_room_light",
+            "bedroom_light",
+            "garden_pump",
+            "alarm_siren",
+            "speaker_amp",
+            "main_door",
+        }
+        intent_target = ""
+        atomic_calls: list[tuple[str, str, list[dict[str, str]]]] = []
+        if len(set(intent_polarities)) == 1 and len(intents) == 6 and set(intent_dev_ids) == all_canonical_ids:
+            intent_target = "all_devices"
+            atomic_act = "turn_on" if intent_polarities[0] == "on" else "turn_off"
+            atomic_calls = [("all_devices", atomic_act, intents)]
+        elif len(set(intent_polarities)) == 1 and len(intents) == 2 and set(intent_dev_ids) == {"living_room_light", "bedroom_light"}:
+            intent_target = "all_lights"
+            atomic_act = "turn_on" if intent_polarities[0] == "on" else "turn_off"
+            atomic_calls = [("all_lights", atomic_act, intents)]
+        else:
+            atomic_calls = [(it["device_id"], it["action"], [it]) for it in intents]
+
+        prev_states_map = {
+            str(it.get("device_id") or ""): str((engine.devices.get(str(it.get("device_id") or "")) or {}).get("state") or "")
+            for it in intents
+        }
+        for call_dev_id, call_act, covered_items in atomic_calls:
             res = await engine.execute_device_action(
-                dev_id,
-                act,
+                call_dev_id,
+                call_act,
                 source=source,
                 bypass_rbac=False,
                 request_tier=actor_tier,
@@ -754,16 +781,32 @@ async def execute_session_voice_intents(
                     err_out["board_health"] = bh_now
                 return _strip_legacy_repeat_speech(err_out)
             exec_results.append(res)
-            new_st = str((engine.devices.get(dev_id) or {}).get("state") or "")
-            exec_summary_items.append({
-                "device_id": dev_id,
-                "action": act,
-                "previous_state": prev_st,
-                "state": new_st,
-                "already_in_state": bool(prev_st and new_st and prev_st == new_st),
-            })
+            res_sub_map: dict[str, dict[str, Any]] = {}
+            for sub in (res.get("results") or []):
+                if isinstance(sub, dict) and sub.get("device_id"):
+                    res_sub_map[str(sub["device_id"])] = sub
+            for item in covered_items:
+                dev_id = item["device_id"]
+                act = item["action"]
+                prev_st = prev_states_map.get(dev_id, "")
+                sub_rec = res_sub_map.get(dev_id) or {}
+                new_st = str(
+                    sub_rec.get("state")
+                    or (res.get("state") if res.get("device_id") == dev_id else "")
+                    or (engine.devices.get(dev_id) or {}).get("state")
+                    or ""
+                ).upper()
+                exec_summary_items.append({
+                    "device_id": dev_id,
+                    "action": act,
+                    "previous_state": prev_st,
+                    "state": new_st,
+                    "already_in_state": bool(sub_rec.get("already_in_state")) if "already_in_state" in sub_rec else bool(prev_st and new_st and prev_st == new_st),
+                })
 
-        spoken_ok = ensure_vietnamese_reply(format_short_action_reply_vi(exec_summary_items, engine.devices))
+        spoken_ok = ensure_vietnamese_reply(
+            format_short_action_reply_vi(exec_summary_items, engine.devices, intent_target=intent_target)
+        )
         aoede_ok = await _synthesize_voice_reply_fields(spoken_ok, echo_guard)
         last_item = exec_summary_items[-1]
         return _strip_legacy_repeat_speech({
@@ -837,7 +880,7 @@ async def execute_session_voice_intents(
         })
 
     no_act_kind, raw_clar = classify_no_action_response_vi(transcript)
-    clarification = ensure_vietnamese_reply(raw_clar or "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn nhé.")
+    clarification = ensure_vietnamese_reply(raw_clar or "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn.")
     aoede_cl = await _synthesize_voice_reply_fields(clarification, echo_guard)
     return _strip_legacy_repeat_speech({
         "ok": True,
@@ -962,7 +1005,7 @@ async def process_session_voice_command(
 
     matched_name, _matched_var, stripped_text = strip_optional_assistant_name(transcript)
     if matched_name and not stripped_text:
-        ack_v = "Dạ, tôi nghe, bạn cần gì ạ?"
+        ack_v = "Tôi nghe, bạn cần gì?"
         echo_guard = get_session_echo_guard(session)
         aoede_ack = await _synthesize_voice_reply_fields(ack_v, echo_guard)
         ack_body = _strip_legacy_repeat_speech({

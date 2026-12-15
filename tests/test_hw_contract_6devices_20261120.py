@@ -167,7 +167,7 @@ def test_prompt_builder_and_knowledge_base_contract() -> None:
     ):
         assert expected_fragment in prompt
 
-    for word in ("ok", "đồng ý", "được", "đúng rồi"):
+    for word in ("ok", "đồng ý", "được", "xác nhận"):
         assert word in prompt.lower()
 
     cfg = make_live_config(engine)
@@ -583,16 +583,24 @@ def test_voice_ok_confirmation_gate_for_both_set_device_and_control_device(
         assert not res_ctrl.get("requires_confirmation")
         assert engine.devices["main_door"]["state"] == "OPEN"
 
-        # 3. Automation mutations (e.g. create_timer) still require confirmation before committing
+        # 3. Normal automation mutations (e.g. create_timer) execute IMMEDIATELY (Policy 1),
+        # while destructive operations (e.g. request_factory_reset) still require confirmation (Policy 2)
         res_tm = await dispatcher.handle_tool_call(
             SimpleNamespace(name="create_timer", args={"device_id": "living_room_light", "action": "turn_off", "minutes": 5})
         )
         assert res_tm.get("ok") is True
-        assert res_tm.get("requires_confirmation") is True
-        conf_tm = await dispatcher.handle_tool_call(
+        assert res_tm.get("executed") is True
+        assert not res_tm.get("requires_confirmation")
+
+        res_rst = await dispatcher.handle_tool_call(
+            SimpleNamespace(name="request_factory_reset", args={"scope": "all"})
+        )
+        assert res_rst.get("ok") is True
+        assert res_rst.get("requires_confirmation") is True
+        conf_rst = await dispatcher.handle_tool_call(
             SimpleNamespace(name="confirm_or_cancel_pending_action", args={"confirmed": True})
         )
-        assert conf_tm.get("ok") is True
+        assert conf_rst.get("ok") is True
 
     asyncio.run(_verify_both_tools())
 

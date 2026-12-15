@@ -210,7 +210,7 @@ class TestVercelConfiguration:
         assert any(
             r.get("source") == "/:path*"
             and r.get("permanent") is True
-            and r.get("destination") == "https://laptop-6i654f8c.tail3020d6.ts.net/:path*"
+            and r.get("destination") == "https://desktop-iavbgcd.tail3020d6.ts.net/:path*"
             for r in redirects
         ), "Thiếu quy tắc Edge 308 redirect trong vercel.json"
         assert "routes" not in config

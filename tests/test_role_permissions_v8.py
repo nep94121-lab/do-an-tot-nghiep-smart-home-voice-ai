@@ -205,15 +205,13 @@ def test_cap1_zero_wrong_denials_rest_text_voice_and_poisoned_singleton() -> Non
                     assert rq.status_code == 200 and rq.json().get("rbac_blocked") is False
                     assert "không có quyền" not in _assert_vi(rq.json()).lower()
 
-                # 3. Custom command create + confirm + run + confirm + delete + confirm via voice
+                # 3. Custom command create + run + delete via voice (PHAN A: immediate)
                 rc1 = client.post(
                     "/api/voice_command",
                     headers=hdrs,
                     json={"transcript": "tạo lệnh về nhà là bật đèn phòng khách và mở cửa chính"},
                 )
-                assert rc1.status_code == 200 and rc1.json().get("requires_confirmation") is True
-                rc1_ok = client.post("/api/voice_command", headers=hdrs, json={"transcript": "ok"})
-                assert rc1_ok.status_code == 200 and rc1_ok.json().get("confirmed") is True
+                assert rc1.status_code == 200 and rc1.json().get("requires_confirmation") is False and rc1.json().get("executed") is True
 
                 rc_run = client.post("/api/voice_command", headers=hdrs, json={"transcript": "về nhà"})
                 assert rc_run.status_code == 200
@@ -221,21 +219,17 @@ def test_cap1_zero_wrong_denials_rest_text_voice_and_poisoned_singleton() -> Non
                 assert rc_run.json().get("executed") is True
 
                 rc_del = client.post("/api/voice_command", headers=hdrs, json={"transcript": "xóa lệnh về nhà"})
-                assert rc_del.status_code == 200 and rc_del.json().get("requires_confirmation") is True
-                assert client.post("/api/voice_command", headers=hdrs, json={"transcript": "ok"}).json().get("confirmed") is True
+                assert rc_del.status_code == 200 and rc_del.json().get("requires_confirmation") is False and rc_del.json().get("executed") is True
 
-                # 4. Timer & schedule create + confirm + delete via voice
+                # 4. Timer & schedule create + delete via voice (PHAN A: immediate)
                 rt1 = client.post("/api/voice_command", headers=hdrs, json={"transcript": "hẹn giờ 10 phút nữa tắt đèn phòng khách"})
-                assert rt1.status_code == 200 and rt1.json().get("requires_confirmation") is True
-                assert client.post("/api/voice_command", headers=hdrs, json={"transcript": "ok"}).json().get("confirmed") is True
+                assert rt1.status_code == 200 and rt1.json().get("requires_confirmation") is False and rt1.json().get("executed") is True
                 rt_del = client.post("/api/voice_command", headers=hdrs, json={"transcript": "hủy hẹn giờ đèn phòng khách"})
-                assert rt_del.status_code == 200 and rt_del.json().get("requires_confirmation") is True
-                assert client.post("/api/voice_command", headers=hdrs, json={"transcript": "ok"}).json().get("confirmed") is True
+                assert rt_del.status_code == 200 and rt_del.json().get("requires_confirmation") is False
 
-                # 5. Cross-device & numeric-threshold rule via voice
+                # 5. Cross-device & numeric-threshold rule via voice (PHAN A: immediate)
                 rr1 = client.post("/api/voice_command", headers=hdrs, json={"transcript": "khi nhiệt độ trên 33 độ thì bật còi báo động"})
-                assert rr1.status_code == 200 and rr1.json().get("requires_confirmation") is True
-                assert client.post("/api/voice_command", headers=hdrs, json={"transcript": "ok"}).json().get("confirmed") is True
+                assert rr1.status_code == 200 and rr1.json().get("requires_confirmation") is False and rr1.json().get("executed") is True
 
                 # 6. Resets via voice (device reset + factory reset staging -> cancel)
                 rrst1 = client.post("/api/voice_command", headers=hdrs, json={"transcript": "hãy thiết lập lại thiết bị"})
@@ -300,7 +294,6 @@ def test_cap1_live_bridge_mixed_case_owner_role_and_expired_ws_ticket() -> None:
                     ("control_device", {"device_id": "alarm_siren", "action": "turn_on"}),
                     ("read_sensors", {}),
                     ("create_timer", {"device_id": "living_room_light", "action": "turn_on", "seconds": 30}),
-                    ("confirm_or_cancel_pending_action", {"confirmed": False}),
                     (
                         "create_automation_rule",
                         {
@@ -309,7 +302,6 @@ def test_cap1_live_bridge_mixed_case_owner_role_and_expired_ws_ticket() -> None:
                             "actions": [{"device_id": "alarm_siren", "action": "turn_on"}],
                         },
                     ),
-                    ("confirm_or_cancel_pending_action", {"confirmed": False}),
                     ("request_factory_reset", {"scope": "all"}),
                     ("confirm_factory_reset", {"confirmed": False}),
                     ("set_query_permission_policy", {"mode": "tier_restricted"}),
@@ -353,10 +345,9 @@ def test_cap2_and_cap3_zero_wrong_grants_and_exact_vietnamese_policy() -> None:
             assert engine.devices[dev_id]["state"] == "ON"
             assert "không có quyền" not in _assert_vi(r.json()).lower()
 
-        # Cap 2 allowed own timers & custom commands
+        # Cap 2 allowed own timers & custom commands (PHAN A: immediate)
         rt2 = client.post("/api/voice_command", headers=h2, json={"transcript": "hẹn giờ 15 phút nữa tắt đèn phòng ngủ"})
-        assert rt2.status_code == 200 and rt2.json().get("requires_confirmation") is True
-        assert client.post("/api/voice_command", headers=h2, json={"transcript": "hủy"}).json().get("cancelled") is True
+        assert rt2.status_code == 200 and rt2.json().get("requires_confirmation") is False and rt2.json().get("executed") is True
 
         # --- CAP 2 DENIED (0 wrong grants!) ---
         for denied_utt in (

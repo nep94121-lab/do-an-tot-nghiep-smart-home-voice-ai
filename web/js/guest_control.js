@@ -233,7 +233,7 @@
       if (!res.ok || data.ok === false) {
         setMsg(data.error || data.reply_text || data.exact_spoken_reply || "Lệnh không được phép hoặc không hiểu.", "error");
       } else {
-        setMsg(data.reply_text || data.exact_spoken_reply || ("Đã thực hiện: " + (data.recognized_text || text)), "ok");
+        setMsg(data.reply_text || data.exact_spoken_reply || "Đã thực hiện.", "ok");
       }
       renderDevices();
     } catch (err) {
@@ -422,7 +422,7 @@
           _guestPcmChunks.push(bytes);
           sendGuestLiveChunk(bytes, false);
           if (silStart === 0) silStart = nowMs;
-          if (nowMs - silStart >= 1450) {
+          if (nowMs - silStart >= 600) {
             var toSend = _guestPcmChunks.slice(0);
             _guestPcmChunks = [];
             wasSp = false;
