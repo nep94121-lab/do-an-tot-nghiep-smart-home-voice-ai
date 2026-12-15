@@ -958,3 +958,74 @@ def test_w8_foreign_language_blocked_server_side_in_live_tool_call(owner_client)
     )
     assert res_vi["ok"] is True
     assert _device_state_map(client.get("/api/state").json())["bedroom_light"] == "ON"
+
+
+def test_w9_delete_automation_rule_matches_degree_celsius_and_token_overlap(owner_client):
+    from backend.ai_tool_registry import dispatch_tool
+    from backend.automation_engine import clear_compound_rules_scoped, create_compound_rule, list_compound_rules
+
+    _, sess = owner_client
+    clear_compound_rules_scoped(clear_all=True)
+
+    # Create exact rule from scenario #42: label contains "35°C", name has "Nóng trên 35 độ..."
+    created = create_compound_rule(
+        name="Nóng trên 35 độ khi ở nhà thì bật đèn",
+        conditions=[
+            {"source": "temp_sensor", "operator": ">", "value": 35.0},
+            {"source": "house_mode", "state": "HOME"},
+        ],
+        actions=[{"device_id": "bedroom_light", "action": "turn_on"}],
+        owner_user_id=sess.user_id,
+        owner_tier=1,
+    )
+    assert "35°C" in str(created.get("label") or "") or "35" in str(created.get("label") or "")
+    assert len(list_compound_rules(include_disabled=True)) == 1
+
+    # Wrong number MUST NOT delete the 35°C rule
+    res_wrong = _run(
+        dispatch_tool(
+            "delete_automation_rule",
+            {"keyword": "nhiệt độ trên 20 độ"},
+            engine=_REST_ENGINE,
+            session=sess,
+            source="gemini_live",
+            session_key=f"live:{sess.user_id}",
+        )
+    )
+    assert res_wrong["ok"] is False
+    assert len(list_compound_rules(include_disabled=True)) == 1
+
+    # Exact #45 keyword "nhiệt độ trên 35 độ" MUST match & delete the "35°C" rule
+    res_del = _run(
+        dispatch_tool(
+            "delete_automation_rule",
+            {"keyword": "nhiệt độ trên 35 độ"},
+            engine=_REST_ENGINE,
+            session=sess,
+            source="gemini_live",
+            session_key=f"live:{sess.user_id}",
+        )
+    )
+    assert res_del["ok"] is True, f"Unexpected delete_automation_rule failure: {res_del}"
+    assert len(list_compound_rules(include_disabled=True)) == 0
+
+    # Also verify token-overlap & percentage unit normalization ("độ ẩm đất dưới 30 phần trăm" vs "30%")
+    create_compound_rule(
+        name="Tưới cây tự động",
+        conditions=[{"source": "soil_sensor", "operator": "<", "value": 30.0}],
+        actions=[{"device_id": "garden_pump", "action": "turn_on"}],
+        owner_user_id=sess.user_id,
+        owner_tier=1,
+    )
+    res_del_soil = _run(
+        dispatch_tool(
+            "delete_automation_rule",
+            {"keyword": "luật độ ẩm đất dưới 30 phần trăm"},
+            engine=_REST_ENGINE,
+            session=sess,
+            source="gemini_live",
+            session_key=f"live:{sess.user_id}",
+        )
+    )
+    assert res_del_soil["ok"] is True, f"Unexpected soil rule delete failure: {res_del_soil}"
+    assert len(list_compound_rules(include_disabled=True)) == 0

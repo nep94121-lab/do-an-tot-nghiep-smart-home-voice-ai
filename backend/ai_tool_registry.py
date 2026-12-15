@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 import time
 from typing import Any
 
@@ -676,6 +677,42 @@ def _err_resp(msg: str, *, status_code: int = 400, rbac_blocked: bool = False, e
     )
 
 
+_RULE_SEARCH_STOPWORDS: frozenset[str] = frozenset({
+    "luat", "tu", "dong", "khi", "neu", "thi", "va", "hoac", "o", "tai", "la",
+    "cho", "voi", "cua", "nay", "do", "c", "phan", "tram", "che",
+})
+
+
+def _normalize_rule_search_text(text: str) -> str:
+    """Normalize rule label/name/keyword with temperature (°C/độ), percentage (%), and comparison units aligned."""
+    raw = str(text or "")
+    raw = re.sub(r"(°\s*[cC]\b|độ\s*[cC]\b|do\s*[cC]\b)", " độ ", raw, flags=re.IGNORECASE)
+    raw = raw.replace("%", " phần trăm ")
+    raw = re.sub(r"\b(\d+)\.0+\b", r"\1", raw)
+    norm = normalize_phrase(raw)
+    if any(k in f" {norm} " for k in (" nhiet ", " nong ", " lanh ")):
+        norm = re.sub(r"\b(\d+)\s*c\b", r"\1 do", norm)
+    norm = re.sub(r"\b(?:lon hon|vuot qua|cao hon|qua)\b", "tren", norm)
+    norm = re.sub(r"\b(?:nho hon|thap hon|it hon)\b", "duoi", norm)
+    return " ".join(norm.split())
+
+
+def _rule_keyword_overlap_score(kw_norm: str, hay_norm: str) -> tuple[float, int, int]:
+    """Return (overlap_ratio, matched_count, kw_meaningful_count) with strict numeric consistency."""
+    if not kw_norm or not hay_norm:
+        return 0.0, 0, 0
+    kw_toks = [t for t in kw_norm.split() if t not in _RULE_SEARCH_STOPWORDS]
+    if not kw_toks:
+        kw_toks = kw_norm.split()
+    unique_kw = list(dict.fromkeys(kw_toks))
+    hay_set = set(hay_norm.split())
+    kw_nums = {t for t in unique_kw if t.isdigit()}
+    if kw_nums and not kw_nums.issubset(hay_set):
+        return 0.0, 0, len(unique_kw)
+    matched = sum(1 for t in unique_kw if t in hay_set)
+    return matched / float(len(unique_kw)), matched, len(unique_kw)
+
+
 def _match_compound_or_simple_rule(
     *,
     rule_id: str = "",
@@ -689,19 +726,48 @@ def _match_compound_or_simple_rule(
     Returns (is_compound, rule_dict_or_None).
     """
     rid = str(rule_id or "").strip()
-    kw_norm = normalize_phrase(keyword)
+    kw_norm = _normalize_rule_search_text(keyword)
     owner_filter = None if actor_tier == 1 else actor_uid
 
     comp_rules = list_compound_rules(include_disabled=True, owner_user_id=owner_filter)
+    simple_rules = list_automation_rules(include_disabled=True, owner_user_id=owner_filter)
+
     if rid:
         hit = next((r for r in list_compound_rules(include_disabled=True) if r["rule_id"] == rid), None)
         if hit is not None:
             return True, hit
+        hit_s = next((r for r in list_automation_rules(include_disabled=True) if r["rule_id"] == rid), None)
+        if hit_s is not None:
+            return False, hit_s
+
     if kw_norm:
         for r in comp_rules:
-            hay = normalize_phrase(f"{r.get('name', '')} {r.get('label', '')} {r.get('rule_id', '')}")
+            hay = _normalize_rule_search_text(f"{r.get('name', '')} {r.get('label', '')} {r.get('rule_id', '')}")
             if kw_norm in hay:
                 return True, r
+        for r in simple_rules:
+            hay = _normalize_rule_search_text(f"{r.get('label', '')} {r.get('rule_id', '')}")
+            if kw_norm in hay:
+                return False, r
+
+        scored: list[tuple[float, int, int, bool, dict[str, Any]]] = []
+        for is_comp, rules_list in ((True, comp_rules), (False, simple_rules)):
+            for r in rules_list:
+                raw_hay = (
+                    f"{r.get('name', '')} {r.get('label', '')} {r.get('rule_id', '')}"
+                    if is_comp
+                    else f"{r.get('label', '')} {r.get('rule_id', '')}"
+                )
+                hay = _normalize_rule_search_text(raw_hay)
+                ratio, matched, kw_len = _rule_keyword_overlap_score(kw_norm, hay)
+                if ratio >= 0.70 and (matched >= 2 or (kw_len == 1 and matched == 1)):
+                    scored.append((ratio, matched, 1 if is_comp else 0, is_comp, r))
+        if scored:
+            scored.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+            best = scored[0]
+            if len(scored) == 1 or (best[0], best[1]) > (scored[1][0], scored[1][1]):
+                return best[3], best[4]
+
     if device_id and not rid:
         for r in comp_rules:
             devs = {c.get("source") for c in (r.get("conditions") or [])} | {
@@ -709,18 +775,6 @@ def _match_compound_or_simple_rule(
             }
             if device_id in devs:
                 return True, r
-
-    simple_rules = list_automation_rules(include_disabled=True, owner_user_id=owner_filter)
-    if rid:
-        hit_s = next((r for r in list_automation_rules(include_disabled=True) if r["rule_id"] == rid), None)
-        if hit_s is not None:
-            return False, hit_s
-    if kw_norm:
-        for r in simple_rules:
-            hay = normalize_phrase(f"{r.get('label', '')} {r.get('rule_id', '')}")
-            if kw_norm in hay:
-                return False, r
-    if device_id:
         for r in simple_rules:
             if r.get("when_device_id") == device_id or r.get("then_device_id") == device_id:
                 return False, r
