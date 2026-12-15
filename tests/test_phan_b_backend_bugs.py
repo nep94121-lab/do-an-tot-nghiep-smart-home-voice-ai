@@ -1114,3 +1114,73 @@ def test_w10_edit_custom_command_misrouted_to_create_updates_immediately_while_d
     updated2 = find_custom_command_by_norm("đi ngủ", owner_user_id=sess.user_id, include_disabled=True)
     assert updated2 is not None
     assert [(s["device_id"], s["action"]) for s in updated2["steps"]] == [("living_room_light", "turn_off")]
+
+
+def test_w11_create_custom_command_misrouted_to_edit_prompts_duplicate_confirmation(owner_client):
+    from backend.automation_repo import find_custom_command_by_norm
+
+    _, sess = owner_client
+    isolated = _REST_ENGINE.create_isolated_ws_view()
+    bridge = LiveBridgeSession(ws=None, engine=isolated, ws_session=sess)
+
+    # 1. Seed initial custom command "đi ngủ" -> turn_off living_room_light, bedroom_light + close main_door
+    bridge.turn_in_tx = ["Tạo lệnh đi ngủ là tắt hết đèn và đóng cửa chính."]
+    res_seed = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="create_custom_command",
+                args={
+                    "phrase": "đi ngủ",
+                    "steps": [
+                        {"device_id": "living_room_light", "action": "turn_off"},
+                        {"device_id": "bedroom_light", "action": "turn_off"},
+                        {"device_id": "main_door", "action": "close"},
+                    ],
+                },
+            )
+        )
+    )
+    assert res_seed["ok"] is True
+    assert res_seed.get("requires_confirmation") is False
+
+    # 2. User says "Tạo lệnh đi ngủ là bật đèn phòng khách." but Gemini misroutes to edit_custom_command ->
+    # MUST NOT silently overwrite; MUST redirect to create_custom_command duplicate confirmation!
+    bridge.turn_in_tx = ["Tạo lệnh đi ngủ là bật đèn phòng khách."]
+    res_dup = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="edit_custom_command",
+                args={
+                    "phrase": "đi ngủ",
+                    "steps": [{"device_id": "living_room_light", "action": "turn_on"}],
+                },
+            )
+        )
+    )
+    assert res_dup.get("requires_confirmation") is True
+    assert res_dup.get("duplicate") is True
+    assert "đã tồn tại" in str(res_dup.get("exact_spoken_reply") or res_dup.get("reply") or "").lower()
+
+    # Original steps MUST remain intact (not silently overwritten)
+    preserved = find_custom_command_by_norm("đi ngủ", owner_user_id=sess.user_id, include_disabled=True)
+    assert preserved is not None
+    assert [(s["device_id"], s["action"]) for s in preserved["steps"]] == [
+        ("living_room_light", "turn_off"),
+        ("bedroom_light", "turn_off"),
+        ("main_door", "close"),
+    ]
+
+    # 3. Genuine toggle via edit_custom_command ("Tắt lệnh đi ngủ.") MUST still work immediately
+    bridge.turn_in_tx = ["Tắt lệnh đi ngủ."]
+    res_toggle = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="edit_custom_command",
+                args={"phrase": "đi ngủ", "enabled": False},
+            )
+        )
+    )
+    assert res_toggle["ok"] is True
+    assert res_toggle.get("requires_confirmation") is False
+    toggled = find_custom_command_by_norm("đi ngủ", owner_user_id=sess.user_id, include_disabled=True)
+    assert toggled is not None and toggled["enabled"] is False

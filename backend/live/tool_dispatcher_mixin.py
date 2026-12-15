@@ -64,6 +64,35 @@ def _is_explicit_edit_custom_command_utterance(heard_text: str) -> bool:
     )
 
 
+def _is_explicit_create_custom_command_utterance(heard_text: str) -> bool:
+    """True when the spoken turn explicitly asks to create/teach/add a custom command (not edit/toggle)."""
+    raw = str(heard_text or "").strip()
+    if not raw:
+        return False
+    from backend.voice.vietnamese_policy import strip_vi_accents
+
+    norm = re.sub(r"[^a-z0-9]+", " ", strip_vi_accents(raw.lower())).strip()
+    if not norm:
+        return False
+    if re.search(
+        r"^(?:hay |vui long |giup toi |giup minh )?(?:sua|chinh sua|doi|thay doi|cap nhat|tat|bat|vo hieu|kich hoat)\b",
+        norm,
+    ):
+        return False
+    if re.search(
+        r"(?:^|\s)(?:sua|chinh sua|doi|thay doi|cap nhat)\s+(?:lai\s+)?(?:lenh|khau lenh|cau|ngu canh|kich ban)\b",
+        norm,
+    ):
+        return False
+    return bool(
+        re.search(
+            r"(?:^|\s)(?:tao|day|them|dat|luu|gan|cai)\s+(?:moi\s+)?(?:lenh|khau lenh|cau|ngu canh|kich ban)\b"
+            r"|(?:^|\s)tu gio\s+(?:neu|khi)\s+(?:toi|minh|em|anh|chi)?\s*noi\b",
+            norm,
+        )
+    )
+
+
 class LiveToolDispatcherMixin:
     """Mixin xử lý luồng thu âm cấp quyền giọng nói và thực thi các Function Calls từ Gemini Live."""
 
@@ -428,6 +457,39 @@ class LiveToolDispatcherMixin:
                 if existing_edit is not None:
                     dispatch_name = "edit_custom_command"
                     call_args["command_id"] = existing_edit["command_id"]
+            elif (
+                name == "edit_custom_command"
+                and not (
+                    "enabled" in call_args
+                    and call_args.get("enabled") is not None
+                    and not call_args.get("steps")
+                    and not call_args.get("steps_text")
+                )
+                and _is_explicit_create_custom_command_utterance(heard_turn_raw)
+            ):
+                create_phrase = str(call_args.get("phrase") or call_args.get("new_phrase") or "").strip()
+                owner_lookup = None if actor_tier == 1 else actor_uid
+                if not create_phrase and call_args.get("command_id"):
+                    cid_lookup = str(call_args.get("command_id") or "").strip()
+                    hit_cmd = next(
+                        (
+                            c
+                            for c in list_custom_commands(include_disabled=True, owner_user_id=owner_lookup)
+                            if c["command_id"] == cid_lookup
+                        ),
+                        None,
+                    )
+                    if hit_cmd is not None:
+                        create_phrase = str(hit_cmd.get("phrase") or "").strip()
+                existing_create_dup = (
+                    find_custom_command_by_norm(create_phrase, owner_user_id=owner_lookup, include_disabled=True)
+                    if create_phrase
+                    else None
+                )
+                if existing_create_dup is not None and (call_args.get("steps") or call_args.get("steps_text")):
+                    dispatch_name = "create_custom_command"
+                    call_args["phrase"] = create_phrase
+                    call_args.pop("overwrite", None)
             if name == "get_ui_guidance" and not str(call_args.get("query") or "").strip():
                 heard_for_guide = "".join(getattr(self, "turn_in_tx", []) or []).strip()
                 if heard_for_guide:
