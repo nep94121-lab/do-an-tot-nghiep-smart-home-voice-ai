@@ -8,27 +8,9 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 }
 
-$extraPaths = @(
-    (Join-Path $env:USERPROFILE ".local\bin"),
-    "C:\Program Files\GitHub CLI",
-    "C:\Program Files\Tailscale"
-)
-$env:PATH = ($extraPaths -join ";") + ";" + $env:PATH
-
-if (Test-Path $EnvFile) {
-    foreach ($raw in Get-Content -Path $EnvFile -Encoding UTF8) {
-        $line = $raw.Trim()
-        if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) { continue }
-        $idx = $line.IndexOf("=")
-        if ($idx -lt 1) { continue }
-        $k = $line.Substring(0, $idx).Trim()
-        $v = $line.Substring($idx + 1).Trim().Trim('"').Trim("'")
-        if ($v -eq "[SENSITIVE]") { continue }
-        if (-not [string]::IsNullOrWhiteSpace($k)) {
-            [Environment]::SetEnvironmentVariable($k, $v, "Process")
-        }
-    }
-}
+. (Join-Path $PSScriptRoot "common_headless.ps1")
+Initialize-HeadlessEnvironment
+Import-EnvProduction -Path $EnvFile
 
 $logDir = Join-Path $env:USERPROFILE ".smarthome_server\logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null

@@ -9,12 +9,8 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 }
 
-$extraPaths = @(
-    (Join-Path $env:USERPROFILE ".local\bin"),
-    "C:\Program Files\GitHub CLI",
-    "C:\Program Files\Tailscale"
-)
-$env:PATH = ($extraPaths -join ";") + ";" + $env:PATH
+. (Join-Path $PSScriptRoot "common_headless.ps1")
+Initialize-HeadlessEnvironment
 
 $logDir = Join-Path $env:USERPROFILE ".smarthome_server\logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null

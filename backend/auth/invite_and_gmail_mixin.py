@@ -10,11 +10,13 @@ import os
 import random
 import re
 import secrets
+import shutil
 import smtplib
 import subprocess
 import time
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from pathlib import Path
 from typing import Any
 
 from backend.auth.constants_and_crypto import (
@@ -31,6 +33,7 @@ from backend.voice_config import (
     OWNER_ID,
     THRESHOLD_DEEP,
     THRESHOLD_MEL,
+    redact_otp_and_secrets_in_text,
 )
 
 HARDCODED_REAL_EMAIL_ALLOWLIST: set[str] = {
@@ -38,6 +41,88 @@ HARDCODED_REAL_EMAIL_ALLOWLIST: set[str] = {
 }
 
 SMTP_TIMEOUT_SECONDS: float = float(os.environ.get("SMTP_TIMEOUT_SECONDS", "8.0"))
+
+
+def _resolve_gws_executable() -> str:
+    """Resolve the `gws` CLI executable across PATH and standard Windows install locations."""
+    found = shutil.which("gws")
+    if found:
+        if found.lower().endswith((".cmd", ".bat")):
+            return found
+        return "gws"
+
+    for name in ("gws.exe", "gws.cmd"):
+        found = shutil.which(name)
+        if found:
+            return found
+
+    candidates: list[Path] = []
+    program_files = os.environ.get("ProgramFiles", r"C:\Program Files").strip()
+    if program_files:
+        candidates.append(Path(program_files) / "WinGet" / "Links" / "gws.exe")
+    local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app_data:
+        candidates.append(Path(local_app_data) / "Microsoft" / "WinGet" / "Links" / "gws.exe")
+    app_data = os.environ.get("APPDATA", "").strip()
+    if app_data:
+        candidates.append(Path(app_data) / "npm" / "gws.cmd")
+    candidates.append(Path.home() / ".local" / "bin" / "gws.exe")
+
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return str(candidate)
+        except OSError:
+            continue
+    return "gws"
+
+
+def _run_gws_command(gws_args: list[str], timeout: float = 15.0) -> subprocess.CompletedProcess[str]:
+    """Run a `gws` CLI subcommand using the resolved executable path."""
+    exe = _resolve_gws_executable()
+    use_shell = exe.lower().endswith((".cmd", ".bat"))
+    return subprocess.run(
+        [exe, *gws_args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        shell=use_shell,
+    )
+
+
+def _sanitize_gws_error(text: str, max_len: int = 180) -> str:
+    """Collapse whitespace, redact secret/OTP patterns, and truncate `gws` error text."""
+    collapsed = " ".join(str(text or "").split())
+    if not collapsed or max_len <= 0:
+        return ""
+    redacted = redact_otp_and_secrets_in_text(collapsed)
+    return redacted[:max_len] if len(redacted) > max_len else redacted
+
+
+def _format_gws_exception(exc: Exception, max_len: int = 140) -> str:
+    """Format a `gws` exception safely without echoing command arguments or secrets."""
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"TimeoutExpired: {exc.timeout}s"
+    return _sanitize_gws_error(f"{type(exc).__name__}: {exc}", max_len=max_len)
+
+
+def _parse_gws_json_object(stdout: str) -> dict[str, Any]:
+    """Extract the first valid JSON dict from `gws` CLI stdout, returning {} on failure."""
+    if not stdout:
+        return {}
+    decoder = json.JSONDecoder()
+    idx = stdout.find("{")
+    while idx != -1:
+        try:
+            parsed, _ = decoder.raw_decode(stdout, idx)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+        idx = stdout.find("{", idx + 1)
+    return {}
 
 
 def is_email_allowlisted_for_real_send(email: str | None) -> bool:
@@ -757,9 +842,8 @@ class AuthInviteGmailMixin:
         msg.attach(MIMEText(html_body, "html", "utf-8"))
         raw_b64 = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
         try:
-            proc = subprocess.run(
+            proc = _run_gws_command(
                 [
-                    "gws",
                     "gmail",
                     "users",
                     "messages",
@@ -769,15 +853,11 @@ class AuthInviteGmailMixin:
                     "--json",
                     json.dumps({"raw": raw_b64}),
                 ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=15,
-                shell=True,
+                timeout=15.0,
             )
-            if proc.returncode == 0 and '"id"' in proc.stdout:
-                out_obj = json.loads(proc.stdout[proc.stdout.find("{") :])
+            stdout_text = proc.stdout or ""
+            if proc.returncode == 0 and '"id"' in stdout_text:
+                out_obj = _parse_gws_json_object(stdout_text)
                 msg_id = out_obj.get("id", "")
                 self._log_event(
                     layer="Gửi Link Mời Qua Gmail",
@@ -801,7 +881,7 @@ class AuthInviteGmailMixin:
                 "sent_real_gmail": False,
                 "blocked_by_allowlist": False,
                 "recipient": to_addr,
-                "error": (proc.stderr or proc.stdout or "Lỗi gửi Gmail")[:200],
+                "error": _sanitize_gws_error(proc.stderr or proc.stdout or "Lỗi gửi Gmail", max_len=200),
             }
         except Exception as exc:
             return {
@@ -809,7 +889,7 @@ class AuthInviteGmailMixin:
                 "sent_real_gmail": False,
                 "blocked_by_allowlist": False,
                 "recipient": to_addr,
-                "error": str(exc)[:200],
+                "error": _format_gws_exception(exc, max_len=200),
             }
 
     def send_real_gmail_otp(
@@ -964,9 +1044,8 @@ class AuthInviteGmailMixin:
         try:
             body_json = json.dumps({"raw": raw_b64})
             params_json = json.dumps({"userId": "me"})
-            proc = subprocess.run(
+            proc = _run_gws_command(
                 [
-                    "gws",
                     "gmail",
                     "users",
                     "messages",
@@ -976,15 +1055,11 @@ class AuthInviteGmailMixin:
                     "--json",
                     body_json,
                 ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=15,
-                shell=True,
+                timeout=15.0,
             )
-            if proc.returncode == 0 and '"id"' in proc.stdout:
-                out_obj = json.loads(proc.stdout[proc.stdout.find("{") :])
+            stdout_text = proc.stdout or ""
+            if proc.returncode == 0 and '"id"' in stdout_text:
+                out_obj = _parse_gws_json_object(stdout_text)
                 return {
                     "sent_real_gmail": True,
                     "blocked_by_allowlist": False,
@@ -992,18 +1067,32 @@ class AuthInviteGmailMixin:
                     "method": "gws",
                     "gmail_message_id": out_obj.get("id", ""),
                 }
-        except Exception:
-            pass
-
-        # 3. Không có cả SMTP secret lẫn gws -> Báo lỗi thiếu secret rõ ràng
-        return {
-            "sent_real_gmail": False,
-            "blocked_by_allowlist": False,
-            "actual_recipient": actual_to,
-            "missing_secret": "GMAIL_APP_PASSWORD",
-            "error": "Thiếu biến môi trường cấu hình mật khẩu ứng dụng Gmail ('GMAIL_APP_PASSWORD' hoặc 'SMTP_PASSWORD').",
-            "note": "Không tìm thấy GMAIL_APP_PASSWORD/SMTP_PASSWORD và không có gws CLI trên môi trường hiện tại.",
-        }
+            gws_err = _sanitize_gws_error(proc.stderr or proc.stdout or f"exit={proc.returncode}")
+            return {
+                "sent_real_gmail": False,
+                "blocked_by_allowlist": False,
+                "actual_recipient": actual_to,
+                "missing_secret": "GMAIL_APP_PASSWORD",
+                "method": "gws",
+                "gws_returncode": proc.returncode,
+                "gws_error": gws_err,
+                "error": (
+                    f"Gửi Gmail qua gws CLI thất bại ({gws_err}); "
+                    "đồng thời thiếu biến môi trường 'GMAIL_APP_PASSWORD' hoặc 'SMTP_PASSWORD'."
+                ),
+                "note": f"gws rc={proc.returncode}: {gws_err}",
+            }
+        except Exception as exc:
+            exc_err = _format_gws_exception(exc)
+            return {
+                "sent_real_gmail": False,
+                "blocked_by_allowlist": False,
+                "actual_recipient": actual_to,
+                "missing_secret": "GMAIL_APP_PASSWORD",
+                "gws_error": exc_err,
+                "error": "Thiếu biến môi trường cấu hình mật khẩu ứng dụng Gmail ('GMAIL_APP_PASSWORD' hoặc 'SMTP_PASSWORD').",
+                "note": f"Không tìm thấy GMAIL_APP_PASSWORD/SMTP_PASSWORD và gws CLI lỗi ({exc_err}).",
+            }
 
     def read_latest_otp_from_gmail_inbox(self, message_id: str = "") -> dict[str, Any]:
         """Tự động vào hộp thư Gmail thật (`nep94121@gmail.com`) qua `gws gmail` để đọc thư vừa gửi và trích xuất mã OTP 6 số."""
@@ -1015,17 +1104,21 @@ class AuthInviteGmailMixin:
                     "maxResults": 5,
                     "q": 'subject:"Smart Home" (xác thực OR OTP OR verification)',
                 })
-                proc_list = subprocess.run(
-                    ["gws", "gmail", "users", "messages", "list", "--params", list_params],
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=12,
-                    shell=True,
+                proc_list = _run_gws_command(
+                    ["gmail", "users", "messages", "list", "--params", list_params],
+                    timeout=12.0,
                 )
-                if proc_list.returncode == 0 and '"messages"' in proc_list.stdout:
-                    obj_l = json.loads(proc_list.stdout[proc_list.stdout.find("{") :])
+                if proc_list.returncode != 0:
+                    return {
+                        "ok": False,
+                        "error": (
+                            f"gws messages list lỗi (rc={proc_list.returncode}): "
+                            f"{_sanitize_gws_error(proc_list.stderr or proc_list.stdout or 'unknown')}"
+                        ),
+                    }
+                list_stdout = proc_list.stdout or ""
+                if '"messages"' in list_stdout:
+                    obj_l = _parse_gws_json_object(list_stdout)
                     msgs = obj_l.get("messages", [])
                     if msgs:
                         target_id = msgs[0].get("id", "")
@@ -1034,19 +1127,29 @@ class AuthInviteGmailMixin:
                 return {"ok": False, "error": "Không tìm thấy message_id trong hộp thư Gmail."}
 
             get_params = json.dumps({"userId": "me", "id": target_id, "format": "full"})
-            proc_get = subprocess.run(
-                ["gws", "gmail", "users", "messages", "get", "--params", get_params],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=12,
-                shell=True,
+            proc_get = _run_gws_command(
+                ["gmail", "users", "messages", "get", "--params", get_params],
+                timeout=12.0,
             )
-            if proc_get.returncode != 0 or "{" not in proc_get.stdout:
-                return {"ok": False, "error": (proc_get.stderr or proc_get.stdout)[:200]}
+            get_stdout = proc_get.stdout or ""
+            if proc_get.returncode != 0 or "{" not in get_stdout:
+                return {
+                    "ok": False,
+                    "error": _sanitize_gws_error(
+                        proc_get.stderr or proc_get.stdout or f"exit={proc_get.returncode}",
+                        max_len=200,
+                    ),
+                }
 
-            msg_obj = json.loads(proc_get.stdout[proc_get.stdout.find("{") :])
+            msg_obj = _parse_gws_json_object(get_stdout)
+            if not msg_obj:
+                return {
+                    "ok": False,
+                    "error": _sanitize_gws_error(
+                        proc_get.stderr or get_stdout or "invalid json from gws",
+                        max_len=200,
+                    ),
+                }
             snippet = str(msg_obj.get("snippet", ""))
             headers = msg_obj.get("payload", {}).get("headers", [])
             subject = ""
@@ -1105,7 +1208,7 @@ class AuthInviteGmailMixin:
                 "error": "Đã đọc thư Gmail nhưng không tìm thấy chuỗi 6 số OTP.",
             }
         except Exception as exc:
-            return {"ok": False, "error": str(exc)[:200]}
+            return {"ok": False, "error": _format_gws_exception(exc, max_len=200)}
 
     def start_invite_oauth_registration(
         self,
