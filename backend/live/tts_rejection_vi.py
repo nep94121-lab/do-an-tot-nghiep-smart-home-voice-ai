@@ -558,6 +558,26 @@ def _read_sqlite_aoede_cache(
                 """,
                 (key,),
             ).fetchone()
+            if row is not None and row["pcm_bytes"]:
+                raw = bytes(row["pcm_bytes"])
+                if len(raw) >= 1500:
+                    return raw, str(row["model_id"] or "")
+            base_key = _aoede_cache_key(norm, speed=1.0)
+            base_row = conn.execute(
+                """
+                SELECT pcm_bytes, model_id FROM aoede_audio_cache
+                WHERE cache_key = ?
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (base_key,),
+            ).fetchone()
+            if base_row is not None and base_row["pcm_bytes"]:
+                raw_base = bytes(base_row["pcm_bytes"])
+                if len(raw_base) >= 1500:
+                    fast_pcm = accelerate_pcm24k_wsola(raw_base, speed=spd, trim_silence=True)
+                    if len(fast_pcm) >= 1500:
+                        return fast_pcm, str(base_row["model_id"] or "")
+            return b"", ""
         if row is not None and row["pcm_bytes"]:
             raw = bytes(row["pcm_bytes"])
             if len(raw) >= 1500:

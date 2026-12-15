@@ -1724,7 +1724,7 @@ class LiveToolDispatcherMixin:
             kind_map = {
                 "schedule": ("delete_schedule", {"time_hhmm": kw if ":" in kw else None, "schedule_id": kw if kw.startswith(("sc_", "sched_")) else ""}),
                 "rule": ("delete_compound_rule" if kw.startswith("crule_") else "delete_automation_rule", {"rule_id": kw if kw.startswith(("rule_", "crule_")) else ""}),
-                "scene": ("delete_custom_command", {"phrase": kw, "command_id": kw if kw.startswith("cmd_") else ""}),
+                "scene": ("delete_custom_command", {"phrase": kw, "command_id": kw if kw.startswith(("cmd_", "scene_")) else ""}),
             }
             act_k, pl = kind_map.get(kind, ("delete_schedule", {}))
             return await self._exec_immediate_live_nlu(

@@ -83,10 +83,10 @@ class TestVercelJsonSyntacticIntegrity:
     def test_all_route_regexes_compile(self, vercel_config: dict[str, Any]):
         root_rule, catchall_rule = vercel_config["redirects"]
         assert root_rule.get("source") == "/"
-        assert root_rule.get("destination") == "https://laptop-6i654f8c.tail3020d6.ts.net/"
+        assert root_rule.get("destination") == "https://desktop-iavbgcd.tail3020d6.ts.net/"
         assert root_rule.get("permanent") is True
         assert catchall_rule.get("source") == "/:path*"
-        assert catchall_rule.get("destination") == "https://laptop-6i654f8c.tail3020d6.ts.net/:path*"
+        assert catchall_rule.get("destination") == "https://desktop-iavbgcd.tail3020d6.ts.net/:path*"
         assert catchall_rule.get("permanent") is True
 
     def test_destination_files_exist_on_disk(self, vercel_config: dict[str, Any]):
@@ -104,7 +104,7 @@ class TestTrailingSlashAndBoundarySoundness:
 
     def test_mobile_exact_and_trailing_slash(self, vercel_config: dict[str, Any]):
         for rule in vercel_config["redirects"]:
-            assert rule["destination"].startswith("https://laptop-6i654f8c.tail3020d6.ts.net/")
+            assert rule["destination"].startswith("https://desktop-iavbgcd.tail3020d6.ts.net/")
             assert rule["permanent"] is True
 
     def test_architecture_exact_and_trailing_slash(self, vercel_config: dict[str, Any]):
@@ -119,7 +119,7 @@ class TestRoutePrecedenceAndConflictAvoidance:
     """Ensure all static assets remain available on FastAPI LENOVO origin."""
 
     def test_api_routes_precede_catchall(self, vercel_config: dict[str, Any]):
-        assert vercel_config["redirects"][-1]["destination"] == "https://laptop-6i654f8c.tail3020d6.ts.net/:path*"
+        assert vercel_config["redirects"][-1]["destination"] == "https://desktop-iavbgcd.tail3020d6.ts.net/:path*"
 
     def test_static_routes_precede_catchall(self, vercel_config: dict[str, Any]):
         assert (ROOT / "web" / "css" / "style.css").exists()

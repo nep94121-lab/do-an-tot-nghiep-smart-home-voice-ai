@@ -209,7 +209,7 @@ class TestVercelRoutingStress:
             None,
         )
         assert rule is not None
-        assert rule["destination"] == "https://laptop-6i654f8c.tail3020d6.ts.net/:path*"
+        assert rule["destination"] == "https://desktop-iavbgcd.tail3020d6.ts.net/:path*"
 
     def test_vercel_register_route_matches(self, vercel_config: dict[str, Any]):
         assert (ROOT / "web" / "login.html").exists()

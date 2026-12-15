@@ -128,7 +128,12 @@ async def broadcast_rest_state_to_bridges(
                 br.engine._last_synced_seq = getattr(_REST_ENGINE, "_last_synced_seq", 0)
                 br.engine._last_synced_ts_ns = getattr(_REST_ENGINE, "_last_synced_ts_ns", 0)
             if br.engine.devices is not _REST_ENGINE.devices:
-                br.engine.devices = copy.deepcopy(_REST_ENGINE.devices)
+                prev_applying = getattr(br.engine, "_applying_shared_state", False)
+                object.__setattr__(br.engine, "_applying_shared_state", True)
+                try:
+                    br.engine.devices = copy.deepcopy(_REST_ENGINE.devices)
+                finally:
+                    object.__setattr__(br.engine, "_applying_shared_state", prev_applying)
             if br.engine.mqtt_bridge is not _REST_ENGINE.mqtt_bridge:
                 br.engine.mqtt_bridge.esp8266_status = copy.deepcopy(_REST_ENGINE.mqtt_bridge.esp8266_status)
                 br.engine.mqtt_bridge.dht11_telemetry = copy.deepcopy(_REST_ENGINE.mqtt_bridge.dht11_telemetry)

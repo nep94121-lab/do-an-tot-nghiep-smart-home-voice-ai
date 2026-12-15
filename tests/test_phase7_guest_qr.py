@@ -135,7 +135,7 @@ def test_route_guest_and_vercel_rewrite_configured(client: TestClient) -> None:
     assert any(
         r.get("source") == "/:path*"
         and r.get("permanent") is True
-        and "https://laptop-6i654f8c.tail3020d6.ts.net/:path*" == r.get("destination")
+        and "https://desktop-iavbgcd.tail3020d6.ts.net/:path*" == r.get("destination")
         for r in redirects
     ), "vercel.json chưa cấu hình Edge 308 redirect tới máy chủ LENOVO!"
 

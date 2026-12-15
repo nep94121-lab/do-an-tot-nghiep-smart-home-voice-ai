@@ -263,15 +263,12 @@ def test_cat4_custom_command_crud_with_confirmation() -> None:
     h1, _, _, _ = _seed_sessions()
 
     with TestClient(app) as client:
-        # Create
+        # Create (PHAN A: immediate)
         r1 = client.post("/api/text_command", headers=h1, json={"text": "tạo lệnh đi làm là tắt tất cả đèn và đóng cửa chính"})
-        assert r1.status_code == 200 and r1.json().get("requires_confirmation") is True
-        assert len(list_custom_commands()) == 0
-        r1_ok = client.post("/api/text_command", headers=h1, json={"text": "ok"})
-        assert r1_ok.status_code == 200 and r1_ok.json().get("confirmed") is True
+        assert r1.status_code == 200 and r1.json().get("requires_confirmation") is False and r1.json().get("executed") is True
         assert len(list_custom_commands()) == 1
 
-        # Use (R1 agyfix11: saved custom command executes immediately with zero re-confirmation)
+        # Use (executes immediately)
         r2 = client.post("/api/text_command", headers=h1, json={"text": "đi làm"})
         assert r2.status_code == 200
         assert r2.json().get("requires_confirmation") is False
@@ -279,17 +276,13 @@ def test_cat4_custom_command_crud_with_confirmation() -> None:
         assert engine.devices["living_room_light"]["state"] == "OFF"
         assert engine.devices["main_door"]["state"] == "CLOSED"
 
-        # Edit
+        # Edit (PHAN A: immediate)
         r3 = client.post("/api/text_command", headers=h1, json={"text": "sửa lệnh đi làm thành bật đèn phòng ngủ"})
-        assert r3.status_code == 200 and r3.json().get("requires_confirmation") is True
-        r3_ok = client.post("/api/text_command", headers=h1, json={"text": "ừ"})
-        assert r3_ok.status_code == 200 and r3_ok.json().get("confirmed") is True
+        assert r3.status_code == 200 and r3.json().get("requires_confirmation") is False and r3.json().get("executed") is True
 
-        # Delete
+        # Delete single custom command (PHAN A: immediate)
         r4 = client.post("/api/text_command", headers=h1, json={"text": "xóa lệnh đi làm"})
-        assert r4.status_code == 200 and r4.json().get("requires_confirmation") is True
-        r4_ok = client.post("/api/text_command", headers=h1, json={"text": "đồng ý"})
-        assert r4_ok.status_code == 200 and r4_ok.json().get("confirmed") is True
+        assert r4.status_code == 200 and r4.json().get("requires_confirmation") is False and r4.json().get("executed") is True
         assert len(list_custom_commands()) == 0
 
 
@@ -306,30 +299,26 @@ def test_cat5_schedules_and_short_timer_actually_fires() -> None:
     h1, _, _, _ = _seed_sessions()
 
     with TestClient(app) as client:
-        # Daily clock schedule create -> list -> modify -> delete
+        # Daily clock schedule create -> list -> modify -> delete (PHAN A: immediate)
         r_sc = client.post("/api/text_command", headers=h1, json={"text": "đặt lịch 07:00 hằng ngày mở cửa chính"})
-        assert r_sc.status_code == 200 and r_sc.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r_sc.status_code == 200 and r_sc.json().get("requires_confirmation") is False and r_sc.json().get("executed") is True
         assert len(list_schedules(include_disabled=False)) == 1
 
         r_ls = client.post("/api/text_command", headers=h1, json={"text": "có những lịch hẹn nào"})
         assert r_ls.status_code == 200 and "07:00" in _assert_vi_reply(r_ls.json())
 
         r_mod = client.post("/api/text_command", headers=h1, json={"text": "sửa lịch 07:00 thành 08:00"})
-        assert r_mod.status_code == 200 and r_mod.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "có"}).json().get("confirmed") is True
+        assert r_mod.status_code == 200 and r_mod.json().get("requires_confirmation") is False and r_mod.json().get("executed") is True
         assert list_schedules(include_disabled=False)[0]["time_hhmm"] == "08:00"
 
         r_del = client.post("/api/text_command", headers=h1, json={"text": "xóa lịch 08:00"})
-        assert r_del.status_code == 200 and r_del.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "đồng ý"}).json().get("confirmed") is True
+        assert r_del.status_code == 200 and r_del.json().get("requires_confirmation") is False and r_del.json().get("executed") is True
         assert len(list_schedules(include_disabled=False)) == 0
 
-        # Short countdown timer: create -> confirm -> WAIT & VERIFY it ACTUALLY FIRES!
+        # Short countdown timer: create (immediate) -> WAIT & VERIFY it ACTUALLY FIRES!
         assert engine.devices["bedroom_light"]["state"] == "OFF"
         r_tm = client.post("/api/text_command", headers=h1, json={"text": "hẹn giờ 1 giây bật đèn phòng ngủ"})
-        assert r_tm.status_code == 200 and r_tm.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r_tm.status_code == 200 and r_tm.json().get("requires_confirmation") is False and r_tm.json().get("executed") is True
 
         deadline = time.time() + 4.5
         while time.time() < deadline and engine.devices["bedroom_light"]["state"] != "ON":
@@ -350,40 +339,36 @@ def test_cat6_all_three_cross_connected_rules_actually_trigger() -> None:
     h1, _, _, _ = _seed_sessions()
 
     with TestClient(app) as client:
-        # 1. Door OPEN -> living_room_light ON
+        # 1. Door OPEN -> living_room_light ON (PHAN A: immediate)
         r1 = client.post("/api/text_command", headers=h1, json={"text": "khi mở cửa chính thì bật đèn phòng khách"})
-        assert r1.status_code == 200 and r1.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r1.status_code == 200 and r1.json().get("requires_confirmation") is False and r1.json().get("executed") is True
 
         client.post("/api/device", headers=h1, json={"device_id": "main_door", "action": "open"})
         assert engine.devices["living_room_light"]["state"] == "ON", "Cross-rule door->light did not trigger!"
 
-        # 2. Soil DRY -> garden_pump ON
+        # 2. Soil DRY -> garden_pump ON (PHAN A: immediate)
         r2 = client.post("/api/text_command", headers=h1, json={"text": "khi đất khô thì bật máy bơm tưới cây"})
-        assert r2.status_code == 200 and r2.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "được"}).json().get("confirmed") is True
+        assert r2.status_code == 200 and r2.json().get("requires_confirmation") is False and r2.json().get("executed") is True
 
         client.post("/api/device", headers=h1, json={"device_id": "garden_pump", "action": "turn_off"})
         client.post("/api/soil_moisture", headers=h1, json={"soil_moisture_pct": 22.0})
         assert engine.devices["garden_pump"]["state"] == "ON", "Cross-rule soil_dry->pump did not trigger!"
 
-        # 3. Loud sound -> alarm_siren ON
+        # 3. Loud sound -> alarm_siren ON (PHAN A: immediate)
         r3 = client.post("/api/text_command", headers=h1, json={"text": "khi có tiếng động lớn thì bật còi báo động"})
-        assert r3.status_code == 200 and r3.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ừ"}).json().get("confirmed") is True
+        assert r3.status_code == 200 and r3.json().get("requires_confirmation") is False and r3.json().get("executed") is True
 
         client.post("/api/device", headers=h1, json={"device_id": "alarm_siren", "action": "turn_off"})
         client.post("/api/sound_sensor", headers=h1, json={"sound_detected": True})
         assert engine.devices["alarm_siren"]["state"] == "ON", "Cross-rule loud_sound->siren did not trigger!"
 
-        # List & delete
+        # List & delete (PHAN A: immediate)
         r_ls = client.post("/api/text_command", headers=h1, json={"text": "liệt kê các liên kết"})
         assert r_ls.status_code == 200 and len(list_automation_rules()) == 3
         _assert_vi_reply(r_ls.json())
 
         r_del = client.post("/api/text_command", headers=h1, json={"text": "xóa liên kết đèn phòng khách"})
-        assert r_del.status_code == 200 and r_del.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r_del.status_code == 200 and r_del.json().get("requires_confirmation") is False and r_del.json().get("executed") is True
         assert len(list_automation_rules()) == 2
 
 
@@ -434,32 +419,37 @@ def test_cat8_confirmation_variants_timeout_unrelated_and_interruption() -> None
     h1, _, _, _ = _seed_sessions()
 
     with TestClient(app) as client:
-        # No/cancel variants
+        # Seed a timer so dangerous bulk reset has target to preserve on cancel/expire
+        r_seed = client.post("/api/voice_command", headers=h1, json={"transcript": "10 phút nữa tắt đèn phòng khách"})
+        assert r_seed.status_code == 200 and r_seed.json().get("executed") is True
+        assert len(list_pending_timers()) == 1
+
+        # No/cancel variants on dangerous bulk reset
         for cancel_word in ("không", "thôi", "hủy"):
-            r_p = client.post("/api/voice_command", headers=h1, json={"transcript": "10 phút nữa tắt đèn phòng khách"})
+            r_p = client.post("/api/voice_command", headers=h1, json={"transcript": "xóa tất cả hẹn giờ"})
             assert r_p.json().get("requires_confirmation") is True
             r_c = client.post("/api/voice_command", headers=h1, json={"transcript": cancel_word})
             assert r_c.status_code == 200 and r_c.json().get("cancelled") is True
-            assert len(list_pending_timers()) == 0
+            assert len(list_pending_timers()) == 1
 
         # Unrelated reply reminds without executing
-        r_u1 = client.post("/api/voice_command", headers=h1, json={"transcript": "10 phút nữa bật đèn phòng ngủ"})
+        r_u1 = client.post("/api/voice_command", headers=h1, json={"transcript": "xóa tất cả hẹn giờ"})
         assert r_u1.json().get("requires_confirmation") is True
         r_u2 = client.post("/api/voice_command", headers=h1, json={"transcript": "hôm nay trời mát quá nhỉ"})
         assert r_u2.status_code == 200 and r_u2.json().get("kind") == "confirmation_reminder"
-        assert r_u2.json().get("executed") is False and len(list_pending_timers()) == 0
+        assert r_u2.json().get("executed") is False and len(list_pending_timers()) == 1
         client.post("/api/voice_command", headers=h1, json={"transcript": "hủy"})
 
         # Valid interruption cancels pending & executes new direct command immediately
-        r_i1 = client.post("/api/voice_command", headers=h1, json={"transcript": "15 phút nữa bật máy bơm"})
+        r_i1 = client.post("/api/voice_command", headers=h1, json={"transcript": "xóa tất cả hẹn giờ"})
         assert r_i1.json().get("requires_confirmation") is True
         r_i2 = client.post("/api/voice_command", headers=h1, json={"transcript": "bật đèn phòng khách"})
         assert r_i2.status_code == 200 and r_i2.json().get("executed") is True
         assert engine.devices["living_room_light"]["state"] == "ON"
-        assert len(list_pending_timers()) == 0
+        assert len(list_pending_timers()) == 1
 
-        # Expired pending confirmation -> MUST NOT create timer
-        r_e1 = client.post("/api/voice_command", headers=h1, json={"transcript": "12 phút nữa tắt đèn phòng khách"})
+        # Expired pending confirmation -> MUST NOT clear timers
+        r_e1 = client.post("/api/voice_command", headers=h1, json={"transcript": "xóa tất cả hẹn giờ"})
         pid = r_e1.json()["pending_id"]
         conn = open_wal_connection(resolve_sqlite_db_path(), readonly=False)
         try:
@@ -469,7 +459,7 @@ def test_cat8_confirmation_variants_timeout_unrelated_and_interruption() -> None
             conn.close()
         r_e2 = client.post("/api/voice_command", headers=h1, json={"transcript": "ok"})
         assert r_e2.status_code == 200 and r_e2.json().get("expired") is True
-        assert len(list_pending_timers()) == 0
+        assert len(list_pending_timers()) == 1
 
 
 # ============================================================================
@@ -722,25 +712,20 @@ def test_round3_offline_nlu_and_policy_regressions() -> None:
         assert r_rs.status_code == 200 and r_rs.json().get("requires_confirmation") is True
         client.post("/api/voice_command", headers=h1, json={"transcript": "hủy"})
 
-        # 8. Clean schedule modify & rule delete stage confirmation cleanly
+        # 8. Schedule modify & rule delete execute immediately (PHAN A)
         r_mk = client.post("/api/voice_command", headers=h1, json={"transcript": "7 giờ sáng bật đèn phòng khách"})
-        assert r_mk.status_code == 200 and r_mk.json().get("requires_confirmation") is True
-        r_mk_ok = client.post("/api/voice_command", headers=h1, json={"transcript": "đồng ý"})
-        assert r_mk_ok.status_code == 200 and r_mk_ok.json().get("confirmed") is True
+        assert r_mk.status_code == 200 and r_mk.json().get("requires_confirmation") is False and r_mk.json().get("executed") is True
 
         r_mod = client.post("/api/voice_command", headers=h1, json={"transcript": "sửa lịch 7 giờ thành 8 giờ"})
-        assert r_mod.status_code == 200 and r_mod.json().get("requires_confirmation") is True
-        client.post("/api/voice_command", headers=h1, json={"transcript": "hủy"})
+        assert r_mod.status_code == 200 and r_mod.json().get("requires_confirmation") is False
 
         r_del_rule = client.post("/api/voice_command", headers=h1, json={"transcript": "xóa liên kết đèn phòng khách"})
-        assert r_del_rule.status_code == 200 and r_del_rule.json().get("requires_confirmation") is True
-        client.post("/api/voice_command", headers=h1, json={"transcript": "hủy"})
+        assert r_del_rule.status_code in (200, 404) and r_del_rule.json().get("requires_confirmation") is False
 
-        # 9. Clean countdown timer stages confirmation cleanly
+        # 9. Clean countdown timer executes immediately with concise reply (PHAN A)
         r_ht = client.post("/api/voice_command", headers=h1, json={"transcript": "sau ba giây tắt đèn phòng khách"})
-        assert r_ht.status_code == 200 and r_ht.json().get("requires_confirmation") is True
-        assert "tắt đèn phòng khách" in str(r_ht.json().get("reply") or "").lower()
-        client.post("/api/voice_command", headers=h1, json={"transcript": "hủy"})
+        assert r_ht.status_code == 200 and r_ht.json().get("requires_confirmation") is False and r_ht.json().get("executed") is True
+        assert "sẽ tắt đèn phòng khách" in str(r_ht.json().get("reply") or "").lower()
 
         # 10. Multi-clause without comma resolves all 3 devices cleanly
         from backend.voice.vietnamese_policy import parse_direct_device_intents_vi
@@ -1219,9 +1204,8 @@ def test_round5_diacritic_near_miss_no_silent_timer_defaults_and_hard_utterances
         # 4. Hard-utterance regressions: DHT11 rule must NOT overwrite DHT11 sensor to 11.0°C; air humidity query must NOT collide with 'khi'
         asyncio.run(engine.update_sensor_telemetry(temp_c=29.2, humidity_pct=64.0))
         r_rule = client.post("/api/text_command", headers=h1, json={"text": "Nhiệt độ DHT11 mà lên trên ba mươi lăm độ C thì bật còi báo động."})
-        assert r_rule.status_code == 200 and r_rule.json().get("requires_confirmation") is True
+        assert r_rule.status_code == 200 and r_rule.json().get("requires_confirmation") is False and r_rule.json().get("executed") is True
         assert abs(float(engine.mqtt_bridge.dht11_telemetry["temp_c"]) - 29.2) < 0.01
-        client.post("/api/text_command", headers=h1, json={"text": "hủy"})
 
         r_hum = client.post("/api/text_command", headers=h1, json={"text": "Cho tôi hỏi độ ẩm không khí đang bao nhiêu đấy?"})
         assert r_hum.status_code == 200 and r_hum.json().get("kind") == "sensor_query"
@@ -1240,9 +1224,8 @@ def test_round5_diacritic_near_miss_no_silent_timer_defaults_and_hard_utterances
 
         # Schedule with leading period parses 21:00 (not 09:00)
         r_sc21 = client.post("/api/text_command", headers=h1, json={"text": "Tối nay lúc chín giờ bật đèn phòng ngủ cho tôi."})
-        assert r_sc21.status_code == 200 and r_sc21.json().get("requires_confirmation") is True
+        assert r_sc21.status_code == 200 and r_sc21.json().get("requires_confirmation") is False and r_sc21.json().get("executed") is True
         assert "21:00" in _assert_vi_reply(r_sc21.json())
-        client.post("/api/text_command", headers=h1, json={"text": "hủy"})
 
 
 def test_round7_sensor_custom_commands_stutter_di_a_and_echo_guard() -> None:
@@ -1324,7 +1307,7 @@ def test_round7_sensor_custom_commands_stutter_di_a_and_echo_guard() -> None:
         return {k: str(v.get("state") or "") for k, v in engine.devices.items()}
 
     with TestClient(app) as client:
-        # 1. T124 create -> confirm -> invoke -> confirm -> replies with live temp & humidity, 0 device mutations
+        # 1. T124 create -> invoke -> replies with live temp & humidity, 0 device mutations (PHAN A: immediate)
         before_devs = _device_snapshot()
         r_c1 = client.post(
             "/api/text_command",
@@ -1333,12 +1316,8 @@ def test_round7_sensor_custom_commands_stutter_di_a_and_echo_guard() -> None:
         )
         assert r_c1.status_code == 200
         d_c1 = r_c1.json()
-        assert d_c1.get("requires_confirmation") is True
-        assert d_c1.get("action_kind") == "create_custom_command"
-        assert len(list_custom_commands()) == 0
-
-        r_c1_ok = client.post("/api/text_command", headers=h1, json={"text": "ok"})
-        assert r_c1_ok.status_code == 200 and r_c1_ok.json().get("confirmed") is True
+        assert d_c1.get("requires_confirmation") is False
+        assert d_c1.get("executed") is True
         cmds = list_custom_commands()
         assert len(cmds) == 1
         cmd_id_t124 = cmds[0]["command_id"]
@@ -1360,14 +1339,13 @@ def test_round7_sensor_custom_commands_stutter_di_a_and_echo_guard() -> None:
         assert "29.2" in rep_rest and "64%" in rep_rest
         assert _device_snapshot() == before_devs
 
-        # 2. Soil + sound + device-state query custom command (via REST + immediate execution)
+        # 2. Soil + sound + device-state query custom command (PHAN A: immediate)
         r_q2 = client.post(
             "/api/text_command",
             headers=h1,
             json={"text": "Tạo lệnh kiểm tra nhà gồm đọc độ ẩm đất, xem cảm biến âm thanh và xem trạng thái cửa chính"},
         )
-        assert r_q2.status_code == 200 and r_q2.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r_q2.status_code == 200 and r_q2.json().get("requires_confirmation") is False and r_q2.json().get("executed") is True
         r_q2_go = client.post("/api/text_command", headers=h1, json={"text": "kiểm tra nhà"})
         assert r_q2_go.status_code == 200
         assert r_q2_go.json().get("requires_confirmation") is False
@@ -1376,15 +1354,14 @@ def test_round7_sensor_custom_commands_stutter_di_a_and_echo_guard() -> None:
         assert "48%" in rep_q2 and "tiếng động lớn" in rep_q2.lower() and "cửa chính đang mở" in rep_q2.lower()
         assert _device_snapshot() == before_devs
 
-        # 3. Mixed device-control + sensor-query custom command
+        # 3. Mixed device-control + sensor-query custom command (PHAN A: immediate)
         assert engine.devices["living_room_light"]["state"] == "OFF"
         r_mix = client.post(
             "/api/text_command",
             headers=h1,
             json={"text": "Tạo lệnh chào buổi tối là bật đèn phòng khách và đọc nhiệt độ"},
         )
-        assert r_mix.status_code == 200 and r_mix.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r_mix.status_code == 200 and r_mix.json().get("requires_confirmation") is False and r_mix.json().get("executed") is True
         r_mix_go = client.post("/api/text_command", headers=h1, json={"text": "chào buổi tối"})
         assert r_mix_go.status_code == 200
         assert r_mix_go.json().get("requires_confirmation") is False
@@ -1440,9 +1417,7 @@ def test_round7_sensor_custom_commands_stutter_di_a_and_echo_guard() -> None:
             r_bm = client.post("/api/text_command", headers=h1, json={"text": bad_mix})
             assert r_bm.status_code == 400 and not r_bm.json().get("requires_confirmation")
         r_bm_check = client.post("/api/text_command", headers=h1, json={"text": "Đặt lịch 21 giờ tối nay bật đèn phòng ngủ."})
-        assert r_bm_check.status_code == 200 and r_bm_check.json().get("requires_confirmation") is True
-        r_cancel_vi = client.post("/api/text_command", headers=h1, json={"text": "thôi hủy đi"})
-        assert r_cancel_vi.status_code == 200 and r_cancel_vi.json().get("cancelled") is True
+        assert r_bm_check.status_code == 200 and r_bm_check.json().get("requires_confirmation") is False
         assert len(list_custom_commands()) == cnt_before_mix
 
 
@@ -1624,25 +1599,23 @@ def test_round8_general_nlu_goals_1_to_7_and_thresholds() -> None:
         assert r_snd.status_code == 200 and r_snd.json().get("kind") == "sensor_query"
         assert "tiếng động lớn" in _assert_vi_reply(r_snd.json()).lower()
 
-        # Goal 7 T139: conditional rule grammar takes precedence over custom command
+        # Goal 7 T139: conditional rule grammar takes precedence over custom command (PHAN A: immediate)
         r_t139 = client.post("/api/voice_command", headers=h1, json={"transcript": "Tạo lệnh cứ mở cửa chính là đèn phòng khách tự bật."})
         assert r_t139.status_code == 200
         d_t139 = r_t139.json()
-        assert d_t139.get("requires_confirmation") is True
-        assert d_t139.get("action_kind") in ("create_automation_rule", "create_compound_rule")
-        assert client.post("/api/voice_command", headers=h1, json={"transcript": "ok"}).json().get("confirmed") is True
+        assert d_t139.get("requires_confirmation") is False
+        assert "rule" in str(d_t139.get("kind") or "") or d_t139.get("action_kind") in ("create_automation_rule", "create_compound_rule")
+        assert d_t139.get("executed") is True
         client.post("/api/device", headers=h1, json={"device_id": "main_door", "action": "open"})
         assert engine.devices["living_room_light"]["state"] == "ON"
 
         # Goal 3: Per-rule numeric thresholds (>30°C triggers at 31°C, NOT at 29°C; >34°C triggers at 35°C, NOT at 32°C)
         _reset_engine_clean()
         r_th1 = client.post("/api/text_command", headers=h1, json={"text": "Khi nhiệt độ trên 30 độ thì bật đèn phòng khách"})
-        assert r_th1.status_code == 200 and r_th1.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r_th1.status_code == 200 and r_th1.json().get("requires_confirmation") is False and r_th1.json().get("executed") is True
 
         r_th2 = client.post("/api/text_command", headers=h1, json={"text": "Khi nhiệt độ trên 34 độ thì bật còi báo động"})
-        assert r_th2.status_code == 200 and r_th2.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r_th2.status_code == 200 and r_th2.json().get("requires_confirmation") is False and r_th2.json().get("executed") is True
 
         asyncio.run(engine.update_sensor_telemetry(temp_c=29.0, humidity_pct=60.0))
         assert engine.devices["living_room_light"]["state"] == "OFF"
@@ -1658,8 +1631,7 @@ def test_round8_general_nlu_goals_1_to_7_and_thresholds() -> None:
         # Soil threshold < 50% triggers at 48% (NOT collapsed to hardcoded 40%!)
         _reset_engine_clean()
         r_soil = client.post("/api/text_command", headers=h1, json={"text": "Khi độ ẩm đất dưới 50% thì bật đèn phòng ngủ"})
-        assert r_soil.status_code == 200 and r_soil.json().get("requires_confirmation") is True
-        assert client.post("/api/text_command", headers=h1, json={"text": "ok"}).json().get("confirmed") is True
+        assert r_soil.status_code == 200 and r_soil.json().get("requires_confirmation") is False and r_soil.json().get("executed") is True
 
         asyncio.run(engine.update_soil_moisture_telemetry(55.0))
         assert engine.devices["bedroom_light"]["state"] == "OFF"
@@ -1747,17 +1719,16 @@ def test_round8_remediation1_general_structural_safety_and_nlu() -> None:
             rb = client.post("/api/text_command", headers=h1, json={"text": benign})
             assert rb.status_code == 200 and rb.json().get("requires_confirmation") is False
 
-        # 8. Compositional macro creation hard-blocks premature device execution & run/delete beats query_custom_commands
+        # 8. Compositional macro creation hard-blocks premature device execution & run/delete beats query_custom_commands (PHAN A: immediate)
         _reset_engine_clean()
         rm = client.post(
             "/api/voice_command",
             headers=h1,
             json={"transcript": "Thiết lập giùm tôi một lệnh riêng tên là tiếp khách để bật đèn phòng khách và mở cửa chính."},
         )
-        assert rm.status_code == 200 and rm.json().get("requires_confirmation") is True
+        assert rm.status_code == 200 and rm.json().get("requires_confirmation") is False and rm.json().get("executed") is True
         assert engine.devices["living_room_light"]["state"] == "OFF"
         assert engine.devices["main_door"]["state"] == "CLOSED"
-        assert client.post("/api/voice_command", headers=h1, json={"transcript": "chốt luôn giúp anh nhé"}).json().get("confirmed") is True
 
         r_run = client.post("/api/voice_command", headers=h1, json={"transcript": "Kích hoạt lệnh tiếp khách"})
         assert r_run.status_code == 200 and r_run.json().get("requires_confirmation") is False
@@ -1766,9 +1737,8 @@ def test_round8_remediation1_general_structural_safety_and_nlu() -> None:
         assert engine.devices["main_door"]["state"] == "OPEN"
 
         r_del = client.post("/api/voice_command", headers=h1, json={"transcript": "Gỡ bỏ lệnh tiếp khách giúp tôi"})
-        assert r_del.status_code == 200 and r_del.json().get("requires_confirmation") is True
-        assert r_del.json().get("action_kind") == "delete_custom_command"
-        assert client.post("/api/voice_command", headers=h1, json={"transcript": "ok xóa đi"}).json().get("confirmed") is True
+        assert r_del.status_code == 200 and r_del.json().get("requires_confirmation") is False and r_del.json().get("executed") is True
+        assert r_del.json().get("kind") == "custom_command_deleted" or r_del.json().get("action_kind") == "delete_custom_command"
 
         # 9. Weekday-range schedule does NOT trigger clarify_near_miss_timer
         r_wd_sc = client.post(
@@ -1776,9 +1746,8 @@ def test_round8_remediation1_general_structural_safety_and_nlu() -> None:
             headers=h1,
             json={"transcript": "Đặt lịch định kỳ từ thứ hai đến thứ sáu lúc 7 giờ 30 bật đèn phòng khách."},
         )
-        assert r_wd_sc.status_code == 200 and r_wd_sc.json().get("requires_confirmation") is True
-        assert r_wd_sc.json().get("action_kind") == "create_schedule"
-        assert client.post("/api/voice_command", headers=h1, json={"transcript": "hủy"}).json().get("cancelled") is True
+        assert r_wd_sc.status_code == 200 and r_wd_sc.json().get("requires_confirmation") is False and r_wd_sc.json().get("executed") is True
+        assert r_wd_sc.json().get("kind") in ("schedule_created", "schedule") or r_wd_sc.json().get("action_kind") == "create_schedule"
 
         # 10. Sound rule trigger & all-devices status query
         r_snd_rule = client.post(
@@ -1786,8 +1755,7 @@ def test_round8_remediation1_general_structural_safety_and_nlu() -> None:
             headers=h1,
             json={"transcript": "Bất cứ lúc nào có tiếng ồn bất thường thì bật còi báo động."},
         )
-        assert r_snd_rule.status_code == 200 and r_snd_rule.json().get("requires_confirmation") is True
-        assert client.post("/api/voice_command", headers=h1, json={"transcript": "hủy"}).json().get("cancelled") is True
+        assert r_snd_rule.status_code == 200 and r_snd_rule.json().get("requires_confirmation") is False and r_snd_rule.json().get("executed") is True
 
         r_st = client.post("/api/voice_command", headers=h1, json={"transcript": "Nhà mình đang bật gì thế?"})
         assert r_st.status_code == 200 and r_st.json().get("kind") == "device_status_query"

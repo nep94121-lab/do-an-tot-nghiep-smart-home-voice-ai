@@ -532,16 +532,14 @@ class TestP1ConfirmToolSafeDefault:
         bridge = _make_bridge(engine, owner)
 
         step1 = asyncio.run(
-            bridge.handle_tool_call(
-                _fc("create_schedule", {"device_id": "main_door", "action": "open", "time_hhmm": "07:30", "schedule_type": "once"})
-            )
+            bridge.handle_tool_call(_fc("request_factory_reset", {"scope": "all"}))
         )
         assert step1.get("requires_confirmation") is True
-        assert len(list_schedules(include_disabled=False)) == 0
+        assert engine.devices["main_door"]["state"] in ("CLOSED", "OPEN")
 
         step2 = asyncio.run(bridge.handle_tool_call(_fc("confirm_or_cancel_pending_action", bad_args)))
-        assert len(list_schedules(include_disabled=False)) == 0, (
-            f"Pending main_door schedule executed with unsafe args={bad_args}: {step2}"
+        assert step2.get("executed") is not True, (
+            f"Pending factory_reset executed with unsafe args={bad_args}: {step2}"
         )
 
     def test_explicit_boolean_true_executes_pending_action(self) -> None:
@@ -552,15 +550,19 @@ class TestP1ConfirmToolSafeDefault:
         owner = _make_session("fix8_conf_ok", "Owner Ok", 1, "ADMIN")
         bridge = _make_bridge(engine, owner)
 
-        step1 = asyncio.run(
+        sc = asyncio.run(
             bridge.handle_tool_call(
                 _fc("create_schedule", {"device_id": "main_door", "action": "open", "time_hhmm": "07:45", "schedule_type": "once"})
             )
         )
+        assert sc.get("ok") is True and len(list_schedules(include_disabled=False)) == 1
+        step1 = asyncio.run(
+            bridge.handle_tool_call(_fc("reset_user_pool", {"pool_kind": "schedules"}))
+        )
         assert step1.get("requires_confirmation") is True
         step2 = asyncio.run(bridge.handle_tool_call(_fc("confirm_or_cancel_pending_action", {"confirmed": True})))
         assert step2.get("ok") is True
-        assert len(list_schedules(include_disabled=False)) == 1
+        assert len(list_schedules(include_disabled=False)) == 0
         reset_timers_and_schedules_scoped(clear_all=True)
 
     def test_engine_confirm_pending_action_default_is_false(self) -> None:
@@ -608,22 +610,10 @@ class TestP2VietnameseDurationHumanization:
         )
         assert res1 is not None
         p1 = res1.get("payload") if isinstance(res1.get("payload"), dict) else res1
-        assert p1.get("requires_confirmation") is True
+        assert p1.get("requires_confirmation") is False and p1.get("executed") is True
         spoken = str(p1.get("exact_spoken_reply") or p1.get("reply") or "")
-        assert "10 phút" in spoken, f"Expected '10 phút' in confirmation prompt, got: {spoken}"
+        assert "10 phút" in spoken, f"Expected '10 phút' in timer reply, got: {spoken}"
         assert "600 giây" not in spoken, f"Must not say '600 giây', got: {spoken}"
-
-        res2 = asyncio.run(
-            handle_confirmation_reply(
-                raw_text="ok",
-                engine=engine,
-                session=owner,
-                source="test_agyfix8",
-            )
-        )
-        assert res2 is not None
-        p2 = res2.get("payload") if isinstance(res2.get("payload"), dict) else res2
-        assert p2.get("ok") is True
 
         res_list = asyncio.run(
             process_automation_nlu_command(

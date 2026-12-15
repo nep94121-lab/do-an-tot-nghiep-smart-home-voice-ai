@@ -271,7 +271,11 @@ class ConditionalGZipMiddleware:
         self.gzip_app = GZipMiddleware(app, minimum_size=minimum_size)
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
-        if scope.get("type") == "http" and scope.get("path") == "/api/events":
+        if scope.get("type") == "http" and scope.get("path") in (
+            "/api/events",
+            "/api/voice_command_stream",
+            "/api/voice/command_stream",
+        ):
             await self.app(scope, receive, send)
             return
         await self.gzip_app(scope, receive, send)

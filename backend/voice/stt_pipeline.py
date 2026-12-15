@@ -38,7 +38,20 @@ from backend.voice_config import (
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-VOICES_DIR = pathlib.Path.home() / "datn-wt" / "voices"
+
+
+def _resolve_voices_dir() -> pathlib.Path:
+    for cand in (
+        ROOT / "voices",
+        ROOT.parent / "voices",
+        pathlib.Path.home() / "datn-wt" / "voices",
+    ):
+        if cand.exists():
+            return cand
+    return pathlib.Path.home() / "datn-wt" / "voices"
+
+
+VOICES_DIR = _resolve_voices_dir()
 SIGNATURES_JSON_PATH = pathlib.Path(__file__).resolve().parent / "real_voices_signatures.json"
 
 FIXED_REJECTION_PHRASE_VI = "Xin lỗi, bạn không có quyền thực hiện lệnh này."
@@ -109,10 +122,25 @@ def load_real_voices_signatures() -> dict[str, Any]:
     return _CACHED_SIGNATURES_DATA
 
 
+def resolve_voice_asset_path(raw_path: str) -> pathlib.Path:
+    """Resolve a path from real_voices_signatures.json against ROOT, ROOT.parent, or VOICES_DIR."""
+    p = pathlib.Path(str(raw_path or "").strip())
+    if p.is_absolute():
+        return p
+    parts = p.parts
+    rel_under_voices = (
+        pathlib.Path(*parts[1:]) if parts and parts[0].lower() == "voices" else p
+    )
+    for cand in (ROOT / p, ROOT.parent / p, VOICES_DIR / rel_under_voices):
+        if cand.exists():
+            return cand
+    return VOICES_DIR / rel_under_voices
+
+
 def resolve_level1_owner_audio_path(
     command_key: str = "bat_den_phong_khach",
 ) -> pathlib.Path:
-    """Tu dong phat hien file giong Chu nha Level 1 tai C:/Users/LENOVO/datn-wt/voices/level1_owner.*
+    """Tu dong phat hien file giong Chu nha Level 1 tai VOICES_DIR/level1_owner.*
     Neu chua co file level1_owner.*, fallback an toan sang cac ban thu giong that cua Sep trong test_audio/.
     """
     if VOICES_DIR.exists():
@@ -121,6 +149,16 @@ def resolve_level1_owner_audio_path(
             p = pathlib.Path(m)
             if p.is_file() and p.stat().st_size > 100:
                 return p
+
+    hook_path = (
+        load_real_voices_signatures()
+        .get("level1_owner_hook", {})
+        .get("owner_enroll_path", "")
+    )
+    if hook_path:
+        resolved_hook = resolve_voice_asset_path(str(hook_path))
+        if resolved_hook.is_file() and resolved_hook.stat().st_size > 100:
+            return resolved_hook
 
     sep_dir = ROOT / "test_audio" / "cac_cau_lenh_cua_sep"
     mapping = {
