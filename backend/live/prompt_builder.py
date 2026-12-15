@@ -158,8 +158,10 @@ fn_set_word_mapping = types.FunctionDeclaration(
 fn_create_alias_rule = types.FunctionDeclaration(
     name="create_alias_rule",
     description=(
-        "ĐỔI LỆNH / GÁN KHẨU LỆNH (Command Phrase Remapping): Khi người dùng muốn đổi câu lệnh mở/đóng/bật/tắt "
-        "hoặc tạo khẩu lệnh riêng cho 1 hay nhiều thiết bị. Thực thi ngay (KHÔNG hỏi xác nhận) và đọc ngắn gọn `exact_spoken_reply`."
+        "TẠO MỚI KHẨU LỆNH / GÁN LỆNH RIÊNG: Chỉ dùng khi người dùng TẠO/DẠY/THÊM khẩu lệnh mới "
+        "cho 1 hay nhiều thiết bị. Nếu người dùng muốn SỬA/CHỈNH SỬA/CẬP NHẬT lệnh đã tồn tại "
+        "(VD: 'Sửa lệnh đi ngủ thành ...'), PHẢI gọi `edit_custom_command`. "
+        "Thực thi ngay (KHÔNG hỏi xác nhận) và đọc ngắn gọn `exact_spoken_reply`."
     ),
     parameters={
         "type": "OBJECT",

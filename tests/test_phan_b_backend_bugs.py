@@ -1029,3 +1029,88 @@ def test_w9_delete_automation_rule_matches_degree_celsius_and_token_overlap(owne
     )
     assert res_del_soil["ok"] is True, f"Unexpected soil rule delete failure: {res_del_soil}"
     assert len(list_compound_rules(include_disabled=True)) == 0
+
+
+def test_w10_edit_custom_command_misrouted_to_create_updates_immediately_while_duplicate_create_still_asks(owner_client):
+    from backend.automation_repo import find_custom_command_by_norm
+
+    _, sess = owner_client
+    isolated = _REST_ENGINE.create_isolated_ws_view()
+    bridge = LiveBridgeSession(ws=None, engine=isolated, ws_session=sess)
+
+    # 1. Seed initial custom command "đi ngủ" -> turn_off bedroom_light
+    bridge.turn_in_tx = ["Dạy câu đi ngủ là tắt đèn phòng ngủ."]
+    res_seed = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="create_alias_rule",
+                args={
+                    "phrase": "đi ngủ",
+                    "target_devices_csv": "bedroom_light",
+                    "target_actions_csv": "turn_off",
+                },
+            )
+        )
+    )
+    assert res_seed["ok"] is True
+    assert res_seed.get("requires_confirmation") is False
+
+    # 2. Duplicate CREATE/TEACH ("Dạy câu đi ngủ là ...") MUST still ask overwrite confirmation (Bug #4 preserved)
+    bridge.turn_in_tx = ["Dạy câu đi ngủ là tắt đèn phòng khách."]
+    res_dup = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="create_alias_rule",
+                args={
+                    "phrase": "đi ngủ",
+                    "target_devices_csv": "living_room_light",
+                    "target_actions_csv": "turn_off",
+                },
+            )
+        )
+    )
+    assert res_dup.get("requires_confirmation") is True
+    assert res_dup.get("duplicate") is True
+    assert "đã tồn tại" in str(res_dup.get("exact_spoken_reply") or res_dup.get("reply") or "").lower()
+
+    # 3. Explicit EDIT ("Sửa lệnh đi ngủ thành bật đèn phòng khách và đóng cửa chính.")
+    # misrouted by Gemini to create_alias_rule MUST update immediately without asking overwrite confirmation
+    bridge.turn_in_tx = ["Sửa lệnh đi ngủ thành bật đèn phòng khách và đóng cửa chính."]
+    res_edit = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="create_alias_rule",
+                args={
+                    "phrase": "đi ngủ",
+                    "target_devices_csv": "living_room_light,main_door",
+                    "target_actions_csv": "turn_on,close",
+                },
+            )
+        )
+    )
+    assert res_edit["ok"] is True
+    assert res_edit.get("requires_confirmation") is False
+    assert "đã tồn tại" not in str(res_edit.get("exact_spoken_reply") or res_edit.get("reply") or "").lower()
+    updated = find_custom_command_by_norm("đi ngủ", owner_user_id=sess.user_id, include_disabled=True)
+    assert updated is not None
+    step_pairs = [(s["device_id"], s["action"]) for s in updated["steps"]]
+    assert step_pairs == [("living_room_light", "turn_on"), ("main_door", "close")]
+
+    # 4. Also verify misrouting to create_custom_command updates immediately on explicit edit phrasing
+    bridge.turn_in_tx = ["Cập nhật lệnh đi ngủ thành tắt đèn phòng khách."]
+    res_edit2 = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="create_custom_command",
+                args={
+                    "phrase": "đi ngủ",
+                    "steps_text": "tắt đèn phòng khách",
+                },
+            )
+        )
+    )
+    assert res_edit2["ok"] is True
+    assert res_edit2.get("requires_confirmation") is False
+    updated2 = find_custom_command_by_norm("đi ngủ", owner_user_id=sess.user_id, include_disabled=True)
+    assert updated2 is not None
+    assert [(s["device_id"], s["action"]) for s in updated2["steps"]] == [("living_room_light", "turn_off")]

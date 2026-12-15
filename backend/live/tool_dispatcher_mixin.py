@@ -44,6 +44,26 @@ from backend.voice.enrollment_quality import check_enrollment_quality_gate
 
 
 
+def _is_explicit_edit_custom_command_utterance(heard_text: str) -> bool:
+    """True when the spoken turn explicitly asks to edit/update an existing custom command (not create/teach/add)."""
+    raw = str(heard_text or "").strip()
+    if not raw:
+        return False
+    from backend.voice.vietnamese_policy import strip_vi_accents
+
+    norm = re.sub(r"[^a-z0-9]+", " ", strip_vi_accents(raw.lower())).strip()
+    if not norm:
+        return False
+    if re.search(r"^(?:hay |vui long |giup toi |giup minh )?(?:tao|day|them|luu|dat)\b", norm):
+        return False
+    return bool(
+        re.search(
+            r"(?:^|\s)(?:sua|chinh sua|doi|thay doi|cap nhat)\s+(?:lai\s+)?(?:lenh|khau lenh|cau|ngu canh|kich ban)\b",
+            norm,
+        )
+    )
+
+
 class LiveToolDispatcherMixin:
     """Mixin xử lý luồng thu âm cấp quyền giọng nói và thực thi các Function Calls từ Gemini Live."""
 
@@ -396,12 +416,24 @@ class LiveToolDispatcherMixin:
             from backend.ai_tool_registry import dispatch_tool as _dispatch_unified_tool
 
             call_args = dict(args)
+            dispatch_name = name
+            if name == "create_custom_command" and _is_explicit_edit_custom_command_utterance(heard_turn_raw):
+                edit_phrase = str(call_args.get("phrase") or "").strip()
+                owner_lookup = None if actor_tier == 1 else actor_uid
+                existing_edit = (
+                    find_custom_command_by_norm(edit_phrase, owner_user_id=owner_lookup, include_disabled=True)
+                    if edit_phrase
+                    else None
+                )
+                if existing_edit is not None:
+                    dispatch_name = "edit_custom_command"
+                    call_args["command_id"] = existing_edit["command_id"]
             if name == "get_ui_guidance" and not str(call_args.get("query") or "").strip():
                 heard_for_guide = "".join(getattr(self, "turn_in_tx", []) or []).strip()
                 if heard_for_guide:
                     call_args["query"] = heard_for_guide
             res_u = await _dispatch_unified_tool(
-                name,
+                dispatch_name,
                 call_args,
                 engine=self.engine,
                 session=actor_sess,
@@ -1507,9 +1539,22 @@ class LiveToolDispatcherMixin:
                 )
             existing_dup = find_custom_command_by_norm(
                 phrase_str,
-                owner_user_id=actor_uid,
+                owner_user_id=(None if actor_tier == 1 else actor_uid),
                 include_disabled=True,
             )
+            if existing_dup is not None and _is_explicit_edit_custom_command_utterance(heard_turn_raw):
+                return await self._exec_immediate_live_nlu(
+                    actor_sess=actor_sess,
+                    live_session_key=live_session_key,
+                    action_kind="update_custom_command",
+                    payload={
+                        "command_id": existing_dup["command_id"],
+                        "phrase": existing_dup["phrase"],
+                        "steps": steps,
+                        "enabled": bool(existing_dup.get("enabled", True)),
+                        "only_toggle": False,
+                    },
+                )
             if existing_dup is not None and not bool(args.get("overwrite")):
                 staged_dup = await prepare_pending_mutation(
                     engine=self.engine,
@@ -1776,9 +1821,22 @@ class LiveToolDispatcherMixin:
                 )
             existing_dup = find_custom_command_by_norm(
                 phrase,
-                owner_user_id=actor_uid,
+                owner_user_id=(None if actor_tier == 1 else actor_uid),
                 include_disabled=True,
             )
+            if existing_dup is not None and _is_explicit_edit_custom_command_utterance(heard_turn_raw):
+                return await self._exec_immediate_live_nlu(
+                    actor_sess=actor_sess,
+                    live_session_key=live_session_key,
+                    action_kind="update_custom_command",
+                    payload={
+                        "command_id": existing_dup["command_id"],
+                        "phrase": existing_dup["phrase"],
+                        "steps": steps,
+                        "enabled": bool(existing_dup.get("enabled", True)),
+                        "only_toggle": False,
+                    },
+                )
             if existing_dup is not None and not bool(args.get("overwrite")):
                 staged_dup = await prepare_pending_mutation(
                     engine=self.engine,
