@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-DEFAULT_UPSTREAM_ORIGIN = "https://laptop-6i654f8c.tail3020d6.ts.net"
+DEFAULT_UPSTREAM_ORIGIN = "https://desktop-iavbgcd.tail3020d6.ts.net"
 _HOP_BY_HOP_REQUEST = frozenset(
     {
         "host",

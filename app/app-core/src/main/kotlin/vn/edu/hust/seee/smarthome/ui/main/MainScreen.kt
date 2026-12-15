@@ -574,7 +574,7 @@ fun MainScreen(
     jsonBody: String? = null,
   ): String? {
     return withContext(Dispatchers.IO) {
-      val primaryBase = "https://laptop-6i654f8c.tail3020d6.ts.net"
+      val primaryBase = "https://desktop-iavbgcd.tail3020d6.ts.net"
       val fallbackBase = "https://do-an-tot-nghiep-smart-home-voice-a.vercel.app"
       val candidates = if (allowLocalDebugFallback) {
         listOf("http://127.0.0.1:8088", primaryBase, fallbackBase, "http://10.0.2.2:8088")
@@ -1180,12 +1180,12 @@ fun MainScreen(
     val sseBases = if (allowLocalDebugFallback) {
       listOf(
         "http://127.0.0.1:8088",
-        "https://laptop-6i654f8c.tail3020d6.ts.net",
+        "https://desktop-iavbgcd.tail3020d6.ts.net",
         "https://do-an-tot-nghiep-smart-home-voice-a.vercel.app",
       )
     } else {
       listOf(
-        "https://laptop-6i654f8c.tail3020d6.ts.net",
+        "https://desktop-iavbgcd.tail3020d6.ts.net",
         "https://do-an-tot-nghiep-smart-home-voice-a.vercel.app",
       )
     }

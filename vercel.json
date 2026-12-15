@@ -6,12 +6,12 @@
   "redirects": [
     {
       "source": "/",
-      "destination": "https://laptop-6i654f8c.tail3020d6.ts.net/",
+      "destination": "https://desktop-iavbgcd.tail3020d6.ts.net/",
       "permanent": true
     },
     {
       "source": "/:path*",
-      "destination": "https://laptop-6i654f8c.tail3020d6.ts.net/:path*",
+      "destination": "https://desktop-iavbgcd.tail3020d6.ts.net/:path*",
       "permanent": true
     }
   ]
