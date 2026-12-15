@@ -1235,7 +1235,7 @@
     const qEl = modal.querySelector("#autoModalConfirmQuestion");
     if (qEl) {
       qEl.textContent = String(
-        pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply || "Bạn có xác nhận lưu cấu hình tự động hóa này không?"
+        pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply || "Xác nhận lưu cấu hình tự động hóa?"
       );
     }
     if (banner) banner.hidden = false;
@@ -1258,7 +1258,7 @@
     const qEl = q("#autoPageConfirmQuestion");
     if (qEl) {
       qEl.textContent = String(
-        pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply || "Bạn có xác nhận thao tác này không?"
+        pendingData.prompt_question || pendingData.reply || pendingData.exact_spoken_reply || "Bạn muốn thực hiện thao tác này? Nói 'có' để xác nhận."
       );
     }
     if (banner) {
@@ -1862,7 +1862,7 @@
         const replyEl = q("#autoAiReplyText");
         if (replyEl) {
           replyEl.textContent = String(
-            data.reply || data.exact_spoken_reply || (confirmed ? "Đã xác nhận thực hiện." : "Đã hủy thao tác.")
+            data.reply || data.exact_spoken_reply || (confirmed ? "Đã thực hiện." : "Đã hủy.")
           );
         }
         if (data.snapshot) ingestAutomationData(data.snapshot);
@@ -2023,7 +2023,7 @@
       });
       const data = await res.json().catch(() => ({}));
       const replyStr = String(
-        data.exact_spoken_reply || data.reply || data.prompt_question || data.error || "Đã xử lý lệnh."
+        data.exact_spoken_reply || data.reply || data.prompt_question || data.error || "Đã thực hiện."
       );
       if (replyTxt) replyTxt.textContent = replyStr;
       input.value = "";
@@ -2078,7 +2078,7 @@
       });
       const data = await res.json().catch(() => ({}));
       if (replyTxt) {
-        replyTxt.textContent = String(data.exact_spoken_reply || data.reply || (confirmed ? "Đã xác nhận." : "Đã hủy."));
+        replyTxt.textContent = String(data.exact_spoken_reply || data.reply || (confirmed ? "Đã thực hiện." : "Đã hủy."));
       }
       if (data.snapshot) ingestAutomationData(data.snapshot);
       else await fetchAutomationState();

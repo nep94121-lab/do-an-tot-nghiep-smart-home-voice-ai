@@ -7,6 +7,7 @@ import math
 import os
 import pathlib
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -20,6 +21,8 @@ _MODEL_LOCK = threading.Lock()
 _CACHED_MODEL: Any = None
 _CACHED_MODEL_NAME: str = ""
 _LOAD_FAILED: bool = False
+_OFFLINE_STT_PROBED_EMPTY: bool = False
+_HP_KERNEL_512 = (0.97 ** np.arange(512, dtype=np.float64))
 
 _PHOWHISPER_LOCK = threading.Lock()
 _CACHED_PHOWHISPER: Any = None
@@ -184,6 +187,7 @@ _ZIPFORMER_REPOS: dict[str, str] = {
     "30m": "models--csukuangfj2--sherpa-onnx-zipformer-vi-30M-int8-2026-02-09",
 }
 _PHOWHISPER_REPO = "models--diepho--PhoWhisper-base-ct2"
+_CHUNKFORMER_REPO = "models--khanhld--chunkformer-ctc-large-vie"
 
 # Concise registry-derived domain prompt for Whisper fallback only (avoids hallucination loops on silence/noise)
 _SMART_HOME_VI_PROMPT = _build_registry_whisper_prompt()
@@ -209,6 +213,9 @@ _VALID_SHORT_SINGLE_TOKENS: frozenset[str] = frozenset({
 
 def _candidate_hf_hub_dirs() -> list[pathlib.Path]:
     candidate_hubs: list[pathlib.Path] = []
+    hf_hub_cache = os.environ.get("HF_HUB_CACHE", "").strip()
+    if hf_hub_cache:
+        candidate_hubs.append(pathlib.Path(hf_hub_cache))
     hf_home = os.environ.get("HF_HOME", "").strip()
     if hf_home:
         candidate_hubs.append(pathlib.Path(hf_home) / "hub")
@@ -279,16 +286,15 @@ def _get_zipformer_recognizer(variant: str = "70m") -> Any:
         if not repo_folder:
             _ZIPFORMER_FAILED.add(variant)
             return None
+        snap_str = _find_local_hf_snapshot(repo_folder, required_file="tokens.txt")
+        if not snap_str:
+            LOG.debug("Zipformer-%s local snapshot not found (%s)", variant, repo_folder)
+            _ZIPFORMER_FAILED.add(variant)
+            return None
         try:
             import sherpa_onnx
         except Exception as exc:
             LOG.warning("sherpa_onnx unavailable: %s", exc)
-            _ZIPFORMER_FAILED.add(variant)
-            return None
-
-        snap_str = _find_local_hf_snapshot(repo_folder, required_file="tokens.txt")
-        if not snap_str:
-            LOG.debug("Zipformer-%s local snapshot not found (%s)", variant, repo_folder)
             _ZIPFORMER_FAILED.add(variant)
             return None
 
@@ -379,14 +385,13 @@ def _get_zipformer_hotwords_recognizer(variant: str = "70m") -> Any:
         if not repo_folder:
             _ZIPFORMER_HW_FAILED.add(variant)
             return None
+        snap_str = _find_local_hf_snapshot(repo_folder, required_file="tokens.txt")
+        if not snap_str:
+            _ZIPFORMER_HW_FAILED.add(variant)
+            return None
         try:
             import sherpa_onnx
         except Exception:
-            _ZIPFORMER_HW_FAILED.add(variant)
-            return None
-
-        snap_str = _find_local_hf_snapshot(repo_folder, required_file="tokens.txt")
-        if not snap_str:
             _ZIPFORMER_HW_FAILED.add(variant)
             return None
 
@@ -569,7 +574,7 @@ def get_local_stt_warm_state() -> dict[str, Any]:
 
 def preload_local_stt_models() -> dict[str, Any]:
     """Load and warm Zipformer-30M, Zipformer-70M, ChunkFormer-CTC, and neural enhancer at server startup."""
-    global _STT_WARM_STATE
+    global _STT_WARM_STATE, _OFFLINE_STT_PROBED_EMPTY
     if os.environ.get("SMARTHOME_DISABLE_LOCAL_STT", "0").strip() == "1":
         return get_local_stt_warm_state()
     with _PRELOAD_LOCK:
@@ -596,15 +601,16 @@ def preload_local_stt_models() -> dict[str, Any]:
             except Exception:
                 pass
 
-        try:
-            from backend.voice.chunkformer_ctc import _get_chunkformer_model, decode_chunkformer_with_logprobs
+        if _find_local_hf_snapshot(_CHUNKFORMER_REPO, required_file="pytorch_model.bin"):
+            try:
+                from backend.voice.chunkformer_ctc import _get_chunkformer_model, decode_chunkformer_with_logprobs
 
-            cf = _get_chunkformer_model()
-            if cf is not None:
-                loaded.append("chunkformer_ctc")
-                decode_chunkformer_with_logprobs(dummy_f32, sr=16000, pad_s=0.1)
-        except Exception as exc:
-            LOG.debug("ChunkFormer preload skipped: %s", exc)
+                cf = _get_chunkformer_model()
+                if cf is not None:
+                    loaded.append("chunkformer_ctc")
+                    decode_chunkformer_with_logprobs(dummy_f32, sr=16000, pad_s=0.1)
+            except Exception as exc:
+                LOG.debug("ChunkFormer preload skipped: %s", exc)
 
         enh, enh_name = _get_speech_enhancer()
         if enh is not None and enh_name:
@@ -614,13 +620,24 @@ def preload_local_stt_models() -> dict[str, Any]:
             except Exception:
                 pass
 
+        if _get_phowhisper_model() is not None:
+            loaded.append("phowhisper_base")
+        if _get_whisper_model() is not None:
+            loaded.append(f"whisper_{_CACHED_MODEL_NAME or 'small'}")
+
+        _OFFLINE_STT_PROBED_EMPTY = len(loaded) == 0
         cold_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         _STT_WARM_STATE = {
             "ready": True,
             "cold_start_ms": cold_ms,
             "models": tuple(loaded),
         }
-        LOG.info("Preloaded & warmed local STT models (%s) in %.1f ms", ", ".join(loaded), cold_ms)
+        LOG.info(
+            "Preloaded & warmed local STT models (%s, empty=%s) in %.1f ms",
+            ", ".join(loaded) if loaded else "none",
+            _OFFLINE_STT_PROBED_EMPTY,
+            cold_ms,
+        )
         return get_local_stt_warm_state()
 
 
@@ -638,15 +655,14 @@ def _get_phowhisper_model() -> Any:
             return _CACHED_PHOWHISPER
         if _PHOWHISPER_FAILED:
             return None
+        snap_path = _find_local_hf_snapshot(_PHOWHISPER_REPO, required_file="model.bin")
+        if not snap_path:
+            _PHOWHISPER_FAILED = True
+            return None
         try:
             from faster_whisper import WhisperModel
         except Exception as exc:
             LOG.warning("faster_whisper unavailable for PhoWhisper: %s", exc)
-            _PHOWHISPER_FAILED = True
-            return None
-
-        snap_path = _find_local_hf_snapshot(_PHOWHISPER_REPO, required_file="model.bin")
-        if not snap_path:
             _PHOWHISPER_FAILED = True
             return None
 
@@ -682,6 +698,16 @@ def _get_whisper_model() -> Any:
             return _CACHED_MODEL
         if _LOAD_FAILED:
             return None
+        preferred = os.environ.get("SMARTHOME_WHISPER_MODEL", "small").strip() or "small"
+        candidates = [preferred]
+        if preferred != "tiny":
+            candidates.append("tiny")
+
+        candidate_snaps = [(size, _find_local_whisper_snapshot(size)) for size in candidates]
+        if not any(snap for _, snap in candidate_snaps) and not os.environ.get("HF_HUB_CACHE", "").strip():
+            _LOAD_FAILED = True
+            return None
+
         try:
             from faster_whisper import WhisperModel
         except Exception as exc:
@@ -689,14 +715,8 @@ def _get_whisper_model() -> Any:
             _LOAD_FAILED = True
             return None
 
-        preferred = os.environ.get("SMARTHOME_WHISPER_MODEL", "small").strip() or "small"
-        candidates = [preferred]
-        if preferred != "tiny":
-            candidates.append("tiny")
-
         cpu_threads = max(1, int(os.environ.get("SMARTHOME_STT_THREADS", "8") or "8"))
-        for size in candidates:
-            snap_path = _find_local_whisper_snapshot(size)
+        for size, snap_path in candidate_snaps:
             model_arg = snap_path or size
             try:
                 model = WhisperModel(
@@ -715,6 +735,22 @@ def _get_whisper_model() -> Any:
 
         _LOAD_FAILED = True
         return None
+
+
+def _fast_highpass_78hz(x: np.ndarray) -> np.ndarray:
+    """Bộ lọc thông cao ~78Hz (1 - z^-1)/(1 - 0.97 z^-1) thuần NumPy không gây cold import scipy."""
+    if x.size <= 2:
+        return x
+    scipy_sig = sys.modules.get("scipy.signal")
+    lfilter_fn = getattr(scipy_sig, "lfilter", None) if scipy_sig is not None else None
+    if lfilter_fn is not None:
+        return np.asarray(lfilter_fn([1.0, -1.0], [1.0, -0.97], x), dtype=np.float64)
+    d = np.empty_like(x, dtype=np.float64)
+    d[0] = x[0]
+    d[1:] = x[1:] - x[:-1]
+    nfft = 1 << int(math.ceil(math.log2(d.size + _HP_KERNEL_512.size - 1)))
+    y = np.fft.irfft(np.fft.rfft(d, n=nfft) * np.fft.rfft(_HP_KERNEL_512, n=nfft), n=nfft)
+    return y[: d.size]
 
 
 def _analyze_and_preprocess_audio(pcm16: np.ndarray, sr: int = 16000) -> tuple[np.ndarray, bool]:
@@ -773,11 +809,8 @@ def _analyze_and_preprocess_audio(pcm16: np.ndarray, sr: int = 16000) -> tuple[n
 
     # Simple first-order high-pass filter (~78 Hz at 16kHz) to strip DC/hum rumble
     if x.size > 2:
-        alpha = 0.97
         try:
-            from scipy.signal import lfilter
-
-            x = lfilter([1.0, -1.0], [1.0, -alpha], x)
+            x = _fast_highpass_78hz(x)
         except Exception:
             pass
 
@@ -1114,6 +1147,15 @@ def transcribe_short_zipformer30m_pcm16k(
             "stt_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             "stt_engine": "acoustic_gate",
         }
+    if _OFFLINE_STT_PROBED_EMPTY and "30m" not in _ZIPFORMER_CACHE:
+        return {
+            "ok": False,
+            "text": "",
+            "confidence": 0.0,
+            "is_noise": False,
+            "stt_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            "stt_engine": "zipformer_30m_unavailable",
+        }
     rec30 = _get_zipformer_recognizer("30m")
     if rec30 is None:
         return {
@@ -1262,6 +1304,7 @@ def transcribe_vietnamese_offline_pcm16k(
     sr: int = 16000,
 ) -> dict[str, Any]:
     """Transcribe 16kHz mono PCM16 Vietnamese speech locally (Zipformer-70M/30M -> PhoWhisper -> Whisper)."""
+    global _OFFLINE_STT_PROBED_EMPTY
     t0 = time.perf_counter()
     audio_f32, is_noise = _analyze_and_preprocess_audio(pcm16, sr=sr)
     if is_noise or audio_f32.size == 0:
@@ -1282,6 +1325,21 @@ def transcribe_vietnamese_offline_pcm16k(
             "is_noise": False,
             "stt_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             "stt_engine": "disabled",
+        }
+
+    if (
+        _OFFLINE_STT_PROBED_EMPTY
+        and not _ZIPFORMER_CACHE
+        and _CACHED_PHOWHISPER is None
+        and _CACHED_MODEL is None
+    ):
+        return {
+            "ok": False,
+            "text": "",
+            "confidence": 0.0,
+            "is_noise": False,
+            "stt_ms": round((time.perf_counter() - t0) * 1000.0, 1),
+            "stt_engine": "unavailable",
         }
 
     duration_sec = float(audio_f32.size) / 16000.0
@@ -1740,6 +1798,16 @@ def transcribe_vietnamese_offline_pcm16k(
 
     model = _get_whisper_model()
     if model is None:
+        if (
+            engine_pref != "whisper"
+            and not _ZIPFORMER_CACHE
+            and _CACHED_PHOWHISPER is None
+            and "30m" in _ZIPFORMER_FAILED
+            and "70m" in _ZIPFORMER_FAILED
+            and _PHOWHISPER_FAILED
+            and _LOAD_FAILED
+        ):
+            _OFFLINE_STT_PROBED_EMPTY = True
         return {
             "ok": False,
             "text": "",

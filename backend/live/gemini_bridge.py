@@ -82,7 +82,11 @@ from backend.live.prompt_builder import (
     make_live_config,
 )
 from backend.live.tool_dispatcher_mixin import LiveToolDispatcherMixin
-from backend.live.tts_rejection_vi import synthesize_aoede_phrase_audio
+from backend.live.tts_rejection_vi import (
+    AOEDE_TTS_SPEED,
+    StreamingPcmSpeedUp,
+    synthesize_aoede_phrase_audio,
+)
 from backend.rule_engine import (
     SmartHomeEngine,
     append_audit_log,
@@ -273,6 +277,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self.turn_out_tx: list[str] = []
         self.turn_tools_called: list[str] = []
         self.echo_guard = ServerEchoGuard()
+        self._aoede_speeder = StreamingPcmSpeedUp(speed=AOEDE_TTS_SPEED, sample_rate=24000)
         self._current_turn_echo_suppressed: bool = False
         self.ai_turns_completed: int = 0
         self._wav_streaming_task: asyncio.Task | None = None
@@ -567,16 +572,10 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         for ev in pending_tool_ws_events:
             await self.send_ws_json(ev)
 
-    async def _emit_audio_chunk_payload(self, pcm_bytes: bytes, chunk_ts: float) -> None:
-        if self.turn_audio_chunk_ts:
-            gap_ms = round((chunk_ts - self.turn_audio_chunk_ts[-1]) * 1000.0, 1)
-            self.turn_chunk_gaps_ms.append(gap_ms)
-            if gap_ms > self.turn_max_chunk_gap_ms:
-                self.turn_max_chunk_gap_ms = gap_ms
-            if gap_ms > 300.0:
-                self.turn_stutter_count += 1
-        self.turn_audio_chunk_ts.append(chunk_ts)
-        self.echo_guard.note_ai_audio_chunk(len(pcm_bytes), sample_rate=24000, pcm_bytes=pcm_bytes)
+    async def _send_ws_audio_bytes(self, out_pcm: bytes, chunk_ts: float) -> None:
+        if not out_pcm:
+            return
+        self.echo_guard.note_ai_audio_chunk(len(out_pcm), sample_rate=24000, pcm_bytes=out_pcm)
         first_metrics_ev: dict[str, Any] | None = None
         if self.turn_first_audio_ts is None:
             self.turn_first_audio_ts = chunk_ts
@@ -598,13 +597,33 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                 "audio_ms": audio_ms,
                 "lead_ms": lead_ms,
             }
-        b64_pcm = base64.b64encode(pcm_bytes).decode("ascii")
+        b64_pcm = base64.b64encode(out_pcm).decode("ascii")
         await self.send_ws_json({
             "type": "audio_chunk",
             "pcm24k_b64": b64_pcm,
         })
         if first_metrics_ev is not None:
             await self.send_ws_json(first_metrics_ev)
+
+    async def _flush_aoede_speeder(self, flush_ts: float) -> None:
+        tail_pcm = self._aoede_speeder.flush()
+        if tail_pcm:
+            await self._send_ws_audio_bytes(tail_pcm, flush_ts)
+
+    async def _emit_audio_chunk_payload(self, pcm_bytes: bytes, chunk_ts: float) -> None:
+        if not pcm_bytes:
+            return
+        if self.turn_audio_chunk_ts:
+            gap_ms = round((chunk_ts - self.turn_audio_chunk_ts[-1]) * 1000.0, 1)
+            self.turn_chunk_gaps_ms.append(gap_ms)
+            if gap_ms > self.turn_max_chunk_gap_ms:
+                self.turn_max_chunk_gap_ms = gap_ms
+            if gap_ms > 300.0:
+                self.turn_stutter_count += 1
+        self.turn_audio_chunk_ts.append(chunk_ts)
+        out_pcm = self._aoede_speeder.feed(pcm_bytes)
+        if out_pcm:
+            await self._send_ws_audio_bytes(out_pcm, chunk_ts)
 
     def _reset_turn_metrics(self, anchor_ts: float | None = None) -> None:
         self.speech_end_ts = anchor_ts or time.perf_counter()
@@ -617,6 +636,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self.turn_in_tx.clear()
         self.turn_out_tx.clear()
         self.turn_tools_called.clear()
+        self._aoede_speeder.reset()
         self._current_turn_echo_suppressed = False
 
     async def _sync_rules_context_to_gemini(self, event_note: str, send_to_model: bool = False) -> None:
@@ -810,6 +830,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
 
                                     if sc.interrupted:
                                         self.echo_guard.clear_ai_playback()
+                                        self._aoede_speeder.reset()
                                         self._current_turn_echo_suppressed = False
                                         self.turn_first_tool_ts = None
                                         self.turn_first_audio_ts = None
@@ -821,6 +842,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
 
                                     if sc.turn_complete and (
                                         self.turn_first_audio_ts is not None
+                                        or self._aoede_speeder.has_pending()
                                         or self.turn_first_tool_ts is None
                                         or bool(self.turn_out_tx)
                                         or (now - self.turn_first_tool_ts) >= 0.35
@@ -829,11 +851,13 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                         self._awaiting_model_turn_after_speech = False
                                         self._turn_completed_flag = True
                                         if self._current_turn_echo_suppressed:
+                                            self._aoede_speeder.reset()
                                             self._current_turn_echo_suppressed = False
                                             self.turn_in_tx.clear()
                                             self.turn_out_tx.clear()
                                             self.turn_tools_called.clear()
                                             continue
+                                        await self._flush_aoede_speeder(now)
 
                                         heard_final = "".join(self.turn_in_tx).strip()
                                         from backend.voice.vietnamese_policy import ensure_vietnamese_reply
@@ -896,6 +920,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                     LOG.warning("Gemini Live session error (%s): %s", type(exc).__name__, err_txt[:240])
                     if strict_lang_fields and self.gemini_session is None:
                         strict_lang_fields = False
+                    self._aoede_speeder.reset()
                     self.gemini_session = None
                     if not self._closed:
                         await self.send_ws_json({
@@ -1233,7 +1258,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
             ok_cap1_sess, _ = self._is_ws_cap1_authorized()
             if not ok_cap1_sess or self.engine.current_tier != 1 or str(self.engine.current_role).upper() not in ("ADMIN", "OWNER"):
                 from backend.automation_repo import GUEST_ONLY_TOGGLE_MSG_VI
-                rej_msg = GUEST_ONLY_TOGGLE_MSG_VI if int(actor.tier) >= 3 else "Chỉ chủ nhà cấp 1 mới có quyền thực hiện lệnh này ạ."
+                rej_msg = GUEST_ONLY_TOGGLE_MSG_VI if int(actor.tier) >= 3 else "Chỉ chủ nhà cấp 1 mới có quyền thực hiện lệnh này."
                 await self.send_ws_json({
                     "type": "rbac_blocked",
                     "action": name,
@@ -1318,6 +1343,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
 
                     if mtype == "barge_in":
                         self.echo_guard.clear_ai_playback()
+                        self._aoede_speeder.reset()
                         self._current_turn_echo_suppressed = False
                         await self.send_ws_json({"type": "interrupted"})
 

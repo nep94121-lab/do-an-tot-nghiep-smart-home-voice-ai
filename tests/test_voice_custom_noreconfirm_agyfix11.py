@@ -720,7 +720,7 @@ class TestCustomCommandRbacAndBoardOffline:
 
 
 # ==============================================================================
-# R4: VAD CONFIG, SERVER STUTTER-GAP DETECTOR & CLIENT JITTER BUFFER / 1450ms VAD
+# R4: VAD CONFIG, SERVER STUTTER-GAP DETECTOR & CLIENT JITTER BUFFER / 600ms VAD
 # ==============================================================================
 
 
@@ -863,7 +863,7 @@ class TestAudioVadStutterAndClientJitterBuffer:
         assert tc2["stutter_count"] == 0
         assert tc2["max_chunk_gap_ms"] < 300.0
 
-    def test_nodejs_client_webaudio_jitter_buffer_and_1450ms_silence_timer(self) -> None:
+    def test_nodejs_client_webaudio_jitter_buffer_and_600ms_silence_timer(self) -> None:
         assert APP_JS.exists() and MOBILE_APP_JS.exists()
         node_script = r"""
 const fs = require('fs');
@@ -883,11 +883,11 @@ const mobilePreroll = extractNum(mobSrc, 'MOBILE_AUDIO_INITIAL_PREROLL_SEC');
 const mobileSilence = extractNum(mobSrc, 'MOBILE_SILENCE_END_MS');
 const mobileMaxUtt = extractNum(mobSrc, 'MOBILE_MAX_UTTERANCE_MS');
 
-if (!(desktopPreroll >= 0.08 && mobilePreroll >= 0.08)) {
-  throw new Error(`Preroll too small: desktop=${desktopPreroll}, mobile=${mobilePreroll}`);
+if (!(desktopPreroll === 0.04 && mobilePreroll === 0.04)) {
+  throw new Error(`Expected 40ms preroll: desktop=${desktopPreroll}, mobile=${mobilePreroll}`);
 }
-if (!(desktopSilence === 1450 && mobileSilence === 1450)) {
-  throw new Error(`Expected 1450ms silence timer, got desktop=${desktopSilence}, mobile=${mobileSilence}`);
+if (!(desktopSilence === 600 && mobileSilence === 600)) {
+  throw new Error(`Expected 600ms silence timer, got desktop=${desktopSilence}, mobile=${mobileSilence}`);
 }
 if (!(desktopMaxUtt >= 15000 && mobileMaxUtt >= 15000)) {
   throw new Error(`Max utterance too short: desktop=${desktopMaxUtt}, mobile=${mobileMaxUtt}`);
@@ -931,7 +931,7 @@ function simulatePlayback(chunkArrivalsMs, chunkDurSec, prerollSec) {
   return { underrunCount, stutterCount, maxGapMs, scheduled };
 }
 
-// 1. Network jitter (60-75ms between 80ms chunks): 90ms preroll absorbs jitter cleanly (0 underruns, 0 stutters)
+// 1. Network jitter (60-75ms between 80ms chunks): 40ms preroll absorbs jitter cleanly (0 underruns, 0 stutters)
 const smoothRes = simulatePlayback([100, 170, 245, 315, 390, 465], 0.08, desktopPreroll);
 if (smoothRes.underrunCount !== 0 || smoothRes.stutterCount !== 0) {
   throw new Error(`Expected 0 underrun & 0 stutter on jittered stream, got ${JSON.stringify(smoothRes)}`);
@@ -943,7 +943,7 @@ if (stallRes.underrunCount < 1 || stallRes.stutterCount < 1) {
   throw new Error(`Expected underrun & stutter on 380ms stall, got ${JSON.stringify(stallRes)}`);
 }
 
-// 3. Simulate 1450ms silence timer: 900ms pause mid-sentence must NOT end utterance; 1450ms+ MUST end utterance
+// 3. Simulate 600ms silence timer: 576ms pause mid-sentence must NOT end utterance; 600ms+ MUST end utterance
 function simulateSilenceTimer(silenceEndMs, frameRmsTimeline) {
   let wasSpeaking = false;
   let silenceStartMs = 0;
@@ -967,19 +967,19 @@ function simulateSilenceTimer(silenceEndMs, frameRmsTimeline) {
   return endedAt;
 }
 
-// 5 speech frames -> 14 silence frames (~896ms pause) -> 5 speech frames -> 25 silence frames (~1600ms)
+// 5 speech frames -> 9 silence frames (576ms pause) -> 5 speech frames -> 10 silence frames (640ms)
 const timeline = [
   ...Array(5).fill(0.05),
-  ...Array(14).fill(0.001),
+  ...Array(9).fill(0.001),
   ...Array(5).fill(0.05),
-  ...Array(25).fill(0.001),
+  ...Array(10).fill(0.001),
 ];
 const ended = simulateSilenceTimer(desktopSilence, timeline);
 if (ended.length !== 1) {
-  throw new Error(`Expected exactly 1 speech end after final 1450ms silence, got ${JSON.stringify(ended)}`);
+  throw new Error(`Expected exactly 1 speech end after final 600ms silence, got ${JSON.stringify(ended)}`);
 }
-if (ended[0] < 24 * 64) {
-  throw new Error(`Speech ended prematurely during 900ms mid-sentence pause at ${ended[0]}ms`);
+if (ended[0] !== 28 * 64) {
+  throw new Error(`Unexpected speech end at ${ended[0]}ms`);
 }
 
 console.log(JSON.stringify({
@@ -1003,8 +1003,8 @@ console.log(JSON.stringify({
         assert proc.returncode == 0, f"Node test failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
         data = json.loads(proc.stdout.strip().splitlines()[-1])
         assert data["ok"] is True
-        assert data["desktopSilence"] == 1450
-        assert data["mobileSilence"] == 1450
+        assert data["desktopSilence"] == 600
+        assert data["mobileSilence"] == 600
         assert data["smoothUnderruns"] == 0
         assert data["stallUnderruns"] >= 1
 

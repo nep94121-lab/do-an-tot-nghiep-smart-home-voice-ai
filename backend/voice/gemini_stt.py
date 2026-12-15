@@ -36,6 +36,7 @@ _CLIENTS_BY_KEY_HASH: dict[str, Any] = {}
 _COOLDOWN_LOCK = threading.Lock()
 _MODEL_COOLDOWN_UNTIL: dict[str, float] = {}
 _MODEL_429_STREAK: dict[str, int] = {}
+_MODELS_NO_THINKING_CFG: set[str] = set()
 
 _PACE_LOCK = threading.Lock()
 _GEMINI_CALL_TIMESTAMPS: collections.deque[float] = collections.deque()
@@ -139,54 +140,48 @@ _NOISE_TOKEN_RE = re.compile(
 
 
 def _build_base_asr_prompt() -> str:
-    """Build a clean, registry-derived Vietnamese verbatim ASR prompt with zero memorized garbles."""
+    """Build a concise (~320 char), registry-derived Vietnamese verbatim ASR prompt."""
     vocab = get_registry_asr_vocabulary()
-    device_items: list[str] = []
-    for dev_id, spoken in vocab["spoken_labels"].items():
-        aliases = [a for a in vocab["device_aliases"].get(dev_id, ()) if a != spoken][:2]
-        if aliases:
-            device_items.append(f"{spoken} ({'/'.join(aliases)})")
-        else:
-            device_items.append(spoken)
-    devices_line = ", ".join(device_items)
-    sensors_line = ", ".join(vocab["sensor_labels"])
+    spoken_list = ", ".join(vocab["spoken_labels"].values())
     return (
-        "Bạn là bộ nhận dạng giọng nói (ASR) tiếng Việt chính xác cao cho nhà thông minh.\n"
-        "Hãy lắng nghe kỹ giọng người nói chính (lớn nhất ở tiền cảnh) và chép lại CHÍNH XÁC NGUYÊN VĂN lời họ nói.\n"
-        "Từ vựng tham khảo của hệ thống để chép đúng chính tả (CHỈ dùng khi thực sự nghe thấy âm thanh tương ứng, "
-        "TUYỆT ĐỐI KHÔNG ép khớp hay thay từ khác sang danh sách này):\n"
-        f"- {len(device_items)} thiết bị hỗ trợ: {devices_line}, tất cả đèn, tất cả thiết bị.\n"
-        f"- Cảm biến & tự động hóa: {sensors_line}, đất khô, tiếng động lớn; "
-        "tạo/sửa/xóa lệnh tùy chỉnh, đặt/sửa/xóa lịch, hẹn giờ, luật điều kiện 'khi/nếu ... thì ...', "
-        "reset trạng thái thiết bị, reset liên kết, khôi phục cài đặt gốc.\n"
-        "Quy tắc bắt buộc:\n"
-        "- Chỉ xuất ra đúng lời nói nguyên văn, không giải thích, không thêm lời bình.\n"
-        "- Giữ chính xác tuyệt đối dấu thanh tiếng Việt, cực hành động ('bật'/'tắt', 'mở'/'đóng'), "
-        "số đếm, mốc giờ, từ phủ định ('không', 'đừng', 'chưa', 'khoan'), từ đệm ngập ngừng và tiền tố tự động hóa.\n"
-        "- KHÔNG ĐƯỢC bỏ sót tiền tố tự động hóa hoặc rút gọn câu điều kiện/hẹn giờ/lệnh tùy chỉnh thành lệnh bật/tắt trực tiếp.\n"
-        "- CHỐNG BỊA LỆNH:\n"
-        "  1. Câu ngắn hoặc thiếu thành phần (1-2 âm tiết, chỉ có tên thiết bị hoặc chỉ có động từ): "
-        "TUYỆT ĐỐI KHÔNG tự kéo dài hay bịa thêm động từ hoặc thiết bị không có trong âm thanh.\n"
-        "  2. Khi có tiếng ồn nền hoặc nhiều giọng nói: chỉ chép lời người nói chính ở tiền cảnh; "
-        "KHÔNG đoán ngược cực bật/tắt hay mở/đóng; chỉ xuất `[NOISE]` khi hoàn toàn không nghe ra lời nói rõ ràng.\n"
-        "  3. Thiết bị ngoài danh sách (ví dụ quạt, điều hòa, tivi, rèm cửa, máy giặt, cửa cuốn...): "
-        "PHẢI chép đúng nguyên văn, TUYỆT ĐỐI KHÔNG đổi sang thiết bị hỗ trợ.\n"
-        "  4. Ngoại ngữ: nếu người nói dùng ngôn ngữ khác tiếng Việt, chép nguyên văn bằng ngôn ngữ đó, KHÔNG dịch.\n"
-        "  5. Nếu chỉ có từ đệm ngập ngừng ('ờ', 'à', 'ừm') thì chép nguyên văn từ đệm; "
-        "nếu chỉ có tạp âm nền không có lời người nói chính thì xuất đúng `[NOISE]`."
+        "ASR tiếng Việt nhà thông minh. Chép ĐÚNG NGUYÊN VĂN lời người nói chính "
+        "(giữ dấu, bật/tắt, mở/đóng, số, phủ định, hẹn giờ, khi/nếu...thì). "
+        f"Thiết bị: {spoken_list}, tất cả đèn/thiết bị, nhiệt độ, độ ẩm, cảm biến, reset. "
+        "Cấm bịa thêm từ hay đổi tên thiết bị lạ. Ngoại ngữ giữ nguyên. Không có tiếng người xuất `[NOISE]`."
     )
 
 
 _BASE_ASR_PROMPT = _build_base_asr_prompt()
 
 _SHORT_PENDING_CONFIRM_PROMPT = (
-    "Bạn là bộ nhận dạng giọng nói (ASR) tiếng Việt chính xác cao.\n"
-    "Hệ thống đang chờ người dùng xác nhận. Hãy lắng nghe và chép lại CHÍNH XÁC NGUYÊN VĂN từ hoặc câu ngắn người dùng nói "
-    "(có thể là lời đồng ý/từ chối ngắn 1-2 âm tiết hoặc một câu ngắn khác).\n"
-    "- Chỉ xuất đúng lời nói nguyên văn, giữ đúng dấu thanh tiếng Việt, KHÔNG tự thêm hay bịa câu lệnh dài.\n"
-    "- Nếu là ngoại ngữ, chép lại nguyên văn bằng ngôn ngữ đó.\n"
-    "- CHỈ xuất đúng `[NOISE]` nếu hoàn toàn không có tiếng người nói."
+    "ASR tiếng Việt. Chép ĐÚNG NGUYÊN VĂN từ/câu ngắn xác nhận hoặc từ chối (giữ dấu). "
+    "Không tự bịa thêm câu dài. Không có tiếng người xuất `[NOISE]`."
 )
+
+
+def preload_gemini_stt_client(*, warm_connection: bool = False) -> bool:
+    """Khởi tạo trước Gemini GenAI Client và (tùy chọn) làm ấm kết nối HTTP keepalive lúc boot."""
+    if (
+        os.environ.get("SIMULATOR_OFFLINE_SANDBOX", "").strip() == "1"
+        or bool(os.environ.get("PYTEST_CURRENT_TEST"))
+    ):
+        return False
+    api_key = (load_key() or os.environ.get("GEMINI_API_KEY", "")).strip()
+    if not api_key:
+        return False
+    try:
+        client = _get_genai_client(api_key)
+        if warm_connection:
+            cands = _get_candidate_models()
+            if cands:
+                try:
+                    client.models.get(model=cands[0])
+                except Exception:
+                    pass
+        return True
+    except Exception as exc:
+        LOG.debug("Gemini STT client preload skipped: %s", safe_str(exc)[:120])
+        return False
 
 
 def _get_genai_client(api_key: str) -> Any:
@@ -262,9 +257,14 @@ def _record_model_error(model_name: str, exc: Exception) -> None:
 def _float32_to_wav16k_bytes(audio_f32: np.ndarray, *, pad_short: bool = True) -> bytes:
     samples = audio_f32
     if pad_short:
-        lead_pad = np.zeros(int(16000 * 0.30), dtype=np.float32)
-        trail_pad = np.zeros(int(16000 * 0.40), dtype=np.float32)
-        samples = np.concatenate([lead_pad, samples, trail_pad])
+        dur_s = float(audio_f32.size) / 16000.0
+        if dur_s < 1.0:
+            lead_pad = np.zeros(int(16000 * 0.12), dtype=np.float32)
+            trail_pad = np.zeros(int(16000 * 0.15), dtype=np.float32)
+            samples = np.concatenate([lead_pad, samples, trail_pad])
+        elif dur_s < 1.5:
+            pad = np.zeros(int(16000 * 0.05), dtype=np.float32)
+            samples = np.concatenate([pad, samples, pad])
     pcm16 = np.clip(np.round(samples * 32767.0), -32767, 32767).astype(np.int16)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
@@ -890,19 +890,21 @@ def transcribe_vietnamese_gemini_pcm16k(
                 max_output_tokens=64,
             )
             try:
-                cfg_flash_nothink = types.GenerateContentConfig(
+                cfg_nothink = types.GenerateContentConfig(
                     temperature=0.0,
                     max_output_tokens=64,
                     thinking_config=types.ThinkingConfig(thinking_budget=0),
                 )
             except Exception:
-                cfg_flash_nothink = cfg_lite
+                cfg_nothink = cfg_lite
             audio_part = types.Part.from_bytes(data=wav_bytes, mime_type="audio/wav")
 
             for model_name in models_to_try:
+                with _COOLDOWN_LOCK:
+                    skip_think_cfg = model_name in _MODELS_NO_THINKING_CFG
+                use_cfg = cfg_lite if skip_think_cfg else cfg_nothink
                 try:
                     _pace_gemini_api_call()
-                    use_cfg = cfg_flash_nothink if ("lite" not in model_name.lower()) else cfg_lite
                     resp = client.models.generate_content(
                         model=model_name,
                         contents=[prompt, audio_part],
@@ -915,6 +917,29 @@ def transcribe_vietnamese_gemini_pcm16k(
                     api_failed_all = False
                     break
                 except Exception as exc:
+                    err_low = safe_str(exc).lower()
+                    if not skip_think_cfg and (
+                        "thinking" in err_low
+                        or "invalid argument" in err_low
+                        or "400" in err_low
+                    ):
+                        with _COOLDOWN_LOCK:
+                            _MODELS_NO_THINKING_CFG.add(model_name)
+                        try:
+                            _pace_gemini_api_call()
+                            resp = client.models.generate_content(
+                                model=model_name,
+                                contents=[prompt, audio_part],
+                                config=cfg_lite,
+                            )
+                            raw_out = getattr(resp, "text", None) or ""
+                            gemini_text = _clean_gemini_transcript(raw_out)
+                            used_model = model_name
+                            _record_model_success(model_name)
+                            api_failed_all = False
+                            break
+                        except Exception as exc2:
+                            exc = exc2
                     _record_model_error(model_name, exc)
                     LOG.warning(
                         "Gemini STT attempt failed on %s (%s): %s",

@@ -837,7 +837,7 @@ async def execute_session_voice_intents(
         })
 
     no_act_kind, raw_clar = classify_no_action_response_vi(transcript)
-    clarification = ensure_vietnamese_reply(raw_clar or "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn nhé.")
+    clarification = ensure_vietnamese_reply(raw_clar or "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn.")
     aoede_cl = await _synthesize_voice_reply_fields(clarification, echo_guard)
     return _strip_legacy_repeat_speech({
         "ok": True,
@@ -962,7 +962,7 @@ async def process_session_voice_command(
 
     matched_name, _matched_var, stripped_text = strip_optional_assistant_name(transcript)
     if matched_name and not stripped_text:
-        ack_v = "Dạ, tôi nghe, bạn cần gì ạ?"
+        ack_v = "Tôi nghe, bạn cần gì?"
         echo_guard = get_session_echo_guard(session)
         aoede_ack = await _synthesize_voice_reply_fields(ack_v, echo_guard)
         ack_body = _strip_legacy_repeat_speech({

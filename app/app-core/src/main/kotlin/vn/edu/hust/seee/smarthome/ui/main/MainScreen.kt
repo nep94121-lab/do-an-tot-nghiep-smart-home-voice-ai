@@ -347,6 +347,7 @@ fun MainScreen(
     textToSpeech = TextToSpeech(context) { status ->
       if (status == TextToSpeech.SUCCESS) {
         textToSpeech?.language = Locale.forLanguageTag("vi-VN")
+        textToSpeech?.setSpeechRate(1.25f)
       }
     }
   }
@@ -988,6 +989,27 @@ fun MainScreen(
     }
   }
 
+  fun formatTimerScheduledFallback(deviceId: String, action: String, seconds: Int): String {
+    val deviceName = devices.firstOrNull { it.serverId == deviceId }?.name
+      ?.replaceFirstChar { it.lowercase() } ?: "thiết bị"
+    val turnOn = when (action.lowercase(Locale.ROOT)) {
+      "turn_on", "on", "open", "open_door" -> true
+      "turn_off", "off", "close", "close_door" -> false
+      else -> return "Đã đặt hẹn giờ."
+    }
+    val verb = if (deviceId == "main_door") {
+      if (turnOn) "mở" else "đóng"
+    } else {
+      if (turnOn) "bật" else "tắt"
+    }
+    val delay = when {
+      seconds % 3600 == 0 -> "${seconds / 3600} giờ"
+      seconds % 60 == 0 -> "${seconds / 60} phút"
+      else -> "$seconds giây"
+    }
+    return "$delay nữa sẽ $verb $deviceName."
+  }
+
   fun createCountdownTimer(deviceId: String, action: String, seconds: Int, repeat: String = "once") {
     val payload = JSONObject().apply {
       put("device_id", deviceId)
@@ -1002,7 +1024,7 @@ fun MainScreen(
       endpoint = "/api/timers",
       method = "POST",
       payload = payload,
-      defaultSuccessMessage = "Đã tạo hẹn giờ đếm ngược ($seconds giây).",
+      defaultSuccessMessage = formatTimerScheduledFallback(deviceId, action, seconds),
       defaultErrorMessage = "Không thể tạo hẹn giờ đếm ngược.",
     )
   }
@@ -1018,7 +1040,7 @@ fun MainScreen(
       endpoint = "/api/mobile/schedule",
       method = "POST",
       payload = payload,
-      defaultSuccessMessage = "Đã tạo lịch hẹn giờ ($seconds giây).",
+      defaultSuccessMessage = formatTimerScheduledFallback(deviceId, action, seconds),
       defaultErrorMessage = "Không thể tạo lịch hẹn giờ.",
     )
   }
@@ -1763,7 +1785,6 @@ fun MainScreen(
       addHistoryLog("Lệnh văn bản: $cleanCmd")
     }
 
-    val fallbackReply = "Đã nhận lệnh: “$cleanCmd”."
     scope.launch(Dispatchers.IO) {
       val payload = JSONObject().apply {
         put("text", cleanCmd)
@@ -1801,14 +1822,21 @@ fun MainScreen(
             val ls = parsedRes.optString("last_seen_vi", "").trim()
             if (ls.isNotEmpty()) boardLastSeenVi = ls
           }
-          val finalSpeech = serverSpeech.ifBlank { parsedRes.optString("error").ifBlank { fallbackReply } }
+          val failed = !parsedRes.optBoolean("ok", true) || parsedRes.optBoolean("rbac_blocked", false) || parsedRes.optBoolean("board_offline", false)
+          val finalSpeech = serverSpeech.ifBlank {
+            parsedRes.optString("prompt_question").ifBlank {
+              parsedRes.optString("error").ifBlank { if (failed) "Không thể thực hiện lệnh." else "Đã thực hiện." }
+            }
+          }
           speakerReply = finalSpeech
           voiceConversation.add(0, cleanCmd to finalSpeech)
           if (voiceConversation.size > 12) {
             voiceConversation.removeAt(voiceConversation.lastIndex)
           }
-          speakOutLoud(finalSpeech, serverPcmB64)
-          if (!parsedRes.optBoolean("ok", true) || parsedRes.optBoolean("rbac_blocked", false) || parsedRes.optBoolean("board_offline", false)) {
+          if (!parsedRes.optBoolean("silent", false) && parsedRes.optBoolean("should_reply", true)) {
+            speakOutLoud(finalSpeech, serverPcmB64)
+          }
+          if (failed) {
             showAutomationFeedback(finalSpeech, isError = true)
           }
         } else {

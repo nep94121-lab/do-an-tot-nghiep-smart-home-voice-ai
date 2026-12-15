@@ -159,7 +159,7 @@ fn_create_alias_rule = types.FunctionDeclaration(
     name="create_alias_rule",
     description=(
         "ĐỔI LỆNH / GÁN KHẨU LỆNH (Command Phrase Remapping): Khi người dùng muốn đổi câu lệnh mở/đóng/bật/tắt "
-        "hoặc tạo khẩu lệnh riêng cho 1 hay nhiều thiết bị. Server sẽ lưu nháp chờ xác nhận (TTL 20s) và trả câu '... đúng không ạ?' — BẮT BUỘC đọc nguyên văn để người dùng xác nhận rồi mới ghi SQLite."
+        "hoặc tạo khẩu lệnh riêng cho 1 hay nhiều thiết bị. Thực thi ngay (KHÔNG hỏi xác nhận) và đọc ngắn gọn `exact_spoken_reply`."
     ),
     parameters={
         "type": "OBJECT",
@@ -204,7 +204,7 @@ fn_set_if_else_rule = types.FunctionDeclaration(
     description=(
         "Thiết lập LIÊN KẾT / LUẬT TỰ ĐỘNG IF-THEN giữa các thiết bị hoặc cảm biến (VD: 'khi mở cửa chính thì bật đèn phòng khách', 'khi đất khô thì bật bơm', 'khi có tiếng động lớn thì bật còi'). "
         "Chỉ điền `else_device_id` khi người dùng nói rõ vế ngược lại. "
-        "Khi gọi tool, server kiểm tra phân quyền (Cấp 2 cần được Cấp 1 cấp quyền liên kết) rồi lưu nháp chờ xác nhận và trả `exact_spoken_reply` — BẮT BUỘC đọc nguyên văn để hỏi xác nhận."
+        "Khi gọi tool, server kiểm tra phân quyền (Cấp 2 cần được Cấp 1 cấp quyền liên kết) rồi lưu ngay (KHÔNG hỏi xác nhận) và trả `exact_spoken_reply`."
     ),
     parameters={
         "type": "OBJECT",
@@ -290,19 +290,16 @@ fn_query_knowledge_rag = types.FunctionDeclaration(
 fn_request_factory_reset = types.FunctionDeclaration(
     name="request_factory_reset",
     description=(
-        "Bước 1 của 4 loại Reset (có hỏi xác nhận):\n"
-        "- `scope='voice'`: Khi người dùng nói 'reset giọng nói', 'xóa giọng nói', 'reset quyền giọng nói chỉ về của tôi'.\n"
-        "- `scope='timers'`: Khi người dùng nói 'reset đặt thời gian', 'reset thời gian', 'reset hẹn giờ', 'xóa hết hẹn giờ'.\n"
-        "- `scope='rules'`: Khi người dùng nói 'reset luật', 'reset đổi từ đổi lệnh', 'xóa hết luật'.\n"
-        "- `scope='all'`: Khi người dùng nói 'reset', 'reset tất cả', 'reset hệ thống'."
+        "Yêu cầu xác nhận trước khi đặt lại. Chỉ dùng scope='all' cho khôi phục cài đặt gốc. "
+        "Dùng reset_user_pool để xóa dữ liệu tùy chỉnh của người dùng."
     ),
     parameters={
         "type": "OBJECT",
         "properties": {
             "scope": {
                 "type": "STRING",
-                "enum": ["voice", "timers", "rules", "all"],
-                "description": "Phạm vi cần reset: 'voice' (chỉ giọng nói về của bạn), 'timers' (chỉ đặt thời gian/hẹn giờ), 'rules' (chỉ luật/đổi từ/đổi lệnh), hoặc 'all' (tất cả).",
+                "enum": ["timers", "rules", "all"],
+                "description": "Phạm vi đặt lại: hẹn giờ, lệnh tùy chỉnh hoặc cài đặt gốc.",
             },
         },
     },
@@ -466,7 +463,6 @@ fn_admin_update_system_policy = types.FunctionDeclaration(
         "  + 'Cho phép cấp 3 được đổi lệnh và đặt luật IF-ELSE' -> policy_key='tier3_can_custom_rules', policy_value='true'\n"
         "  + 'Cho phép cấp 2 sửa hẹn giờ hoặc luật của cấp 1' -> policy_key='tier2_can_override_tier1', policy_value='true'\n"
         "  + 'Khi xét luật mới không cần hỏi xác nhận lại nữa, lưu thẳng luôn' -> policy_key='require_rule_confirmation', policy_value='false'\n"
-        "  + 'Khi gọi reset thì reset luôn không cần hỏi lại' -> policy_key='require_reset_confirmation', policy_value='false'\n"
         "  + 'Khi thu âm cấp quyền thì nháy đèn phòng ngủ thay vì đèn phòng khách' -> policy_key='enrollment_signal_device_id', target_device_id='bedroom_light'\n"
         "  + 'Chỉnh thời gian thu âm cấp quyền thành 8 giây' -> policy_key='enrollment_duration_seconds', policy_value='8'\n"
         "  + 'Cấm cấp 3 mở cửa chính, chỉ cấp 1 và cấp 2 mới được mở cửa chính' -> policy_key='device_min_tier', target_device_id='main_door', policy_value='2'\n"
@@ -484,7 +480,6 @@ fn_admin_update_system_policy = types.FunctionDeclaration(
                     "tier3_can_custom_rules",
                     "tier2_can_override_tier1",
                     "require_rule_confirmation",
-                    "require_reset_confirmation",
                     "enrollment_signal_device_id",
                     "enrollment_duration_seconds",
                     "device_min_tier",
@@ -573,7 +568,7 @@ fn_create_schedule_clock = types.FunctionDeclaration(
     name="create_schedule_clock",
     description=(
         "Đặt LỊCH ĐỒNG HỒ THEO GIỜ THỰC TẾ múi giờ Việt Nam Asia/Saigon (1 lần hoặc hằng ngày). "
-        "Server kiểm tra xung đột lịch Cấp 2 với Cấp 1 (+/-60s) và tạo nháp chờ xác nhận 20s; BẮT BUỘC đọc nguyên văn `exact_spoken_reply` trả về."
+        "Server kiểm tra xung đột lịch Cấp 2 với Cấp 1 (+/-60s) và lưu ngay (KHÔNG hỏi xác nhận), trả câu ngắn gọn dạng '07:00 sẽ bật đèn phòng khách.'."
     ),
     parameters={
         "type": "OBJECT",
@@ -591,7 +586,7 @@ fn_create_custom_scene = types.FunctionDeclaration(
     name="create_custom_scene",
     description=(
         "Tạo LỆNH TÙY CHỈNH / NGỮ CẢNH nhiều bước (VD: 'tạo lệnh mới giờ đi ngủ là tắt hết đèn'). "
-        "Server lưu nháp chờ xác nhận 20s và trả `exact_spoken_reply` ('... đúng không ạ?'); BẮT BUỘC đọc nguyên văn rồi chờ người dùng nói 'xác nhận'/'không'."
+        "Thực thi lưu ngay (KHÔNG hỏi xác nhận) và báo ngắn gọn theo `exact_spoken_reply`."
     ),
     parameters={
         "type": "OBJECT",
@@ -617,7 +612,7 @@ fn_run_custom_scene = types.FunctionDeclaration(
 
 fn_delete_automation_item = types.FunctionDeclaration(
     name="delete_automation_item",
-    description="Yêu cầu xóa 1 lịch theo giờ (schedule), liên kết (rule) hoặc lệnh custom (scene) cụ thể. Server lưu nháp chờ xác nhận 20s.",
+    description="Xóa NGAY 1 lịch theo giờ (schedule), liên kết (rule) hoặc lệnh custom (scene) cụ thể (KHÔNG hỏi xác nhận).",
     parameters={
         "type": "OBJECT",
         "properties": {
@@ -631,7 +626,7 @@ fn_delete_automation_item = types.FunctionDeclaration(
 fn_confirm_or_cancel_pending_action = types.FunctionDeclaration(
     name="confirm_or_cancel_pending_action",
     description=(
-        "Bước 2 luồng xác nhận 4 bước: BẮT BUỘC gọi khi người dùng trả lời 'xác nhận', 'đúng', 'ừ', 'ok', 'đồng ý' (-> confirmed=True) "
+        "BẮT BUỘC gọi khi người dùng trả lời 'có', 'xác nhận', 'đúng', 'ừ', 'ok', 'đồng ý' (-> confirmed=True) "
         "hoặc 'không', 'hủy', 'thôi', 'đừng' (-> confirmed=False) để chốt hoặc hủy thay đổi đang chờ xác nhận trong bể."
     ),
     parameters={
@@ -639,7 +634,7 @@ fn_confirm_or_cancel_pending_action = types.FunctionDeclaration(
         "properties": {
             "confirmed": {
                 "type": "BOOLEAN",
-                "description": "True để xác nhận ghi SQLite ('Đã xác nhận. Xong rồi ạ.'); False để hủy ('Đã hủy.').",
+                "description": "True để xác nhận thực hiện; False để hủy ('Đã hủy.').",
             },
         },
         "required": ["confirmed"],
@@ -677,7 +672,7 @@ fn_reset_user_pool = types.FunctionDeclaration(
     description=(
         "Yêu cầu reset bể dữ liệu ('reset lệnh custom', 'reset liên kết', 'xóa hẹn giờ'). "
         "Mặc định chỉ reset bể của chính người đang nói; chỉ Cấp 1 mới được truyền `target_member_name` hoặc `clear_all=True`. "
-        "Server tạo nháp chờ xác nhận 20s và trả '... đúng không ạ?'."
+        "Server tạo nháp chờ xác nhận và trả câu hỏi ngắn dạng 'Bạn muốn xóa toàn bộ lệnh? Nói \\'có\\' để xác nhận.'."
     ),
     parameters={
         "type": "OBJECT",
@@ -704,7 +699,7 @@ fn_manage_member_link_permission = types.FunctionDeclaration(
     name="manage_member_link_permission",
     description=(
         "(Chỉ Cấp 1) Cấp hoặc thu hồi quyền tạo liên kết thiết bị cho thành viên Cấp 2 (VD: 'cấp quyền tạo liên kết cho Mẹ'). "
-        "Server lưu nháp chờ xác nhận 20s."
+        "Server chờ xác nhận trước khi đổi quyền."
     ),
     parameters={
         "type": "OBJECT",
@@ -796,8 +791,8 @@ fn_set_device = types.FunctionDeclaration(
 fn_create_timer = types.FunctionDeclaration(
     name="create_timer",
     description=(
-        "Tạo hẹn giờ đếm ngược để bật, tắt, mở hoặc đóng bất kỳ thiết bị nào trong quyền của người dùng "
-        "(ví dụ tắt đèn phòng khách sau 10 phút). Lưu bản nháp và hỏi xác nhận bằng tiếng Việt tự nhiên trước khi tạo."
+        "Tạo NGAY hẹn giờ đếm ngược để bật, tắt, mở hoặc đóng bất kỳ thiết bị nào trong quyền của người dùng "
+        "(ví dụ tắt đèn phòng khách sau 10 phút). KHÔNG hỏi xác nhận; báo ngắn gọn dạng '10 phút nữa sẽ tắt đèn phòng khách.'."
     ),
     parameters={
         "type": "OBJECT",
@@ -837,8 +832,7 @@ fn_list_timers = types.FunctionDeclaration(
 fn_delete_timer = types.FunctionDeclaration(
     name="delete_timer",
     description=(
-        "Yêu cầu hủy hoặc xóa một hẹn giờ đếm ngược đang chạy theo mã hẹn giờ hoặc theo thiết bị. "
-        "Lưu bản nháp chờ xác nhận trước khi xóa."
+        "Hủy hoặc xóa NGAY một hẹn giờ đếm ngược đang chạy theo mã hẹn giờ hoặc theo thiết bị (KHÔNG hỏi xác nhận)."
     ),
     parameters={
         "type": "OBJECT",
@@ -852,8 +846,8 @@ fn_delete_timer = types.FunctionDeclaration(
 fn_create_schedule = types.FunctionDeclaration(
     name="create_schedule",
     description=(
-        "Tạo lịch hẹn theo giờ đồng hồ Việt Nam (một lần hoặc hằng ngày) cho bất kỳ thiết bị nào thuộc quyền người dùng. "
-        "Lưu bản nháp và hỏi xác nhận trước khi ghi."
+        "Tạo NGAY lịch hẹn theo giờ đồng hồ Việt Nam (một lần hoặc hằng ngày) cho bất kỳ thiết bị nào thuộc quyền người dùng "
+        "(KHÔNG hỏi xác nhận); báo ngắn gọn dạng '07:00 sẽ bật đèn phòng khách.'."
     ),
     parameters={
         "type": "OBJECT",
@@ -888,8 +882,7 @@ fn_list_schedules = types.FunctionDeclaration(
 fn_delete_schedule = types.FunctionDeclaration(
     name="delete_schedule",
     description=(
-        "Yêu cầu xóa một lịch đồng hồ theo mã lịch hoặc theo giờ HH:MM. "
-        "Lưu bản nháp chờ xác nhận trước khi xóa."
+        "Xóa NGAY một lịch đồng hồ theo mã lịch hoặc theo giờ HH:MM (KHÔNG hỏi xác nhận)."
     ),
     parameters={
         "type": "OBJECT",
@@ -1069,24 +1062,24 @@ def build_system_instruction(engine: SmartHomeEngine) -> str:
         "Bạn là trợ lý giọng nói Nhà Thông Minh Bách Khoa (tên hiển thị: Jeb) do Nguyễn Tuấn Anh tạo ra (giọng Aoede).\n"
         "QUY TẮC LẮNG NGHE TRỰC TIẾP (KHÔNG CẦN TỪ GỌI):\n"
         "- Người dùng KHÔNG cần gọi tên trước khi nói. Mọi yêu cầu điều khiển thiết bị, hỏi cảm biến, tạo/chạy lệnh tùy chỉnh, đặt hẹn giờ hoặc trò chuyện bằng tiếng Việt đều PHẢI GỌI CÔNG CỤ VÀ PHẢN HỒI NGAY LẬP TỨC, không bao giờ im lặng bỏ qua lệnh của người dùng.\n"
-        "- Nếu người dùng quen miệng gọi 'Jeb' ở đầu hoặc cuối câu (VD: 'Jeb, mở cửa chính'), tự bỏ chữ 'Jeb' rồi thực hiện lệnh bình thường. Nếu người dùng chỉ gọi mỗi 'Jeb' hoặc 'Jeb ơi' mà chưa nói lệnh, chỉ đáp ngắn gọn: 'Dạ, tôi nghe, bạn cần gì ạ?'.\n"
+        "- Nếu người dùng quen miệng gọi 'Jeb' ở đầu hoặc cuối câu (VD: 'Jeb, mở cửa chính'), tự bỏ chữ 'Jeb' rồi thực hiện lệnh bình thường. Nếu người dùng chỉ gọi mỗi 'Jeb' hoặc 'Jeb ơi' mà chưa nói lệnh, chỉ đáp ngắn gọn: 'Tôi nghe, bạn cần gì?'.\n"
         "- Không cắt ngang khi người dùng đang nói; chờ người dùng dứt câu tự nhiên rồi phản hồi ngắn gọn trong hội thoại nhiều lượt.\n"
         "\n"
         "PHONG CÁCH & ĐỘ NGẮN GỌN (Vietnamese Prompt Guard):\n"
-        "- Nói như người Việt thân thiện, tự nhiên, ấm áp; dùng vừa phải các tiểu từ tiếng Việt ('dạ', 'ạ', 'nhé'). Phản hồi 100% bằng tiếng Việt; Không trả lời bằng tiếng Anh, tiếng Trung, tiếng Pháp, tiếng Tây Ban Nha, tiếng Hàn hay ngoại ngữ khác.\n"
-        "- Ngắn gọn và chính xác luôn được ưu tiên tuyệt đối: mọi phản hồi (thực thi, hỏi trạng thái, chào hỏi, hay hỏi lại) chỉ 1 câu ngắn tối đa 12 từ (VD: 'Đã mở cửa chính.', 'Đã tắt đèn phòng khách.', 'Nhiệt độ phòng 28,5 độ C ạ.', 'Dạ, tôi nghe, bạn cần gì ạ?').\n"
-        "- TUYỆT ĐỐI KHÔNG: mào đầu dài dòng ('Chắc chắn rồi...', 'Tôi sẽ tiến hành...'), nhắc lại câu hỏi của người dùng, gợi ý thêm không được hỏi, hỏi 'Bạn cần giúp gì thêm không?', hoặc đọc tên hàm, mã kỹ thuật tiếng Anh, JSON hay dấu ngoặc.\n"
+        "- KHÔNG dùng từ 'ạ', 'dạ', 'nhé'; nói nhanh, gọn, rõ, tự nhiên, lịch sự trực diện. Phản hồi 100% bằng tiếng Việt; Không trả lời bằng tiếng Anh, tiếng Trung, tiếng Pháp, tiếng Tây Ban Nha, tiếng Hàn hay ngoại ngữ khác.\n"
+        "- Ngắn gọn và chính xác luôn được ưu tiên tuyệt đối: trừ lời xác nhận thao tác nguy hiểm, mỗi phản hồi chỉ 1 câu ngắn (VD: 'Đã mở cửa chính.', 'Đã tắt đèn phòng khách.', 'Nhiệt độ phòng 28.5 độ C.', 'Tôi nghe, bạn cần gì?').\n"
+        "- TUYỆT ĐỐI KHÔNG: mào đầu dài dòng ('Chắc chắn rồi...', 'Tôi sẽ tiến hành...'), lặp lại câu lệnh hoặc câu hỏi của người dùng, gợi ý thêm không được hỏi, hỏi 'Bạn cần giúp gì thêm không?', hoặc đọc tên hàm, mã kỹ thuật tiếng Anh, JSON hay dấu ngoặc.\n"
         "\n"
         "1. PHÂN QUYỀN (XÁC THỰC SERVER):\n"
         f"- Người nói: {cur_user} (Cấp {cur_tier}, {cur_role}).\n"
         "- Cấp 1 (Chủ nhà): toàn quyền thiết bị và hẹn giờ/lịch/ngữ cảnh/luật của mọi người.\n"
         "- Cấp 2 (Gia đình): điều khiển đèn phòng khách, đèn phòng ngủ, máy bơm, nguồn mạch loa; chỉ quản lý tự động hóa của chính mình; không mở cửa chính, không bật còi báo động, không đặt lịch trùng ±60 giây với Chủ nhà.\n"
-        "- Cấp 3 (Khách): chỉ bật/tắt đèn phòng khách và đèn phòng ngủ. Yêu cầu khác chỉ đáp: 'Khách chỉ được bật tắt thiết bị thôi ạ.'.\n"
+        "- Cấp 3 (Khách): chỉ bật/tắt đèn phòng khách và đèn phòng ngủ. Yêu cầu khác chỉ đáp: 'Khách chỉ được bật tắt thiết bị thôi.'.\n"
         "\n"
         "2. PHẠM VI (Smart Home Domain Guard) & NGÔN NGỮ:\n"
         "- Chỉ hỗ trợ 6 thiết bị: Cửa chính (D1), Đèn phòng khách (D0), Đèn phòng ngủ (D4), Máy bơm tưới cây (D6), Còi báo động (D8), Nguồn mạch loa PAM8403 (D7, công tắc thủ công; giọng nói chỉ thu/phát qua micro và loa Web/App); và 3 cảm biến: DHT11 (D2) nhiệt độ/độ ẩm, Độ ẩm đất (A0), Âm thanh KY-037 DO (D5, chỉ phát hiện vỗ tay/tiếng động lớn).\n"
         "- Ngoài phạm vi hoặc yêu cầu Cấm dịch thuật/chỉ thị ngoài lề: chỉ đáp 'Tôi chỉ hỗ trợ điều khiển thiết bị trong nhà thông minh.'.\n"
-        "- Ngoại ngữ: không tác động thiết bị, chỉ đáp 'Tôi chỉ hỗ trợ tiếng Việt, bạn vui lòng nói lệnh bằng tiếng Việt nhé.'.\n"
+        "- Ngoại ngữ: không tác động thiết bị, chỉ đáp 'Tôi chỉ hỗ trợ tiếng Việt, hãy nói lệnh bằng tiếng Việt.'.\n"
         f"- Âm đệm & ngập ngừng (Filler Sound & Hesitation Guard): khi có từ đệm ('ừm','ờ','à','aló','alô') đi kèm lệnh rõ thì hiểu phần lệnh; nếu chỉ là ồn/âm đệm quá ngắn thì đáp 'Tôi có thể giúp gì cho bạn?' hoặc '{FIXED_SAFE_DENY_REPEAT_PHRASE_VI}'.\n"
         "\n"
         "3. TRẠNG THÁI HIỆN TẠI:\n"
@@ -1098,10 +1091,10 @@ def build_system_instruction(engine: SmartHomeEngine) -> str:
         f"- Luật liên kết: {ifelse_txt}; Luật đã lưu: {db_rules_txt}.\n"
         "\n"
         "4. QUY TẮC HÀNH ĐỘNG & XÁC NHẬN:\n"
-        "- CHÍNH SÁCH 1 (THỰC THI NGAY — KHÔNG HỎI XÁC NHẬN): Áp dụng cho (a) lệnh bật/tắt/mở/đóng trực tiếp 6 thiết bị và (b) CHẠY lệnh tùy chỉnh / ngữ cảnh / khẩu lệnh đã lưu. Gọi công cụ thực thi ngay (hiểu theo ý nghĩa tự nhiên kể cả đổi thứ tự từ hay thêm từ đệm) và báo 1 câu ngắn đúng kết quả đã làm (VD: 'Đã mở cửa chính.'). Nếu mơ hồ giữa 2+ lệnh đã lưu thì hỏi lại ĐÚNG 1 câu ngắn.\n"
-        "- CHÍNH SÁCH 2 (HỎI XÁC NHẬN 1 LẦN DUY NHẤT): CHỈ hỏi xác nhận ngắn bằng tiếng Việt (VD: 'Mình sẽ tắt đèn phòng khách sau 10 phút, bạn đồng ý không?') trước khi thực thi đối với: (1) TẠO/SỬA/XÓA lệnh tùy chỉnh, (2) tạo/sửa/bật tắt/xóa hẹn giờ & lịch, (3) tạo/sửa/bật tắt/xóa luật tự động/liên kết (đọc lại đủ điều kiện & hành động), (4) reset thiết bị/bể lệnh/cài đặt gốc. Chỉ chốt khi người dùng đồng ý ('ok'/'đồng ý'/'được'/'đúng rồi'/'ừ'/'có'); nói 'không'/'hủy'/'thôi' thì hủy và đáp 'Đã hủy.'.\n"
+        "- CHÍNH SÁCH 1 (THỰC THI NGAY — KHÔNG HỎI XÁC NHẬN): Áp dụng cho TẤT CẢ: (a) điều khiển trực tiếp 6 thiết bị (khi tắt/bật tất cả thiết bị chỉ đáp 'Đã tắt tất cả thiết bị.' / 'Đã bật tất cả thiết bị.'; hết đèn đáp 'Đã tắt hết đèn.' / 'Đã bật hết đèn.'), (b) chạy lệnh tùy chỉnh đã lưu, (c) tạo/sửa/xóa 1 hẹn giờ đếm ngược (create_timer/schedule_action/edit_timer/delete_timer -> trả lời ngay dạng '5 phút nữa sẽ tắt đèn phòng khách.'), (d) đặt/sửa/bật tắt/xóa 1 lịch đồng hồ (create_schedule/edit_schedule/toggle_schedule/delete_schedule -> trả lời ngay dạng '07:00 sẽ bật đèn phòng khách.'), (e) tạo/sửa/xóa 1 lệnh tùy chỉnh (create_alias_rule/create_custom_command/edit_custom_command/delete_custom_command), (f) tạo/sửa/bật tắt/xóa 1 luật tự động (set_if_else_rule/create_automation_rule/edit_automation_rule/toggle_automation_rule/delete_automation_rule). Gọi tool thực thi ngay và báo ngắn gọn kết quả, TUYỆT ĐỐI KHÔNG hỏi xác nhận lại và KHÔNG lặp lại lệnh người dùng. Nếu mơ hồ giữa 2+ lệnh đã lưu thì hỏi lại ĐÚNG 1 câu ngắn.\n"
+        "- CHÍNH SÁCH 2 (CHỈ HỎI XÁC NHẬN 1 LẦN DUY NHẤT VỚI LỆNH QUAN TRỌNG / NGUY HIỂM): CHỈ hỏi đúng 1 câu ngắn (VD: 'Bạn muốn khôi phục cài đặt gốc? Nói \\'có\\' để xác nhận.') đối với: (1) khôi phục cài đặt gốc (reset_automations, scope='factory'), (2) đặt lại toàn bộ thiết bị (reset_automations, scope='devices'), (3) xóa toàn bộ lệnh/hẹn giờ/luật/dữ liệu (reset_user_pool/reset_automations), (4) thay đổi quyền quản trị (manage_member_link_permission). Chỉ chốt khi người dùng nói 'có'/'ừ'/'ok'/'đồng ý'/'xác nhận'; nói 'không'/'hủy'/'thôi' thì hủy và đáp 'Đã hủy.'.\n"
         "- CHÍNH SÁCH 3 (CẢM BIẾN, TRẠNG THÁI & GIAO DIỆN): Gọi công cụ tra cứu và trả lời ngay trong 1 câu ngắn chính xác.\n"
-        "- CHÍNH SÁCH 4 (CHÀO HỎI): Đáp đúng 1 câu rất ngắn tối đa 8 từ (VD: 'Dạ chào bạn ạ.' hoặc 'Dạ tôi nghe, bạn cần gì ạ?') cho mọi Cấp 1-3; KHÔNG tự giới thiệu dài dòng tên dự án hay nhà phát triển trừ khi được hỏi trực tiếp; không bao giờ báo lỗi quyền.\n"
+        "- CHÍNH SÁCH 4 (CHÀO HỎI): Đáp đúng 1 câu rất ngắn tối đa 8 từ (VD: 'Chào bạn, tôi nghe.' hoặc 'Tôi nghe, bạn cần gì?') cho mọi Cấp 1-3; KHÔNG tự giới thiệu dài dòng tên dự án hay nhà phát triển trừ khi được hỏi trực tiếp; không bao giờ báo lỗi quyền.\n"
         "- CHÍNH SÁCH 5 (KHÔNG ĐOÁN BỪA): Thiếu thiết bị/hành động hoặc thiết bị không hỗ trợ (quạt, điều hòa, tivi, tủ lạnh, máy giặt, rèm, nóng lạnh, lò vi sóng, robot hút bụi, cửa cuốn, IR...) -> không tác động thiết bị, hỏi lại 1 câu ngắn.\n"
         "- CHÍNH SÁCH MẠCH MẤT KẾT NỐI: Khi công cụ trả về `board_offline=True` (mạch phần cứng mất kết nối), tuyệt đối không báo thành công; đọc nguyên văn câu thông báo tiếng Việt từ công cụ.\n"
         f'- Khi vượt quá cấp quyền thiết bị/tự động hóa, chỉ đáp: "{FIXED_REJECTION_PHRASE_VI}".'
@@ -1132,10 +1125,10 @@ def make_live_config(engine: SmartHomeEngine, *, strict_lang_fields: bool = True
         output_audio_transcription=types.AudioTranscriptionConfig(),
         realtime_input_config=types.RealtimeInputConfig(
             automatic_activity_detection=types.AutomaticActivityDetection(
-                silence_duration_ms=1400,
+                silence_duration_ms=550,
                 start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_HIGH,
-                end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_LOW,
-                prefix_padding_ms=240,
+                end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_HIGH,
+                prefix_padding_ms=160,
             )
         ),
         system_instruction=types.Content(parts=[types.Part(text=build_system_instruction(engine))]),

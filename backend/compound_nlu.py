@@ -546,8 +546,8 @@ async def process_compound_nlu_command(
     # 2. Polite refusal for removed / unsupported devices (let explicit macro creation return 400 in automation_nlu)
     norm_safe = _norm_protect_air(raw)
     if _REMOVED_OR_UNSUPPORTED_DEVICE_RE.search(padded) and not _MACRO_CREATION_PREFIX_RE.match(norm_safe):
-        # Short, exact, polite Vietnamese refusal (R2 concise speech policy)
-        msg = "Xin lỗi, thiết bị này không có trong hệ thống ạ."
+        # Short, exact, concise Vietnamese refusal
+        msg = "Xin lỗi, thiết bị này không có trong hệ thống."
         return {
             "handled": True,
             "status_code": 200,

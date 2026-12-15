@@ -15,7 +15,12 @@ from backend.api.deps import (
 )
 from backend.auth.session_store import resolve_request_session
 from backend.auth.tier_permissions import can_control_device
-from backend.automation_nlu import parse_multi_steps_from_text, prepare_pending_mutation, execute_confirmed_mutation
+from backend.automation_nlu import (
+    execute_confirmed_mutation,
+    parse_multi_steps_from_text,
+    prepare_pending_mutation,
+    reset_summary_vi,
+)
 from backend.automation_repo import (
     GUEST_ONLY_TOGGLE_MSG_VI,
     ScheduleConflictError,
@@ -372,7 +377,7 @@ async def api_reset_automations(request: Request, payload: dict[str, Any] = Body
         return JSONResponse({"ok": False, "error": "Phạm vi đặt lại không hợp lệ."}, status_code=400)
     if scope == "factory" and int(sess.tier) != 1:
         return JSONResponse(
-            {"ok": False, "rbac_blocked": True, "error": "Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc ạ."},
+            {"ok": False, "rbac_blocked": True, "error": "Chỉ chủ nhà cấp 1 mới được khôi phục cài đặt gốc."},
             status_code=403,
         )
     if scope == "devices" and int(sess.tier) != 1:
@@ -383,25 +388,16 @@ async def api_reset_automations(request: Request, payload: dict[str, Any] = Body
     clear_all_users = bool(body.get("clear_all_users", False))
     if clear_all_users and int(sess.tier) > 1:
         return JSONResponse(
-            {"ok": False, "rbac_blocked": True, "error": "Chỉ chủ nhà cấp 1 mới được đặt lại dữ liệu của mọi người ạ."},
+            {"ok": False, "rbac_blocked": True, "error": "Chỉ chủ nhà cấp 1 mới được đặt lại dữ liệu của mọi người."},
             status_code=403,
         )
-    scope_vi = {
-        "timers": "tất cả hẹn giờ",
-        "schedules": "tất cả lịch trình",
-        "custom_commands": "tất cả lệnh tùy chỉnh",
-        "rules": "tất cả luật tự động",
-        "all": "toàn bộ tự động hóa",
-        "devices": "trạng thái các thiết bị về mặc định",
-        "factory": "toàn bộ hệ thống về cài đặt gốc",
-    }[scope]
     return await stage_or_execute_rest_confirmation(
         request=request,
         sess=sess,
         body=body,
         action_kind="reset_automations",
         payload={"scope": scope, "clear_all_users": clear_all_users},
-        prompt_summary=f"Đặt lại {scope_vi}",
+        prompt_summary=reset_summary_vi(scope, clear_all_users=clear_all_users),
         source=f"REST ({sess.display_name})",
     )
 
@@ -946,7 +942,7 @@ async def api_create_rule(request: Request, payload: dict[str, Any] = Body(defau
     if not _can_manage_rules(sess):
         return _deny_guest_tier3(sess, "POST /api/rules")
     if not can_user_create_links(sess.user_id, int(sess.tier), engine=_REST_ENGINE):
-        msg = "Cấp 2 chưa được Chủ nhà cấp quyền tạo luật liên kết ạ."
+        msg = "Cấp 2 chưa được Chủ nhà cấp quyền tạo luật liên kết."
         append_audit_log("SECURITY", "rule_link_permission_blocked", f"RBAC Chặn Cấp 2 ({sess.display_name}) tạo liên kết khi chưa được cấp quyền", user_name=sess.display_name, tier=int(sess.tier))
         return JSONResponse({"ok": False, "rbac_blocked": True, "error": msg, "exact_spoken_reply": msg}, status_code=403)
 
@@ -1344,7 +1340,7 @@ async def api_set_member_link_permission(
     if err is not None:
         return err
     if int(getattr(sess, "tier", 3) or 3) != 1:
-        msg = GUEST_ONLY_TOGGLE_MSG_VI if int(sess.tier) >= 3 else "Chỉ Chủ nhà (Cấp 1) mới có quyền phân quyền liên kết ạ."
+        msg = GUEST_ONLY_TOGGLE_MSG_VI if int(sess.tier) >= 3 else "Chỉ Chủ nhà (Cấp 1) mới có quyền phân quyền liên kết."
         append_audit_log("SECURITY", "member_perm_blocked", f"RBAC Chặn {sess.display_name} đổi quyền liên kết cho {user_id}", user_name=sess.display_name, tier=int(sess.tier))
         return JSONResponse({"ok": False, "rbac_blocked": True, "error": msg, "exact_spoken_reply": msg}, status_code=403)
     members = {m["user_id"]: m for m in list_household_members(include_inactive=True)}

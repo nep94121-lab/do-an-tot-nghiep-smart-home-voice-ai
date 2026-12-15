@@ -34,8 +34,8 @@ def _fuzzy_ratio(a: str, b: str) -> float:
 
 
 DEFAULT_VI_FALLBACK = "Xin lỗi, tôi chỉ hỗ trợ tiếng Việt."
-FOREIGN_INPUT_REPLY_VI = "Tôi chỉ hỗ trợ tiếng Việt, bạn vui lòng nói lệnh bằng tiếng Việt nhé."
-NONSENSE_INPUT_REPLY_VI = "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn nhé."
+FOREIGN_INPUT_REPLY_VI = "Tôi chỉ hỗ trợ tiếng Việt, hãy nói lệnh bằng tiếng Việt."
+NONSENSE_INPUT_REPLY_VI = "Tôi chưa nghe rõ lệnh, bạn nói lại rõ hơn."
 UNSUPPORTED_DEVICE_REPLY_VI = "Thiết bị này chưa được hỗ trợ trong hệ thống."
 
 _NON_VI_SCRIPT_RE = re.compile(
@@ -622,14 +622,14 @@ def classify_small_talk_vi(
         return {
             "kind": "small_talk",
             "subkind": "thanks",
-            "reply": "Dạ không có gì ạ.",
+            "reply": "Không có gì.",
         }
 
     # Goodbye
     if norm in ("tam biet", "tam biet ban", "tam biet nhe", "gap lai sau", "hen gap lai", "ket thuc", "ngu ngon", "chuc ngu ngon") or any(
         p in norm for p in ("tam biet", "gap lai sau", "hen gap lai", "chuc ngu ngon")
     ):
-        reply = "Chúc bạn ngủ ngon ạ." if "ngu ngon" in norm else "Dạ chào tạm biệt, hẹn gặp lại ạ."
+        reply = "Chúc bạn ngủ ngon." if "ngu ngon" in norm else "Tạm biệt."
         return {
             "kind": "small_talk",
             "subkind": "goodbye",
@@ -641,25 +641,25 @@ def classify_small_talk_vi(
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào buổi sáng ạ.",
+            "reply": "Chào buổi sáng.",
         }
     if any(p in norm for p in ("chao buoi trua",)):
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào buổi trưa ạ.",
+            "reply": "Chào buổi trưa.",
         }
     if any(p in norm for p in ("chao buoi chieu",)):
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào buổi chiều ạ.",
+            "reply": "Chào buổi chiều.",
         }
     if any(p in norm for p in ("chao buoi toi",)):
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào buổi tối ạ.",
+            "reply": "Chào buổi tối.",
         }
 
     greeting_exact = {
@@ -674,7 +674,7 @@ def classify_small_talk_vi(
         return {
             "kind": "small_talk",
             "subkind": "greeting",
-            "reply": "Dạ chào bạn ạ.",
+            "reply": "Chào bạn, tôi nghe.",
         }
 
     return None
@@ -2075,6 +2075,8 @@ def classify_ambiguous_or_unsupported_vi(text: str) -> str | None:
 def format_short_action_reply_vi(
     results: list[dict[str, Any]],
     devices: dict[str, Any] | None = None,
+    *,
+    intent_target: str = "",
 ) -> str:
     """Format ultra-concise Vietnamese post-action confirmation."""
     if not results:
@@ -2112,15 +2114,35 @@ def format_short_action_reply_vi(
         new_st = str(item.get("state") or item.get("new_state") or "").upper()
         return bool(prev_st and new_st and prev_st == new_st)
 
-    # Collapse living_room_light + bedroom_light with identical action into "tất cả đèn"
     dev_ids = [str(it.get("device_id") or "") for it in normalized_items]
-    if len(normalized_items) == 2 and set(dev_ids) == {"living_room_light", "bedroom_light"}:
+    polarities = [
+        ("on" if _verb_and_state_for(str(it.get("device_id") or ""), str(it.get("action") or ""), str(it.get("state") or it.get("new_state") or ""))[0] in ("bật", "mở") else "off")
+        for it in normalized_items
+    ]
+
+    # Collapse all devices (>=5 devices or explicit all_devices intent) with uniform polarity
+    if (
+        len(normalized_items) >= 5
+        or intent_target == "all_devices"
+        or any(did == "all_devices" for did in dev_ids)
+    ) and len(set(polarities)) == 1:
+        all_on = polarities[0] == "on"
+        if all(_is_already(it) for it in normalized_items):
+            return f"Tất cả thiết bị đang {'bật' if all_on else 'tắt'} rồi."
+        return f"Đã {'bật' if all_on else 'tắt'} tất cả thiết bị."
+
+    # Collapse living_room_light + bedroom_light with identical action into "hết đèn"
+    if (
+        (len(normalized_items) == 2 and set(dev_ids) == {"living_room_light", "bedroom_light"})
+        or intent_target == "all_lights"
+        or any(did == "all_lights" for did in dev_ids)
+    ):
         v0, s0 = _verb_and_state_for(dev_ids[0], str(normalized_items[0].get("action") or ""), str(normalized_items[0].get("state") or normalized_items[0].get("new_state") or ""))
-        v1, s1 = _verb_and_state_for(dev_ids[1], str(normalized_items[1].get("action") or ""), str(normalized_items[1].get("state") or normalized_items[1].get("new_state") or ""))
+        v1, _ = _verb_and_state_for(dev_ids[-1], str(normalized_items[-1].get("action") or ""), str(normalized_items[-1].get("state") or normalized_items[-1].get("new_state") or ""))
         if v0 == v1:
             if all(_is_already(it) for it in normalized_items):
                 return f"Tất cả đèn đang {s0} rồi."
-            return f"Đã {v0} tất cả đèn."
+            return f"Đã {v0} hết đèn."
 
     if len(normalized_items) == 1:
         it = normalized_items[0]
@@ -2461,7 +2483,7 @@ def handle_sensor_or_status_query_vi(
             )
         else:
             if ask_temp:
-                parts.append(f"nhiệt độ phòng là {float(sensors.get('temperature_c', 28.5)):.1f}°C")
+                parts.append(f"nhiệt độ phòng {float(sensors.get('temperature_c', 28.5)):.1f}°C")
             if ask_air_hum:
                 parts.append(f"độ ẩm không khí {float(sensors.get('humidity_pct', 65.0)):.0f}%")
             if ask_soil:

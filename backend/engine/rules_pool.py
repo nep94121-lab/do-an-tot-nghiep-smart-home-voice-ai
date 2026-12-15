@@ -149,7 +149,7 @@ class EngineRulesMixin:
                     "instruction_for_ai": f"BẮT BUỘC trả lời ngắn gọn đúng câu: '{spoken}'",
                     "summary": spoken,
                 }
-            deny_msg = "Khách chỉ được bật tắt thiết bị thôi ạ."
+            deny_msg = "Khách chỉ được bật tắt thiết bị thôi."
             return {
                 "ok": False,
                 "rbac_blocked": True,
@@ -561,7 +561,7 @@ class EngineRulesMixin:
             return {"ok": False, "error": "Từ mới và ý nghĩa đích không được để trống."}
 
         if require_confirmation and pol.get("require_rule_confirmation", True):
-            ask_msg = f"Bạn muốn đổi từ '{w}' thành {m}, đúng không?"
+            ask_msg = f"Bạn muốn đổi từ '{w}' thành {m}? Nói 'có' để xác nhận."
             self.pending_rule = {
                 "rule_type": "word_mapping",
                 "user_id": self._current_user_id,
@@ -631,7 +631,7 @@ class EngineRulesMixin:
 
         step_vi = " và ".join(step_vi_parts)
         if require_confirmation and pol.get("require_rule_confirmation", True):
-            ask_msg = f"Bạn muốn đổi lệnh {step_vi} thành '{phrase_clean}', đúng không?"
+            ask_msg = f"Bạn muốn đổi lệnh {step_vi} thành '{phrase_clean}'? Nói 'có' để xác nhận."
             self.pending_rule = {
                 "rule_type": "alias",
                 "user_id": self._current_user_id,
@@ -889,7 +889,7 @@ class EngineRulesMixin:
             return {"ok": False, "error": msg, "exact_spoken_reply": msg}
 
         if self.current_tier >= 3:
-            msg = "Khách chỉ được bật tắt thiết bị thôi ạ."
+            msg = "Khách chỉ được bật tắt thiết bị thôi."
             await self.emit({"type": "rbac_blocked", "action": "execute_alias_rule", "role": self.current_role, "reason": msg})
             return {"ok": False, "rbac_blocked": True, "error": msg, "exact_spoken_reply": msg}
 
@@ -1079,7 +1079,7 @@ class EngineRulesMixin:
             else_vi = f", ngược lại thì {ev} {new_rule['else_device_name'].lower()}"
 
         if require_confirmation and pol.get("require_rule_confirmation", True):
-            ask_msg = f"Bạn muốn đặt luật: nếu {when_verb} {when_n} thì {then_verb} {then_n}{else_vi}, đúng không?"
+            ask_msg = f"Bạn muốn đặt luật: nếu {when_verb} {when_n} thì {then_verb} {then_n}{else_vi}? Nói 'có' để xác nhận."
             self.pending_rule = {
                 "rule_type": "if_else",
                 "user_id": self._current_user_id,
@@ -1186,27 +1186,23 @@ class EngineRulesMixin:
             await self.emit({"type": "rbac_blocked", "action": "request_factory_reset", "role": self.current_role, "reason": msg})
             return {"ok": False, "error": msg, "exact_spoken_reply": msg}
 
-        if not self.system_policies.get("require_reset_confirmation", True):
-            return await self.factory_reset(scope=norm_scope)
-
         self.pending_reset_confirmation = True
         self.pending_reset_scope = norm_scope
 
         if self.current_tier == 2:
-            question_map = {
-                "timers": "Bạn muốn reset lịch đặt thời gian riêng của bạn đúng không?",
-                "rules": "Bạn muốn reset bể lệnh riêng của bạn đúng không?",
-                "all": "Bạn muốn reset toàn bộ lệnh và hẹn giờ riêng của bạn đúng không?",
-            }
-            ask_q = question_map.get(norm_scope, "Bạn muốn reset toàn bộ cài đặt riêng của bạn đúng không?")
+            summary = {
+                "timers": "xóa toàn bộ hẹn giờ của bạn",
+                "rules": "xóa toàn bộ lệnh của bạn",
+                "all": "xóa toàn bộ lệnh và hẹn giờ của bạn",
+            }[norm_scope]
         else:
-            question_map = {
-                "voice": "Bạn muốn reset giọng nói chỉ về của bạn đúng không?",
-                "timers": "Bạn muốn reset đặt thời gian đúng không?",
-                "rules": "Bạn muốn reset toàn bộ luật đúng không?",
-                "all": "Bạn muốn reset tất cả đúng không?",
-            }
-            ask_q = question_map.get(norm_scope, "Bạn muốn reset tất cả đúng không?")
+            summary = {
+                "voice": "đặt lại giọng nói",
+                "timers": "xóa toàn bộ hẹn giờ",
+                "rules": "xóa toàn bộ luật",
+                "all": "khôi phục cài đặt gốc",
+            }[norm_scope]
+        ask_q = f"Bạn muốn {summary}? Nói 'có' để xác nhận."
 
         await self.emit({
             "type": "reset_confirmation_requested",
@@ -1220,6 +1216,8 @@ class EngineRulesMixin:
         return {
             "ok": True,
             "status": "AWAITING_CONFIRMATION",
+            "requires_confirmation": True,
+            "executed": False,
             "reset_scope": norm_scope,
             "exact_spoken_reply": ask_q,
             "instruction_for_ai": f"BẮT BUỘC hỏi lại người dùng đúng câu: '{ask_q}' và chờ người dùng xác nhận.",

@@ -42,8 +42,8 @@ def now_saigon_iso() -> str:
     return now_saigon().isoformat()
 
 
-TIER1_SCHEDULE_CONFLICT_MSG_VI = "Trùng lịch của chủ nhà, em không đặt được ạ."
-GUEST_ONLY_TOGGLE_MSG_VI = "Khách chỉ được bật tắt thiết bị thôi ạ."
+TIER1_SCHEDULE_CONFLICT_MSG_VI = "Trùng lịch của chủ nhà, không đặt được."
+GUEST_ONLY_TOGGLE_MSG_VI = "Khách chỉ được bật tắt thiết bị thôi."
 PENDING_CONFIRM_TTL_SEC = 60.0
 
 SENSOR_TRIGGER_DEVICES: dict[str, dict[str, Any]] = {
@@ -1738,10 +1738,10 @@ def _format_ambiguous_custom_command_question_vi(candidates: list[dict[str, Any]
     phrases = [str(c.get("phrase") or "").strip() for c in candidates if str(c.get("phrase") or "").strip()]
     if len(phrases) >= 2:
         if len(phrases) == 2:
-            return f"Bạn muốn chạy lệnh '{phrases[0]}' hay '{phrases[1]}' ạ?"
+            return f"Bạn muốn chạy lệnh '{phrases[0]}' hay '{phrases[1]}'?"
         head = ", ".join(f"'{p}'" for p in phrases[:-1])
-        return f"Bạn muốn chạy lệnh {head} hay '{phrases[-1]}' ạ?"
-    return "Bạn muốn chạy lệnh tùy chỉnh nào ạ?"
+        return f"Bạn muốn chạy lệnh {head} hay '{phrases[-1]}'?"
+    return "Bạn muốn chạy lệnh tùy chỉnh nào?"
 
 
 def match_custom_command_with_ambiguity(

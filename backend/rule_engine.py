@@ -1810,7 +1810,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 "ok": False,
                 "status_code": 400,
                 "error": f"Hành động '{action}' không hợp lệ.",
-                "exact_spoken_reply": "Yêu cầu điều khiển chưa đúng, bạn nói lại giúp mình nhé.",
+                "exact_spoken_reply": "Yêu cầu điều khiển chưa đúng, bạn nói lại rõ hơn.",
             }
         if cid == "main_door" and norm_action in ("turn_on", "turn_off"):
             norm_action = "open" if norm_action == "turn_on" else "close"
@@ -1835,7 +1835,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                     "ok": False,
                     "status_code": 400,
                     "error": f"{dev_name} không hỗ trợ chỉnh {param_labels[pkey]}.",
-                    "exact_spoken_reply": f"{dev_name} không hỗ trợ chỉnh {param_labels[pkey]} ạ.",
+                    "exact_spoken_reply": f"{dev_name} không hỗ trợ chỉnh {param_labels[pkey]}.",
                 }
             lo, hi = allowed_params[pkey]
             try:
@@ -1845,14 +1845,14 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                     "ok": False,
                     "status_code": 400,
                     "error": f"Giá trị {param_labels[pkey]} không hợp lệ.",
-                    "exact_spoken_reply": f"Giá trị {param_labels[pkey]} không hợp lệ ạ.",
+                    "exact_spoken_reply": f"Giá trị {param_labels[pkey]} không hợp lệ.",
                 }
             if num < lo or num > hi:
                 return False, {
                     "ok": False,
                     "status_code": 400,
                     "error": f"{param_labels[pkey].capitalize()} phải nằm trong khoảng từ {lo} đến {hi}.",
-                    "exact_spoken_reply": f"{param_labels[pkey].capitalize()} chỉ chỉnh được từ {lo} đến {hi} ạ.",
+                    "exact_spoken_reply": f"{param_labels[pkey].capitalize()} chỉ chỉnh được từ {lo} đến {hi}.",
                 }
             validated_params[pkey] = num
 
@@ -1861,7 +1861,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 "ok": False,
                 "status_code": 400,
                 "error": "Cần chọn hành động bật/tắt hoặc giá trị cần đặt cho thiết bị.",
-                "exact_spoken_reply": "Bạn muốn bật, tắt hay đặt mức nào cho thiết bị này ạ?",
+                "exact_spoken_reply": "Bạn muốn bật, tắt hay đặt mức nào cho thiết bị này?",
             }
 
         if not norm_action and validated_params:
