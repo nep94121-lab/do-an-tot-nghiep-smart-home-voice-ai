@@ -301,6 +301,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self.turn_in_tx: list[str] = []
         self.turn_out_tx: list[str] = []
         self.turn_tools_called: list[str] = []
+        self.turn_last_tool_spoken_reply: str = ""
         self.echo_guard = ServerEchoGuard()
         self._aoede_speeder = StreamingPcmSpeedUp(speed=AOEDE_TTS_SPEED, sample_rate=24000)
         self._current_turn_echo_suppressed: bool = False
@@ -555,6 +556,17 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
 
             exec_result = await self.handle_tool_call(fc)
 
+            if isinstance(exec_result, dict):
+                cand_spoken = str(
+                    exec_result.get("exact_spoken_reply")
+                    or exec_result.get("reply")
+                    or exec_result.get("message")
+                    or exec_result.get("summary_vi")
+                    or ""
+                ).strip()
+                if cand_spoken:
+                    self.turn_last_tool_spoken_reply = cand_spoken
+
             result_no_snap = (
                 {k: v for k, v in exec_result.items() if k != "snapshot"}
                 if isinstance(exec_result, dict)
@@ -650,6 +662,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
             self.turn_in_tx.clear()
             self.turn_out_tx.clear()
             self.turn_tools_called.clear()
+            self.turn_last_tool_spoken_reply = ""
             self._turn_voiced_audio_ms = 0.0
             self._turn_trailing_silence_ms = 0.0
             self._turn_total_audio_ms = 0.0
@@ -662,9 +675,38 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
 
         raw_said = sanitize_spoken_vietnamese_text("".join(self.turn_out_tx).strip())
         clean_said = ensure_vietnamese_reply(raw_said) if raw_said else ""
+        raw_tool_fallback = sanitize_spoken_vietnamese_text(self.turn_last_tool_spoken_reply)
+        fallback_tool_said = ensure_vietnamese_reply(raw_tool_fallback) if raw_tool_fallback else ""
+
+        if not clean_said and fallback_tool_said:
+            clean_said = fallback_tool_said
+            await self.send_ws_json({
+                "type": "output_transcription",
+                "text": clean_said,
+                "full_text": clean_said,
+            })
+
+        if (
+            clean_said
+            and self.turn_tools_called
+            and not self.turn_audio_chunk_ts
+            and self.turn_first_audio_ts is None
+            and not tail_cutoff
+        ):
+            try:
+                aoede_bundle = await synthesize_aoede_phrase_audio(clean_said, interactive_budget_sec=4.5)
+                pcm_bytes_out = (aoede_bundle or {}).get("pcm24k_bytes") or b""
+                if pcm_bytes_out:
+                    synth_ts = time.perf_counter()
+                    self.turn_audio_chunk_ts.append(synth_ts)
+                    await self._send_ws_audio_bytes(pcm_bytes_out, synth_ts)
+            except Exception as exc_tts:
+                LOG.warning("Fallback Aoede TTS failed in _finalize_ai_turn: %s", type(exc_tts).__name__)
+
         if not heard_final and not clean_said and not self.turn_tools_called and not self.turn_audio_chunk_ts:
             self.turn_first_tool_ts = None
             self.turn_first_audio_ts = None
+            self.turn_last_tool_spoken_reply = ""
             self.turn_max_chunk_gap_ms = 0.0
             self.turn_stutter_count = 0
             self._turn_voiced_audio_ms = 0.0
@@ -710,6 +752,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self.turn_in_tx.clear()
         self.turn_out_tx.clear()
         self.turn_tools_called.clear()
+        self.turn_last_tool_spoken_reply = ""
         self.turn_first_tool_ts = None
         self.turn_first_audio_ts = None
         self.turn_audio_chunk_ts.clear()
@@ -790,6 +833,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         self.turn_in_tx.clear()
         self.turn_out_tx.clear()
         self.turn_tools_called.clear()
+        self.turn_last_tool_spoken_reply = ""
         self._aoede_speeder.reset()
         self._current_turn_echo_suppressed = False
         self._turn_voiced_audio_ms = 0.0
@@ -1005,6 +1049,7 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                                         self.turn_in_tx.clear()
                                         self.turn_out_tx.clear()
                                         self.turn_tools_called.clear()
+                                        self.turn_last_tool_spoken_reply = ""
                                         self._turn_completed_flag = True
                                         await self.send_ws_json({"type": "interrupted"})
 

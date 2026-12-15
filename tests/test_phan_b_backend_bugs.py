@@ -778,3 +778,183 @@ def test_w4_silent_audio_tail_watchdog_cuts_tail_and_preserves_normal_speech(own
         assert bridge._stale_tail_draining is False
 
     _run(_scenario_normal_speech())
+
+
+def test_w5_echo_guard_allows_opposite_mode_and_post_playback_commands():
+    from backend.live.echo_and_speech_guard import SERVER_PLAYBACK_TAIL_SEC, ServerEchoGuard
+
+    guard = ServerEchoGuard()
+    t0 = 500.0
+    guard.record_ai_utterance("Đã chuyển sang chế độ Vắng nhà.", now=t0)
+    guard.note_ai_audio_chunk(48000, sample_rate=24000, now=t0)  # 1.0s audio -> ends 501.0
+
+    # Opposite house mode MUST NEVER be suppressed, even during active playback
+    is_echo_home, _, _ = guard.check_echo_transcript("Chuyển sang chế độ ở nhà", now=t0 + 0.8)
+    assert is_echo_home is False
+
+    # Same-mode verbatim echo during active playback MUST still be suppressed
+    is_echo_away, score_away, _ = guard.check_echo_transcript("Đã chuyển sang chế độ Vắng nhà.", now=t0 + 0.8)
+    assert is_echo_away is True and score_away >= 0.92
+
+    # Opposite action verbs / rooms / confirm-cancel MUST NEVER be suppressed
+    guard.record_ai_utterance("Đã bật đèn phòng khách.", now=t0 + 2.0)
+    assert guard.check_echo_transcript("Tắt đèn phòng khách", now=t0 + 2.5)[0] is False
+    assert guard.check_echo_transcript("Bật đèn phòng ngủ", now=t0 + 2.5)[0] is False
+
+    guard.record_ai_utterance("Bạn có muốn xác nhận không?", now=t0 + 3.0)
+    assert guard.check_echo_transcript("Hủy", now=t0 + 3.5)[0] is False
+
+    # After playback + tail has fully ended, only near-verbatim (>=0.92) echoes are suppressed
+    guard2 = ServerEchoGuard()
+    guard2.record_ai_utterance("Đã chuyển sang chế độ Vắng nhà rồi.", now=600.0)
+    guard2.note_ai_audio_chunk(48000, sample_rate=24000, now=600.0)  # ends 601.0, tail 601.4
+    t_after = 601.0 + SERVER_PLAYBACK_TAIL_SEC + 0.5
+    # Partial ~0.82 string after playback ended -> NOT suppressed
+    assert guard2.check_echo_transcript("chuyển sang chế độ vắng nhà", now=t_after)[0] is False
+    # Exact verbatim echo within ECHO_WINDOW_SEC -> still suppressed
+    assert guard2.check_echo_transcript("Đã chuyển sang chế độ Vắng nhà rồi.", now=t_after)[0] is True
+
+
+def test_w6_tool_executed_silent_turn_complete_synthesizes_aoede_and_text(owner_client, monkeypatch):
+    import time as _time
+    import backend.live.gemini_bridge as gb_mod
+
+    client, sess = owner_client
+    isolated = _REST_ENGINE.create_isolated_ws_view()
+    bridge = LiveBridgeSession(ws=None, engine=isolated, ws_session=sess)
+
+    sent_events: list[dict] = []
+
+    async def _capture_send(payload: dict) -> None:
+        sent_events.append(payload)
+
+    bridge.send_ws_json = _capture_send  # type: ignore[method-assign]
+
+    synth_calls: list[str] = []
+    fake_pcm = b"\x01\x02" * 2400  # 100ms @ 24kHz PCM16
+
+    async def _fake_synth(phrase: str, **kwargs):
+        synth_calls.append(phrase)
+        return {"pcm24k_bytes": fake_pcm, "pcm24k_b64": "AQ=="}
+
+    monkeypatch.setattr(gb_mod, "synthesize_aoede_phrase_audio", _fake_synth)
+
+    class _FakeGeminiSession:
+        async def send_tool_response(self, function_responses):
+            self.last = function_responses
+
+    async def _scenario() -> None:
+        t0 = _time.perf_counter()
+        bridge._reset_turn_metrics(anchor_ts=t0)
+        bridge.turn_in_tx = ["Bật máy bơm tưới cây."]
+        fc = SimpleNamespace(
+            id="fc_pump_1",
+            name="control_device",
+            args={"device_id": "garden_pump", "action": "turn_on"},
+        )
+        await bridge._execute_and_respond_tool_calls(_FakeGeminiSession(), [(fc, t0 + 0.05)])
+        # Gemini Live emits turn_complete immediately with NO output_transcription and NO audio
+        await bridge._finalize_ai_turn(t0 + 0.5)
+
+    _run(_scenario())
+
+    api_map = _device_state_map(client.get("/api/state").json())
+    assert api_map["garden_pump"] == "ON"
+    assert len(synth_calls) == 1
+    assert "máy bơm" in synth_calls[0].lower()
+
+    out_tx_events = [e for e in sent_events if e.get("type") == "output_transcription"]
+    audio_events = [e for e in sent_events if e.get("type") == "audio_chunk"]
+    tc_events = [e for e in sent_events if e.get("type") == "turn_complete"]
+    assert len(out_tx_events) == 1 and "máy bơm" in out_tx_events[0]["text"].lower()
+    assert len(audio_events) >= 1 and audio_events[0].get("pcm24k_b64")
+    assert len(tc_events) == 1
+    assert "máy bơm" in tc_events[0]["said"].lower()
+    assert tc_events[0]["audio_chunks"] >= 1
+
+
+def test_w7_tool_executed_with_audio_but_missing_output_tx_fills_said(owner_client, monkeypatch):
+    import time as _time
+    import backend.live.gemini_bridge as gb_mod
+
+    _, sess = owner_client
+    isolated = _REST_ENGINE.create_isolated_ws_view()
+    bridge = LiveBridgeSession(ws=None, engine=isolated, ws_session=sess)
+
+    sent_events: list[dict] = []
+
+    async def _capture_send(payload: dict) -> None:
+        sent_events.append(payload)
+
+    bridge.send_ws_json = _capture_send  # type: ignore[method-assign]
+
+    synth_calls: list[str] = []
+
+    async def _fake_synth(phrase: str, **kwargs):
+        synth_calls.append(phrase)
+        return {"pcm24k_bytes": b"\x01\x02" * 2400}
+
+    monkeypatch.setattr(gb_mod, "synthesize_aoede_phrase_audio", _fake_synth)
+
+    class _FakeGeminiSession:
+        async def send_tool_response(self, function_responses):
+            self.last = function_responses
+
+    async def _scenario() -> None:
+        t0 = _time.perf_counter()
+        bridge._reset_turn_metrics(anchor_ts=t0)
+        bridge.turn_in_tx = ["hủy"]
+        fc = SimpleNamespace(
+            id="fc_cancel_1",
+            name="confirm_factory_reset",
+            args={"confirmed": False},
+        )
+        await bridge._execute_and_respond_tool_calls(_FakeGeminiSession(), [(fc, t0 + 0.05)])
+        # Gemini Live streamed real audio (e.g. 595ms) but omitted output_transcription
+        bridge.turn_first_audio_ts = t0 + 0.3
+        bridge.turn_audio_chunk_ts.append(t0 + 0.3)
+        await bridge._finalize_ai_turn(t0 + 0.9)
+
+    _run(_scenario())
+
+    # Must NOT re-synthesize audio when audio already played
+    assert synth_calls == []
+    out_tx_events = [e for e in sent_events if e.get("type") == "output_transcription"]
+    tc_events = [e for e in sent_events if e.get("type") == "turn_complete"]
+    assert len(out_tx_events) == 1 and "đã hủy" in out_tx_events[0]["text"].lower()
+    assert len(tc_events) == 1 and "đã hủy" in tc_events[0]["said"].lower()
+
+
+def test_w8_foreign_language_blocked_server_side_in_live_tool_call(owner_client):
+    client, sess = owner_client
+    isolated = _REST_ENGINE.create_isolated_ws_view()
+    bridge = LiveBridgeSession(ws=None, engine=isolated, ws_session=sess)
+
+    # Foreign English utterance MUST be blocked at server tool layer without toggling device
+    bridge.turn_in_tx = ["Turn on the bedroom light, please."]
+    res_en = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="control_device",
+                args={"device_id": "bedroom_light", "action": "turn_on"},
+            )
+        )
+    )
+    assert res_en["ok"] is False
+    assert res_en["executed"] is False
+    assert res_en["foreign_language_blocked"] is True
+    assert res_en["exact_spoken_reply"] == "Tôi chỉ hỗ trợ tiếng Việt, hãy nói lệnh bằng tiếng Việt."
+    assert _device_state_map(client.get("/api/state").json())["bedroom_light"] == "OFF"
+
+    # Normal Vietnamese utterance MUST still succeed
+    bridge.turn_in_tx = ["Bật đèn phòng ngủ."]
+    res_vi = _run(
+        bridge.handle_tool_call(
+            SimpleNamespace(
+                name="control_device",
+                args={"device_id": "bedroom_light", "action": "turn_on"},
+            )
+        )
+    )
+    assert res_vi["ok"] is True
+    assert _device_state_map(client.get("/api/state").json())["bedroom_light"] == "ON"

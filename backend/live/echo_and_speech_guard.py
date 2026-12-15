@@ -158,6 +158,21 @@ _ECHO_NON_VERB_PHRASES = (
 _ECHO_ON_VERBS = frozenset({"bat", "mo"})
 _ECHO_OFF_VERBS = frozenset({"tat", "dong", "khoa", "ngat", "ngung", "dung"})
 
+_ECHO_OPPOSITE_PAIRS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    # House modes: HOME vs AWAY vs NIGHT/SLEEP
+    (("o nha", "ve nha", "tai nha"), ("vang nha", "ra ngoai", "di vang")),
+    (("o nha", "ve nha", "tai nha"), ("ban dem", "di ngu")),
+    (("vang nha", "ra ngoai", "di vang"), ("ban dem", "di ngu")),
+    # Confirm vs Cancel / Yes vs No
+    (("co", "dong y", "xac nhan", "dung roi"), ("khong", "huy", "tu choi", "dung lai")),
+    # Increase vs Decrease / High vs Low
+    (("tang", "cao", "len"), ("giam", "thap", "xuong")),
+    # Rooms: Living room vs Bedroom
+    (("phong khach",), ("phong ngu", "buong ngu")),
+    # Enable vs Disable
+    (("kich hoat", "cho phep"), ("vo hieu", "cam", "ngung")),
+)
+
 
 def _extract_echo_polarity_verbs(norm_text: str) -> tuple[set[str], set[str]]:
     padded = f" {norm_text} "
@@ -174,6 +189,22 @@ def _has_opposite_action_verbs(user_norm: str, ai_norm: str) -> bool:
         return True
     if (u_off and a_on and not u_on) or (u_on and a_off and not u_off):
         return True
+    return False
+
+
+def _has_opposite_polarity_or_mode(user_norm: str, ai_norm: str) -> bool:
+    """True when user utterance expresses an opposite polarity, mode, or room compared to recent AI speech."""
+    if _has_opposite_action_verbs(user_norm, ai_norm):
+        return True
+    u_pad = f" {user_norm} "
+    a_pad = f" {ai_norm} "
+    for group_a, group_b in _ECHO_OPPOSITE_PAIRS:
+        u_a = any(f" {p} " in u_pad for p in group_a)
+        u_b = any(f" {p} " in u_pad for p in group_b)
+        a_a = any(f" {p} " in a_pad for p in group_a)
+        a_b = any(f" {p} " in a_pad for p in group_b)
+        if (u_a and not u_b and a_b and not a_a) or (u_b and not u_a and a_a and not a_b):
+            return True
     return False
 
 
@@ -223,6 +254,8 @@ def compute_echo_similarity(user_norm: str, ai_norm: str) -> tuple[float, str]:
         return 0.0, ""
     if user_norm == ai_norm:
         return 1.0, "exact"
+    if _has_opposite_polarity_or_mode(user_norm, ai_norm):
+        return 0.0, ""
     if _is_bare_imperative_echo_false_positive(user_norm, ai_norm):
         return 0.0, ""
 
@@ -690,16 +723,34 @@ class ServerEchoGuard:
         if not user_norm:
             return False, 0.0, ""
 
+        playback_finished = (
+            self._ai_playback_end_ts > 0.0
+            and ts > (self._ai_playback_end_ts + SERVER_PLAYBACK_TAIL_SEC)
+        )
+        post_playback_threshold = max(self.similarity_threshold, 0.92)
+
         best_score = 0.0
         best_reason = ""
         best_age_ms = 0
         for ai_ts, ai_norm in reversed(self._recent_ai_utterances):
+            if _has_opposite_polarity_or_mode(user_norm, ai_norm):
+                continue
             score, reason = compute_echo_similarity(user_norm, ai_norm)
+            if playback_finished:
+                seq_ratio = 1.0 if user_norm == ai_norm else difflib.SequenceMatcher(None, user_norm, ai_norm).ratio()
+                if seq_ratio < post_playback_threshold:
+                    if seq_ratio > best_score:
+                        best_score = seq_ratio
+                        best_reason = ""
+                    continue
+                score = seq_ratio
+                reason = "exact" if user_norm == ai_norm else "post_playback_verbatim"
             if score > best_score:
                 best_score = score
                 best_reason = reason
                 best_age_ms = max(0, int(round((ts - ai_ts) * 1000.0)))
-            if reason and score >= self.similarity_threshold:
+            threshold = post_playback_threshold if playback_finished else self.similarity_threshold
+            if reason and score >= threshold:
                 LOG.debug(
                     "Suppressed echoed user transcript (reason=%s score=%.2f age_ms=%d user_len=%d)",
                     reason,

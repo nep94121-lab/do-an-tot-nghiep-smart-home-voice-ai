@@ -342,6 +342,27 @@ class LiveToolDispatcherMixin:
             msg_ret = "Tính năng nhận diện giọng nói đã được gỡ bỏ; phân quyền dùng tài khoản và lời mời."
             return {"ok": False, "status": "RETIRED_ENDPOINT", "error": msg_ret, "exact_spoken_reply": msg_ret}
 
+        heard_turn_raw = "".join(getattr(self, "turn_in_tx", []) or []).strip()
+        if heard_turn_raw:
+            from backend.voice.vietnamese_policy import (
+                FOREIGN_INPUT_REPLY_VI,
+                is_foreign_or_nonsense_input,
+            )
+
+            is_bad_lang, bad_kind = is_foreign_or_nonsense_input(heard_turn_raw)
+            if is_bad_lang and bad_kind == "foreign":
+                return {
+                    "ok": False,
+                    "executed": False,
+                    "foreign_language_blocked": True,
+                    "error": FOREIGN_INPUT_REPLY_VI,
+                    "reply": FOREIGN_INPUT_REPLY_VI,
+                    "exact_spoken_reply": FOREIGN_INPUT_REPLY_VI,
+                    "instruction_for_ai": (
+                        f"TUYỆT ĐỐI KHÔNG thực hiện lệnh. Chỉ đáp đúng nguyên văn: '{FOREIGN_INPUT_REPLY_VI}'"
+                    ),
+                }
+
         _unified_registry_tools = (
             "edit_timer",
             "edit_schedule",
