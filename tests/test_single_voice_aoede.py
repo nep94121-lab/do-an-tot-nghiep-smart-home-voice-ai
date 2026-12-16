@@ -215,3 +215,79 @@ def test_no_non_aoede_tts_in_web_backend_android_and_logs_abort_guard() -> None:
     aoede_dir = ROOT / "app" / "app-core" / "src" / "main" / "assets" / "aoede"
     assert (aoede_dir / "aoede_rejection_24k.wav").exists()
     assert (aoede_dir / "aoede_repeat_24k.wav").exists()
+
+
+def test_transient_1008_or_1007_never_blacklists_aoede_live_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.live import tts_rejection_vi as tts
+
+    tts._REJECTED_AOEDE_MODELS.clear()
+    tts._LIVE_SESSION_POOL.clear()
+    tts._LIVE_AOEDE_SESSION_CACHE.clear()
+    tts._LIVE_AOEDE_SOURCE_CACHE.clear()
+    tts._LIVE_AOEDE_MODEL_CACHE.clear()
+    monkeypatch.setenv("SIMULATOR_OFFLINE_SANDBOX", "0")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-fake-key")
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+
+    fake_pcm = b"\x02\x00\xfe\xff" * 4000
+    call_log: list[tuple[str, bool]] = []
+
+    class _FakeSession:
+        def __init__(self, mode: str) -> None:
+            self._mode = mode
+
+        async def send_realtime_input(self, **_kw: Any) -> None:
+            call_log.append((self._mode, False))
+
+        async def send_client_content(self, **_kw: Any) -> None:
+            call_log.append((self._mode, True))
+
+        async def receive(self):
+            if self._mode == "raise_1008":
+                raise RuntimeError("1008 None. Session closed due to client inactivity.")
+            if self._mode == "raise_1007":
+                raise RuntimeError("1007 None. Invalid argument.")
+            part = type("_Part", (), {"inline_data": type("_Inl", (), {"data": fake_pcm})()})()
+            mt = type("_MT", (), {"parts": [part]})()
+            sc = type("_SC", (), {"model_turn": mt, "turn_complete": True})()
+            yield type("_Msg", (), {"server_content": sc, "data": None})()
+
+    modes = iter(["raise_1008", "raise_1007", "ok"])
+
+    class _FakeConnectCtx:
+        def __init__(self, mode: str) -> None:
+            self._mode = mode
+
+        async def __aenter__(self) -> _FakeSession:
+            return _FakeSession(self._mode)
+
+        async def __aexit__(self, *_args: Any) -> None:
+            return None
+
+    class _FakeLive:
+        def connect(self, *, model: str, config: Any) -> _FakeConnectCtx:
+            assert model == tts.AOEDE_LIVE_MODEL
+            assert config.speech_config.voice_config.prebuilt_voice_config.voice_name == "Aoede"
+            return _FakeConnectCtx(next(modes))
+
+    class _FakeClient:
+        def __init__(self, **_kw: Any) -> None:
+            self.aio = type("_Aio", (), {"live": _FakeLive()})()
+
+    monkeypatch.setattr(tts.genai, "Client", _FakeClient)
+
+    async def _run() -> list[dict[str, Any]]:
+        chunks: list[dict[str, Any]] = []
+        async for ch in tts.stream_aoede_phrase_chunks("Đã bật đèn phòng khách."):
+            chunks.append(ch)
+        return chunks
+
+    emitted = asyncio.run(_run())
+    assert (tts.AOEDE_LIVE_MODEL, "v1beta") not in tts._REJECTED_AOEDE_MODELS
+    assert (tts.AOEDE_LIVE_MODEL, "v1alpha") not in tts._REJECTED_AOEDE_MODELS
+    assert len(call_log) == 3
+    assert emitted
+    assert all(ch.get("audio_voice") == "Aoede" and ch.get("voice_name") == "Aoede" for ch in emitted)
+    assert any(ch.get("audio_source") == "gemini_live_aoede" and ch.get("audio_model") == tts.AOEDE_LIVE_MODEL for ch in emitted)

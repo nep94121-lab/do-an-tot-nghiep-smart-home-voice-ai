@@ -919,7 +919,13 @@ async def _iter_aoede_raw_turn_chunks(
             except Exception as exc:
                 await _discard_live_pool_slot(slot_key)
                 err_msg = str(exc).replace(clean_key, "***")
-                is_transient = isinstance(exc, (TimeoutError, asyncio.TimeoutError)) or "1000" in err_msg
+                err_low = err_msg.lower()
+                is_transient = (
+                    isinstance(exc, (TimeoutError, asyncio.TimeoutError))
+                    or "1000" in err_msg
+                    or "1001" in err_msg
+                    or ("1008" in err_msg and "404" not in err_low and "not found" not in err_low)
+                )
                 if emitted_bytes == 0 and conn_try == 0 and (used_pooled or is_transient):
                     continue
                 last_exc = exc
@@ -932,10 +938,10 @@ async def _iter_aoede_raw_turn_chunks(
                     err_msg[:180],
                 )
                 is_model_rejected = any(
-                    tok in err_msg.lower()
+                    tok in err_low
                     for tok in ("404", "1007", "1008", "not found", "not_found", "unsupported", "invalid argument")
                 )
-                if is_model_rejected:
+                if is_model_rejected and cand_model != AOEDE_LIVE_MODEL:
                     _REJECTED_AOEDE_MODELS.add((cand_model, api_ver))
                 is_timeout_or_short = (
                     isinstance(exc, (TimeoutError, asyncio.TimeoutError))
@@ -969,7 +975,7 @@ async def _fetch_live_aoede_pcm24k(
     per_attempt_timeout: float = 4.5,
     speed: float = AOEDE_TTS_SPEED,
 ) -> bytes:
-    """Gọi trực tiếp Gemini Live (gemini-3.8-live / fallback Live cùng giọng 'Aoede') tạo PCM 24kHz đã tăng tốc."""
+    """Gọi trực tiếp Gemini Live (gemini-3.8-live duy nhất giọng 'Aoede') tạo PCM 24kHz đã tăng tốc."""
     chunks: list[bytes] = []
     async for chunk_b, _model in _iter_aoede_raw_turn_chunks(
         phrase=phrase,
@@ -1066,7 +1072,7 @@ def schedule_aoede_background_warm(phrase: str) -> None:
     existing, db_model = _read_sqlite_aoede_cache(norm, speed=AOEDE_TTS_SPEED)
     if len(existing) >= 1500:
         src = "gemini_live_aoede" if db_model != "bundled_aoede" else "bundled_aoede_wav"
-        _ram_cache_put(norm, existing, src, db_model or _WORKING_AOEDE_LIVE_MODEL or "", speed=AOEDE_TTS_SPEED)
+        _ram_cache_put(norm, existing, src, db_model or AOEDE_LIVE_MODEL, speed=AOEDE_TTS_SPEED)
         return
     api_key, is_offline = _resolve_live_api_key()
     if is_offline or not api_key:
@@ -1149,6 +1155,7 @@ async def stream_aoede_phrase_chunks(
                             "pcm24k_b64": base64.b64encode(piece).decode("ascii"),
                             "audio_sample_rate": SAMPLE_RATE,
                             "audio_voice": AOEDE_VOICE_NAME,
+                            "voice_name": AOEDE_VOICE_NAME,
                             "audio_source": "gemini_live_aoede",
                             "audio_model": used_model or AOEDE_LIVE_MODEL,
                             "is_final": False,
@@ -1177,6 +1184,7 @@ async def stream_aoede_phrase_chunks(
                     "pcm24k_b64": base64.b64encode(final_piece).decode("ascii") if final_piece else "",
                     "audio_sample_rate": SAMPLE_RATE,
                     "audio_voice": AOEDE_VOICE_NAME,
+                    "voice_name": AOEDE_VOICE_NAME,
                     "audio_source": "gemini_live_aoede",
                     "audio_model": model_id,
                     "is_final": True,
@@ -1214,6 +1222,7 @@ async def stream_aoede_phrase_chunks(
         "pcm24k_b64": "",
         "audio_sample_rate": SAMPLE_RATE,
         "audio_voice": AOEDE_VOICE_NAME,
+        "voice_name": AOEDE_VOICE_NAME,
         "audio_source": "none",
         "audio_model": None,
         "is_final": True,
@@ -1417,7 +1426,7 @@ async def prewarm_aoede_common_phrases() -> int:
         existing, db_model = _read_sqlite_aoede_cache(norm, speed=AOEDE_TTS_SPEED)
         if len(existing) >= 1500:
             src = "gemini_live_aoede" if db_model != "bundled_aoede" else "bundled_aoede_wav"
-            _ram_cache_put(norm, existing, src, db_model or _WORKING_AOEDE_LIVE_MODEL or "", speed=AOEDE_TTS_SPEED)
+            _ram_cache_put(norm, existing, src, db_model or AOEDE_LIVE_MODEL, speed=AOEDE_TTS_SPEED)
             return 0
         async with sem:
             for _ in range(30):

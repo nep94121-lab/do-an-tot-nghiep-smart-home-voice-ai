@@ -106,6 +106,14 @@
         if (adminSummary && typeof adminSummary.setAttribute === 'function') {
           adminSummary.setAttribute('aria-disabled', 'true');
         }
+        const btnMore = document.getElementById('btnLogsLoadMore');
+        if (btnMore) {
+          btnMore.disabled = false;
+          btnMore.textContent = 'Xem thêm sự kiện';
+          if (btnMore.style) btnMore.style.opacity = '1';
+        }
+        const infoEl = document.getElementById('logsPaginationInfo');
+        if (infoEl) infoEl.textContent = 'Hiển thị 0 / 0 sự kiện';
       } else {
         if (headerActions) {
           headerActions.hidden = false;
@@ -432,45 +440,54 @@
       renderLogsPage();
 
       const poolsDiv = document.getElementById('poolsContainer');
-      poolsDiv.innerHTML = '';
-      (data.connection_pools || []).forEach(p => {
-        const div = document.createElement('div');
-        div.className = 'tech-kv';
-        div.innerHTML = `<span>${p.pool_name}</span><code>${p.status} · ${p.latency_ms} ms</code>`;
-        poolsDiv.appendChild(div);
-      });
+      if (poolsDiv) {
+        poolsDiv.innerHTML = '';
+        (data.connection_pools || []).forEach(p => {
+          const div = document.createElement('div');
+          div.className = 'tech-kv';
+          div.innerHTML = `<span>${p.pool_name}</span><code>${p.status} · ${p.latency_ms} ms</code>`;
+          poolsDiv.appendChild(div);
+        });
+      }
 
-      document.getElementById('hardwareDbPre').textContent = JSON.stringify({
-        hardware_database: data.hardware_database,
-        automation_database: data.automation_database
-      }, null, 2);
+      const hardwareDbPre = document.getElementById('hardwareDbPre');
+      if (hardwareDbPre) {
+        hardwareDbPre.textContent = JSON.stringify({
+          hardware_database: data.hardware_database,
+          automation_database: data.automation_database
+        }, null, 2);
+      }
 
       const kbTbody = document.getElementById('kbTbody');
-      kbTbody.innerHTML = '';
-      const tierLabelMap = { 1: 'Chủ nhà', 2: 'Gia đình', 3: 'Khách' };
-      (data.knowledge_base || []).forEach(k => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><code>${k.id}</code></td>
-          <td>${k.topic}</td>
-          <td>${tierLabelMap[k.min_tier] || 'Khách'}</td>
-          <td>${k.content}</td>
-        `;
-        kbTbody.appendChild(tr);
-      });
+      if (kbTbody) {
+        kbTbody.innerHTML = '';
+        const tierLabelMap = { 1: 'Chủ nhà', 2: 'Gia đình', 3: 'Khách' };
+        (data.knowledge_base || []).forEach(k => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><code>${k.id}</code></td>
+            <td>${k.topic}</td>
+            <td>${tierLabelMap[k.min_tier] || 'Khách'}</td>
+            <td>${k.content}</td>
+          `;
+          kbTbody.appendChild(tr);
+        });
+      }
 
       const filesTbody = document.getElementById('storageFilesTbody');
-      filesTbody.innerHTML = '';
-      (data.storage_files || []).forEach(f => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><code>${f.name}</code></td>
-          <td>${f.purpose}</td>
-          <td>${f.size_kb} KB</td>
-          <td><code>${f.modified_vn}</code></td>
-        `;
-        filesTbody.appendChild(tr);
-      });
+      if (filesTbody) {
+        filesTbody.innerHTML = '';
+        (data.storage_files || []).forEach(f => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><code>${f.name}</code></td>
+            <td>${f.purpose}</td>
+            <td>${f.size_kb} KB</td>
+            <td><code>${f.modified_vn}</code></td>
+          `;
+          filesTbody.appendChild(tr);
+        });
+      }
       return true;
     }
 
