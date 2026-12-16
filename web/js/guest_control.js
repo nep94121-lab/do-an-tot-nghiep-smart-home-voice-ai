@@ -146,8 +146,15 @@
     ? window.SmartHomeEchoGuard.createVoiceEchoGuard({ tailHoldMs: 400 })
     : null;
 
-  function playGuestPcm24k(base64Data) {
+  function isAllowedGuestAoedeMeta(meta) {
+    if (!meta || typeof meta !== "object") return true;
+    var v = String(meta.audio_voice || meta.voice_name || meta.voice || "").trim();
+    return !v || v.toLowerCase() === "aoede";
+  }
+
+  function playGuestPcm24k(base64Data, meta) {
     if (!base64Data) return;
+    if (!isAllowedGuestAoedeMeta(meta)) return;
     try {
       var AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -188,11 +195,44 @@
         });
         _guestEchoGuard.syncAudioContextPlayback(_guestAudioCtx.currentTime, _guestNextPlayTime);
       }
+      if (typeof window !== "undefined") {
+        var rec = {
+          sampleRate: 24000,
+          frames: n,
+          voice: "Aoede",
+          model: (meta && meta.audio_model) ? String(meta.audio_model) : "gemini-3.8-live",
+          source: (meta && meta.audio_source) ? String(meta.audio_source) : "gemini_live_aoede",
+          ts: Date.now(),
+        };
+        window.__aoedePlayedChunksCount = (window.__aoedePlayedChunksCount || 0) + 1;
+        window.__lastPlayedAoedeAudio = rec;
+        if (!Array.isArray(window.__aoedePlaybackHistory)) window.__aoedePlaybackHistory = [];
+        window.__aoedePlaybackHistory.push(rec);
+        if (window.__aoedePlaybackHistory.length > 50) window.__aoedePlaybackHistory.shift();
+      }
       if (recognizing && recognition) {
         try { recognition.stop(); } catch (_) {}
         recognizing = false;
       }
     } catch (_) {}
+  }
+
+  function requestGuestAoedePhrase(text) {
+    var cleanPhrase = String(text || "").trim();
+    if (!cleanPhrase || typeof fetch !== "function") return;
+    fetch("/api/voice/aoede_phrase", {
+      method: "POST",
+      headers: authHeaders(),
+      credentials: "include",
+      body: JSON.stringify({ phrase: cleanPhrase })
+    })
+      .then(function (r) { return r && r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.pcm24k_b64 && isAllowedGuestAoedeMeta(d)) {
+          playGuestPcm24k(d.pcm24k_b64, d);
+        }
+      })
+      .catch(function () {});
   }
 
   function isGuestAiPlaybackActive() {
@@ -228,7 +268,10 @@
       }
       if (data && data.snapshot) snapshot = data.snapshot;
       if (data && data.pcm24k_b64 && data.play_audio !== false && !data.silent && !data.ask_repeat) {
-        playGuestPcm24k(data.pcm24k_b64);
+        playGuestPcm24k(data.pcm24k_b64, data);
+      } else if (data && data.play_audio !== false && !data.silent && !data.ask_repeat && data.should_reply !== false) {
+        var guestSpoken = String(data.exact_spoken_reply || data.reply_text || data.rejection_speech || "").trim();
+        if (guestSpoken) requestGuestAoedePhrase(guestSpoken);
       }
       if (!res.ok || data.ok === false) {
         setMsg(data.error || data.reply_text || data.exact_spoken_reply || "Lệnh không được phép hoặc không hiểu.", "error");
@@ -291,7 +334,7 @@
           snapshot = msg.snapshot;
           renderDevices();
         } else if (msg.type === "audio_chunk" && msg.pcm24k_b64) {
-          playGuestPcm24k(msg.pcm24k_b64);
+          playGuestPcm24k(msg.pcm24k_b64, msg);
         } else if (msg.type === "output_transcription" && (msg.full_text || msg.text)) {
           setMsg(msg.full_text || msg.text, "ok");
         } else if (msg.type === "rbac_blocked" && msg.reason) {

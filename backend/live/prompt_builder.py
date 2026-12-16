@@ -13,6 +13,7 @@ import os
 from typing import Any
 from google.genai import types
 
+from backend.live.tts_rejection_vi import AOEDE_VOICE_NAME
 from backend.rule_engine import SmartHomeEngine
 
 DEVICE_ENUM = [
@@ -1120,7 +1121,7 @@ def build_system_instruction(engine: SmartHomeEngine) -> str:
 
 def make_live_config(engine: SmartHomeEngine, *, strict_lang_fields: bool = True) -> types.LiveConnectConfig:
     voice_cfg = types.VoiceConfig(
-        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Aoede")
+        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=AOEDE_VOICE_NAME)
     )
     if strict_lang_fields:
         try:

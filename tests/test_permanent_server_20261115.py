@@ -463,7 +463,7 @@ def test_p1c_text_command_under_3s_and_aoede_sqlite_cache(
     phrase_a = "Đã mở cửa chính."
     phrase_b = "Cửa chính đã được mở."
     for p in (phrase_a, phrase_b):
-        tts._write_sqlite_aoede_cache(p, fake_pcm, "gemini-2.5-flash-native-audio-preview-12-2025")
+        tts._write_sqlite_aoede_cache(p, fake_pcm, "gemini-3.8-live")
 
     # Also test end-to-end cache hit even after clearing RAM cache
     async def _verify_cache() -> None:
@@ -502,7 +502,7 @@ def test_p1c_text_command_under_3s_and_aoede_sqlite_cache(
         assert spoken
 
         # Seed SQLite cache with the exact spoken text returned by RuleEngine and confirm instant return
-        tts._write_sqlite_aoede_cache(spoken, fake_pcm, "gemini-2.5-flash-native-audio-preview-12-2025")
+        tts._write_sqlite_aoede_cache(spoken, fake_pcm, "gemini-3.8-live")
         tts._LIVE_AOEDE_SESSION_CACHE.clear()
         t1 = time.perf_counter()
         resp2 = client.post(
@@ -514,7 +514,7 @@ def test_p1c_text_command_under_3s_and_aoede_sqlite_cache(
         assert resp2.status_code == 200
         assert dt2 <= 3.0
         # Seeded phrase returns pcm24k_b64 + Aoede cleanly on matching OFF -> ON reply
-        tts._write_sqlite_aoede_cache(resp2.json()["exact_spoken_reply"], fake_pcm, "gemini-2.5-flash-native-audio-preview-12-2025")
+        tts._write_sqlite_aoede_cache(resp2.json()["exact_spoken_reply"], fake_pcm, "gemini-3.8-live")
         tts._LIVE_AOEDE_SESSION_CACHE.clear()
         resp3 = client.post(
             "/api/text_command",

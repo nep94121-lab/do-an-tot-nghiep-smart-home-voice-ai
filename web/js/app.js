@@ -416,9 +416,19 @@
     voiceAudioTelemetry.turnActive = false;
   }
 
-  function playPcm24kChunk(base64Data) {
+  function _isAllowedAoedeMeta(meta) {
+    if (!meta || typeof meta !== "object") return true;
+    const v = String(meta.audio_voice || meta.voice_name || meta.voice || "").trim();
+    return !v || v.toLowerCase() === "aoede";
+  }
+
+  function playPcm24kChunk(base64Data, meta = null) {
     if (chkPlayAiVoice && chkPlayAiVoice.checked === false) return;
     if (!base64Data) return;
+    if (!_isAllowedAoedeMeta(meta)) {
+      console.warn("Blocked non-Aoede audio chunk:", meta);
+      return;
+    }
     try {
       const binaryStr = atob(base64Data);
       const evenLen = binaryStr.length - (binaryStr.length % 2);
@@ -462,13 +472,19 @@
       }
 
       if (typeof window !== "undefined") {
-        window.__aoedePlayedChunksCount = (window.__aoedePlayedChunksCount || 0) + 1;
-        window.__lastPlayedAoedeAudio = {
+        const rec = {
           sampleRate: 24000,
           frames: float32Arr.length,
           voice: "Aoede",
+          model: (meta && meta.audio_model) ? String(meta.audio_model) : "gemini-3.8-live",
+          source: (meta && meta.audio_source) ? String(meta.audio_source) : "gemini_live_aoede",
           ts: Date.now(),
         };
+        window.__aoedePlayedChunksCount = (window.__aoedePlayedChunksCount || 0) + 1;
+        window.__lastPlayedAoedeAudio = rec;
+        if (!Array.isArray(window.__aoedePlaybackHistory)) window.__aoedePlaybackHistory = [];
+        window.__aoedePlaybackHistory.push(rec);
+        if (window.__aoedePlaybackHistory.length > 50) window.__aoedePlaybackHistory.shift();
       }
 
       if (!audioCtxOut && (window.AudioContext || window.webkitAudioContext)) {
@@ -558,13 +574,14 @@
       }
       fetch("/api/voice/aoede_phrase", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ phrase: cleanText }),
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (d && d.pcm24k_b64) {
-            playPcm24kChunk(d.pcm24k_b64);
+          if (d && d.pcm24k_b64 && _isAllowedAoedeMeta(d)) {
+            playPcm24kChunk(d.pcm24k_b64, d);
           }
         })
         .catch(() => {});
@@ -1968,14 +1985,14 @@
           uiState = applyDesktopVoiceMetaUi(response.status, meta, payload);
           return uiState.allowSpeak && !uiState.isUnauth;
         },
-        (pcm) => {
-          if (generation === playbackGeneration) playPcm24kChunk(pcm);
+        (pcm, evMeta) => {
+          if (generation === playbackGeneration) playPcm24kChunk(pcm, evMeta);
         }
       );
       if (uiState.isUnauth) return data;
       if (generation === playbackGeneration && reqBody.play_audio && uiState.allowSpeak) {
         if (!streamed) {
-          if (data.pcm24k_b64) playPcm24kChunk(data.pcm24k_b64);
+          if (data.pcm24k_b64 && _isAllowedAoedeMeta(data)) playPcm24kChunk(data.pcm24k_b64, data);
           else requestAoedeSpokenPhrase(uiState.spokenReply);
         }
         finalizeVoiceAudioTurn(null);
@@ -2476,7 +2493,7 @@
 
         case "audio_chunk":
           window._lastGeminiAudioChunkTs = performance.now();
-          playPcm24kChunk(msg.pcm24k_b64);
+          playPcm24kChunk(msg.pcm24k_b64, msg);
           break;
 
         case "interrupted":
@@ -3615,8 +3632,8 @@
       const isRepeatPhrase = /vui lòng nói lại|âm thanh chưa rõ/i.test(String(spokenReply || ""));
       const allowSpeak = Boolean(spokenReply) && data.silent !== true && data.ask_repeat !== true && data.should_reply !== false && !isRepeatPhrase;
       if ((!chkPlayAiVoice || chkPlayAiVoice.checked !== false) && allowSpeak) {
-        if (data.pcm24k_b64) {
-          playPcm24kChunk(data.pcm24k_b64);
+        if (data.pcm24k_b64 && _isAllowedAoedeMeta(data)) {
+          playPcm24kChunk(data.pcm24k_b64, data);
         } else {
           requestAoedeSpokenPhrase(spokenReply);
         }

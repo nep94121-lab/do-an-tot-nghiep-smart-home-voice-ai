@@ -369,6 +369,22 @@ async def api_control_device(request: Request, payload: dict[str, Any] = Body(de
     spoken_dev_ctrl = str(res.get("exact_spoken_reply") or res.get("error") or "").strip()
     if not res.get("ok"):
         res["rejection_speech"] = spoken_dev_ctrl
+        if spoken_dev_ctrl:
+            try:
+                from backend.live.tts_rejection_vi import (
+                    build_aoede_http_audio_fields,
+                    synthesize_aoede_phrase_audio,
+                )
+
+                aoede_bundle = await synthesize_aoede_phrase_audio(
+                    spoken_dev_ctrl,
+                    allow_live_refresh=False,
+                )
+                aoede_fields = build_aoede_http_audio_fields(aoede_bundle)
+                if aoede_fields.get("pcm24k_b64"):
+                    res.update(aoede_fields)
+            except Exception:
+                pass
 
     await broadcast_rest_state_to_bridges(sync_engine=False)
     audit_kwargs = {
@@ -1508,13 +1524,14 @@ async def api_voice_command_stream(
                 "pcm24k_b64": cached_pcm_b64,
                 "audio_sample_rate": int(result.get("audio_sample_rate") or SAMPLE_RATE),
                 "audio_voice": str(result.get("audio_voice") or "Aoede"),
+                "voice_name": str(result.get("voice_name") or "Aoede"),
                 "audio_source": cached_src,
                 "is_final": True,
             }
             if cached_model:
                 chunk_ev["audio_model"] = str(cached_model)
             yield json.dumps(chunk_ev, ensure_ascii=False) + "\n"
-            yield json.dumps({"type": "done", "ok": True, "audio_source": cached_src, "chunks": 1}, ensure_ascii=False) + "\n"
+            yield json.dumps({"type": "done", "ok": True, "audio_voice": "Aoede", "voice_name": "Aoede", "audio_source": cached_src, "chunks": 1}, ensure_ascii=False) + "\n"
             return
 
         echo_guard = get_session_echo_guard(session)
@@ -1534,13 +1551,14 @@ async def api_voice_command_stream(
                     "pcm24k_b64": b64,
                     "audio_sample_rate": int(ch.get("audio_sample_rate") or SAMPLE_RATE),
                     "audio_voice": str(ch.get("audio_voice") or "Aoede"),
+                    "voice_name": str(ch.get("voice_name") or "Aoede"),
                     "audio_source": last_src,
                     "is_final": bool(ch.get("is_final")),
                 }
                 if ch.get("audio_model"):
                     ev["audio_model"] = str(ch["audio_model"])
                 yield json.dumps(ev, ensure_ascii=False) + "\n"
-        yield json.dumps({"type": "done", "ok": True, "audio_source": last_src, "chunks": chunks_sent}, ensure_ascii=False) + "\n"
+        yield json.dumps({"type": "done", "ok": True, "audio_voice": "Aoede", "voice_name": "Aoede", "audio_source": last_src, "chunks": chunks_sent}, ensure_ascii=False) + "\n"
 
     return StreamingResponse(
         _ndjson_stream(),
@@ -1682,6 +1700,7 @@ async def _handle_aoede_stream_request(
                     "pcm24k_b64": b64,
                     "audio_sample_rate": int(ch.get("audio_sample_rate") or SAMPLE_RATE),
                     "audio_voice": str(ch.get("audio_voice") or "Aoede"),
+                    "voice_name": str(ch.get("voice_name") or "Aoede"),
                     "audio_source": last_src,
                     "is_final": bool(ch.get("is_final")),
                 }
@@ -1689,7 +1708,7 @@ async def _handle_aoede_stream_request(
                     ev["audio_model"] = str(ch["audio_model"])
                 yield json.dumps(ev, ensure_ascii=False) + "\n"
         yield json.dumps(
-            {"type": "done", "ok": True, "phrase": phrase, "audio_source": last_src, "chunks": chunks_sent},
+            {"type": "done", "ok": True, "phrase": phrase, "audio_voice": "Aoede", "voice_name": "Aoede", "audio_source": last_src, "chunks": chunks_sent},
             ensure_ascii=False,
         ) + "\n"
 

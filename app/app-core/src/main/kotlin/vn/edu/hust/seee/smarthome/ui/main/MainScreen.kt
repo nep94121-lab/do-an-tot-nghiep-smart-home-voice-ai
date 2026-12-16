@@ -10,7 +10,6 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
-import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
@@ -21,7 +20,6 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
 import android.util.Base64
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -341,139 +339,6 @@ fun MainScreen(
     )
   }
 
-  var textToSpeech: TextToSpeech? by remember { mutableStateOf(null) }
-
-  LaunchedEffect(Unit) {
-    textToSpeech = TextToSpeech(context) { status ->
-      if (status == TextToSpeech.SUCCESS) {
-        textToSpeech?.language = Locale.forLanguageTag("vi-VN")
-        textToSpeech?.setSpeechRate(1.25f)
-      }
-    }
-  }
-
-  DisposableEffect(Unit) {
-    onDispose {
-      textToSpeech?.stop()
-      textToSpeech?.shutdown()
-    }
-  }
-
-  fun resolveBundledViTtsAsset(text: String): String {
-    val t = text.lowercase(Locale.getDefault())
-    return when {
-      t.contains("lần nữa") || t.contains("không trả lời bạn") -> "stranger_blocked_2.mp3"
-      t.contains("không có quyền điều khiển ngôi nhà") -> "rest_stranger_blocked.mp3"
-      t.contains("người lạ") || t.contains("chưa có quyền") -> "stranger_blocked.mp3"
-      t.contains("trùng giọng") -> "duplicate_voice.mp3"
-      t.contains("hết hạn") -> "voice_expired.mp3"
-      t.contains("quá nhanh") -> "rate_limited.mp3"
-      t.contains("chỉ chủ nhà") -> "tier2_permission_denied.mp3"
-      t.contains("tiếng ồn") -> "vad_noise_blocked.mp3"
-      t.contains("khẩu lệnh tiếng việt") -> "vad_blocked.mp3"
-      t.contains("cửa") && (t.contains("mở") || t.contains("bật")) -> "open_main_door.mp3"
-      t.contains("cửa") && (t.contains("đóng") || t.contains("tắt") || t.contains("khóa")) -> "close_main_door.mp3"
-      t.contains("đèn phòng khách") && t.contains("tắt") -> "turn_off_living_room_light.mp3"
-      t.contains("đèn phòng khách") -> "turn_on_living_room_light.mp3"
-      t.contains("đèn phòng ngủ") && t.contains("tắt") -> "turn_off_bedroom_light.mp3"
-      t.contains("đèn phòng ngủ") -> "turn_on_bedroom_light.mp3"
-      else -> "stranger_blocked.mp3"
-    }
-  }
-
-  fun playBundledViTtsAsset(text: String) {
-    val assetName = resolveBundledViTtsAsset(text)
-    scope.launch(Dispatchers.IO) {
-      try {
-        context.assets.openFd("tts_vi/$assetName").use { afd ->
-          val mp = MediaPlayer()
-          mp.setAudioAttributes(
-            AudioAttributes.Builder()
-              .setUsage(AudioAttributes.USAGE_MEDIA)
-              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-              .build()
-          )
-          mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-          mp.setOnCompletionListener { player ->
-            try { player.release() } catch (_: Exception) {}
-          }
-          mp.prepare()
-          mp.start()
-          Log.i("SmartHomeTTS", "MediaPlayer played bundled VI TTS ($assetName): $text")
-        }
-      } catch (e: Exception) {
-        Log.w("SmartHomeTTS", "MediaPlayer asset playback failed ($assetName): ${e.message}")
-      }
-    }
-  }
-
-  fun playPcm24kBase64(pcm24kB64: String, text: String) {
-    scope.launch(Dispatchers.IO) {
-      try {
-        val pcmBytes = Base64.decode(pcm24kB64, Base64.DEFAULT)
-        if (pcmBytes.isEmpty()) {
-          playBundledViTtsAsset(text)
-          return@launch
-        }
-        val minBuf = AudioTrack.getMinBufferSize(
-          24000,
-          AudioFormat.CHANNEL_OUT_MONO,
-          AudioFormat.ENCODING_PCM_16BIT,
-        ).coerceAtLeast(4800)
-        val track = AudioTrack.Builder()
-          .setAudioAttributes(
-            AudioAttributes.Builder()
-              .setUsage(AudioAttributes.USAGE_MEDIA)
-              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-              .build()
-          )
-          .setAudioFormat(
-            AudioFormat.Builder()
-              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-              .setSampleRate(24000)
-              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-              .build()
-          )
-          .setBufferSizeInBytes(maxOf(minBuf, pcmBytes.size))
-          .setTransferMode(AudioTrack.MODE_STATIC)
-          .build()
-        track.write(pcmBytes, 0, pcmBytes.size)
-        val durationMs = (pcmBytes.size.toLong() * 1000L / 48000L).coerceIn(300L, 12000L)
-        androidAiPlaybackUntilMs = maxOf(androidAiPlaybackUntilMs, System.currentTimeMillis() + durationMs)
-        track.play()
-        Log.i("SmartHomeTTS", "AudioTrack played pcm24k_b64 (${pcmBytes.size} bytes): $text")
-        delay(durationMs + 250L)
-        try {
-          track.stop()
-          track.release()
-        } catch (_: Exception) {}
-      } catch (e: Exception) {
-        Log.w("SmartHomeTTS", "AudioTrack pcm24k playback failed: ${e.message}")
-        playBundledViTtsAsset(text)
-      }
-    }
-  }
-
-  fun speakOutLoud(text: String, pcm24kB64: String = "") {
-    if (!ttsEnabled || (text.isBlank() && pcm24kB64.isBlank())) return
-    try { textToSpeech?.stop() } catch (_: Exception) {}
-    if (pcm24kB64.isNotBlank()) {
-      playPcm24kBase64(pcm24kB64, text)
-      return
-    }
-    val ttsRes = textToSpeech?.speak(
-      text,
-      TextToSpeech.QUEUE_FLUSH,
-      null,
-      "smarthome_tts_${System.currentTimeMillis()}",
-    ) ?: TextToSpeech.ERROR
-    if (ttsRes != TextToSpeech.SUCCESS) {
-      playBundledViTtsAsset(text)
-    } else {
-      Log.i("SmartHomeTTS", "TextToSpeech engine spoke: $text")
-    }
-  }
-
   fun extractServerSpokenReply(res: JSONObject?): String {
     if (res == null) return ""
     val rej = res.optString("rejection_speech", "").trim()
@@ -631,6 +496,137 @@ fun MainScreen(
         }
       }
       null
+    }
+  }
+
+  fun resolveBundledAoedeWavAsset(text: String): String? {
+    val norm = text.trim().lowercase(Locale.getDefault())
+    return when {
+      norm.contains("âm thanh chưa rõ") || norm.contains("nói lại") -> "aoede/aoede_repeat_24k.wav"
+      norm.contains("không có quyền") || norm.contains("người lạ") || norm.contains("chỉ chủ nhà") -> "aoede/aoede_rejection_24k.wav"
+      else -> null
+    }
+  }
+
+  fun playRawPcm24kBytes(pcmBytes: ByteArray, text: String, sourceTag: String) {
+    if (pcmBytes.isEmpty()) return
+    val minBuf = AudioTrack.getMinBufferSize(
+      24000,
+      AudioFormat.CHANNEL_OUT_MONO,
+      AudioFormat.ENCODING_PCM_16BIT,
+    ).coerceAtLeast(4800)
+    val track = AudioTrack.Builder()
+      .setAudioAttributes(
+        AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_MEDIA)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build()
+      )
+      .setAudioFormat(
+        AudioFormat.Builder()
+          .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+          .setSampleRate(24000)
+          .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+          .build()
+      )
+      .setBufferSizeInBytes(maxOf(minBuf, pcmBytes.size))
+      .setTransferMode(AudioTrack.MODE_STATIC)
+      .build()
+    track.write(pcmBytes, 0, pcmBytes.size)
+    val durationMs = (pcmBytes.size.toLong() * 1000L / 48000L).coerceIn(300L, 12000L)
+    androidAiPlaybackUntilMs = maxOf(androidAiPlaybackUntilMs, System.currentTimeMillis() + durationMs)
+    track.play()
+    Log.i("SmartHomeTTS", "AudioTrack played Aoede ($sourceTag, ${pcmBytes.size} bytes): $text")
+    scope.launch(Dispatchers.IO) {
+      delay(durationMs + 250L)
+      try {
+        track.stop()
+        track.release()
+      } catch (_: Exception) {}
+    }
+  }
+
+  fun stripWavHeaderToPcm24k(wavBytes: ByteArray): ByteArray {
+    if (wavBytes.size <= 44) return ByteArray(0)
+    var pos = 12
+    while (pos + 8 <= wavBytes.size) {
+      val id = String(wavBytes, pos, 4, Charsets.US_ASCII)
+      val chunkSize = (wavBytes[pos + 4].toInt() and 0xFF) or
+        ((wavBytes[pos + 5].toInt() and 0xFF) shl 8) or
+        ((wavBytes[pos + 6].toInt() and 0xFF) shl 16) or
+        ((wavBytes[pos + 7].toInt() and 0xFF) shl 24)
+      if (id == "data" && chunkSize > 0 && pos + 8 + chunkSize <= wavBytes.size) {
+        return wavBytes.copyOfRange(pos + 8, pos + 8 + chunkSize)
+      }
+      pos += 8 + maxOf(0, chunkSize) + (chunkSize and 1)
+    }
+    return wavBytes.copyOfRange(44, wavBytes.size)
+  }
+
+  fun playBundledAoedeWavAsset(text: String) {
+    val assetPath = resolveBundledAoedeWavAsset(text) ?: return
+    scope.launch(Dispatchers.IO) {
+      try {
+        context.assets.open(assetPath).use { input ->
+          val wavBytes = input.readBytes()
+          val pcmBytes = stripWavHeaderToPcm24k(wavBytes)
+          if (pcmBytes.isNotEmpty()) {
+            playRawPcm24kBytes(pcmBytes, text, assetPath)
+          }
+        }
+      } catch (e: Exception) {
+        Log.w("SmartHomeTTS", "Bundled Aoede WAV playback failed ($assetPath): ${e.message}")
+      }
+    }
+  }
+
+  fun playPcm24kBase64(pcm24kB64: String, text: String) {
+    scope.launch(Dispatchers.IO) {
+      try {
+        val pcmBytes = Base64.decode(pcm24kB64, Base64.DEFAULT)
+        if (pcmBytes.isEmpty()) {
+          Log.w("SmartHomeTTS", "Empty Aoede pcm24k_b64; staying silent to avoid non-Aoede voice.")
+          return@launch
+        }
+        playRawPcm24kBytes(pcmBytes, text, "pcm24k_b64")
+      } catch (e: Exception) {
+        Log.w("SmartHomeTTS", "AudioTrack pcm24k playback failed: ${e.message}")
+      }
+    }
+  }
+
+  fun speakOutLoud(text: String, pcm24kB64: String = "", audioVoice: String = "Aoede") {
+    if (!ttsEnabled || (text.isBlank() && pcm24kB64.isBlank())) return
+    if (audioVoice.isNotBlank() && !audioVoice.equals("Aoede", ignoreCase = true)) {
+      Log.w("SmartHomeTTS", "Blocked non-Aoede voice: $audioVoice")
+      return
+    }
+    if (pcm24kB64.isNotBlank()) {
+      playPcm24kBase64(pcm24kB64, text)
+      return
+    }
+    val cleanPhrase = text.trim()
+    if (cleanPhrase.isBlank()) return
+    scope.launch(Dispatchers.IO) {
+      try {
+        val reqBody = JSONObject().apply {
+          put("phrase", cleanPhrase)
+          if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
+        }.toString()
+        val respStr = callServerHttp("/api/voice/aoede_phrase", "POST", reqBody)
+        if (!respStr.isNullOrBlank()) {
+          val respJson = JSONObject(respStr)
+          val respVoice = respJson.optString("audio_voice", respJson.optString("voice_name", "Aoede"))
+          val respPcm = respJson.optString("pcm24k_b64", "")
+          if (respPcm.isNotBlank() && (respVoice.isBlank() || respVoice.equals("Aoede", ignoreCase = true))) {
+            playPcm24kBase64(respPcm, cleanPhrase)
+            return@launch
+          }
+        }
+      } catch (e: Exception) {
+        Log.w("SmartHomeTTS", "Server Aoede phrase fetch failed: ${e.message}")
+      }
+      playBundledAoedeWavAsset(cleanPhrase)
     }
   }
 
@@ -878,6 +874,7 @@ fun MainScreen(
     isError: Boolean,
     speakMessage: String = "",
     pcm24kB64: String = "",
+    audioVoice: String = "Aoede",
   ) {
     automationStatusMessage = message
     automationStatusIsError = isError
@@ -886,7 +883,7 @@ fun MainScreen(
       speakerReply = speakMessage.ifBlank { message }
     }
     if (speakMessage.isNotBlank()) {
-      speakOutLoud(speakMessage, pcm24kB64)
+      speakOutLoud(speakMessage, pcm24kB64, audioVoice)
     }
     scope.launch {
       try {
@@ -932,8 +929,9 @@ fun MainScreen(
           .ifBlank { defaultErrorMessage }
         val speech = if (speakOnResult) extractServerSpokenReply(res) else ""
         val pcmB64 = res.optString("pcm24k_b64", "")
+        val av = res.optString("audio_voice", res.optString("voice_name", "Aoede"))
         withContext(Dispatchers.Main) {
-          showAutomationFeedback(errMsg, isError = true, speakMessage = speech, pcm24kB64 = pcmB64)
+          showAutomationFeedback(errMsg, isError = true, speakMessage = speech, pcm24kB64 = pcmB64, audioVoice = av)
         }
         return@launch
       }
@@ -978,12 +976,14 @@ fun MainScreen(
         .ifBlank { finalRes.optString("message") }
         .ifBlank { defaultSuccessMessage }
       val pcmB64 = finalRes.optString("pcm24k_b64", "")
+      val av = finalRes.optString("audio_voice", finalRes.optString("voice_name", "Aoede"))
       withContext(Dispatchers.Main) {
         showAutomationFeedback(
           replyMsg,
           isError = false,
           speakMessage = if (speakOnResult) replyMsg else "",
           pcm24kB64 = pcmB64,
+          audioVoice = av,
         )
       }
     }
@@ -1817,6 +1817,7 @@ fun MainScreen(
           }
           val serverSpeech = extractServerSpokenReply(parsedRes)
           val serverPcmB64 = parsedRes.optString("pcm24k_b64", "")
+          val serverAudioVoice = parsedRes.optString("audio_voice", parsedRes.optString("voice_name", "Aoede"))
           if (parsedRes.optBoolean("board_offline", false)) {
             boardOnline = false
             val ls = parsedRes.optString("last_seen_vi", "").trim()
@@ -1834,7 +1835,7 @@ fun MainScreen(
             voiceConversation.removeAt(voiceConversation.lastIndex)
           }
           if (!parsedRes.optBoolean("silent", false) && parsedRes.optBoolean("should_reply", true)) {
-            speakOutLoud(finalSpeech, serverPcmB64)
+            speakOutLoud(finalSpeech, serverPcmB64, serverAudioVoice)
           }
           if (failed) {
             showAutomationFeedback(finalSpeech, isError = true)
@@ -2118,6 +2119,7 @@ fun MainScreen(
                         val res = JSONObject(resStr)
                         val serverSpeech = extractServerSpokenReply(res)
                         val serverPcmB64 = res.optString("pcm24k_b64", "")
+                        val serverAudioVoice = res.optString("audio_voice", res.optString("voice_name", "Aoede"))
                         val isBoardOfflineResp = res.optBoolean("board_offline", false)
                         if (isBoardOfflineResp) {
                           boardOnline = false
@@ -2130,7 +2132,7 @@ fun MainScreen(
                             res.optString("error", "Không thể điều khiển thiết bị lúc này.")
                           }
                           speakerReply = rejSpeech
-                          speakOutLoud(rejSpeech, serverPcmB64)
+                          speakOutLoud(rejSpeech, serverPcmB64, serverAudioVoice)
                           showAutomationFeedback(rejSpeech, isError = true)
                         } else if (serverSpeech.isNotBlank()) {
                           speakerReply = serverSpeech

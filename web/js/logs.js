@@ -319,19 +319,41 @@
       const qEl = document.getElementById('logSearchInput');
       const q = qEl && qEl.value ? qEl.value.trim() : '';
       const url = `/api/logs/dashboard?category=${encodeURIComponent(activeCategory)}&q=${encodeURIComponent(q)}`;
-      const res = await fetch(url);
-      const data = await readSafeJson(res);
-      if (!res.ok || (data && data.ok === false)) {
-        setLogsAdminUiState(false);
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timerId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+      let res;
+      let data = {};
+      try {
+        res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+        data = await readSafeJson(res);
+      } catch (err) {
+        setLogsAdminUiState(false, false);
+        lastLoadedLogs = [];
+        const errMsg = (err && err.name === 'AbortError')
+          ? 'Tải nhật ký quá thời gian (15 giây). Vui lòng thử lại.'
+          : 'Không thể kết nối máy chủ để tải nhật ký.';
+        const gateMsg = document.getElementById('logsAccessDeniedMsg');
+        if (gateMsg) gateMsg.textContent = errMsg;
+        showLogsActionStatus(errMsg, true);
+        const logTbody = document.getElementById('auditLogsTbody');
+        const mobileCards = document.getElementById('mobileLogCards');
+        if (logTbody) logTbody.innerHTML = `<tr><td colspan="4" style="color:var(--danger);">${escapeHtml(errMsg)}</td></tr>`;
+        if (mobileCards) mobileCards.innerHTML = `<div style="color:var(--danger);">${escapeHtml(errMsg)}</div>`;
+        return false;
+      } finally {
+        if (timerId !== null) clearTimeout(timerId);
+      }
+      if (!res || !res.ok || (data && data.ok === false)) {
+        setLogsAdminUiState(false, false);
         if (window.SmartHomeNavGuard) {
-          if (res.status === 403 && typeof window.SmartHomeNavGuard.syncFromServer === 'function') {
+          if (res && res.status === 403 && typeof window.SmartHomeNavGuard.syncFromServer === 'function') {
             window.SmartHomeNavGuard.syncFromServer();
           } else if (typeof window.SmartHomeNavGuard.applyNavAuthState === 'function') {
             window.SmartHomeNavGuard.applyNavAuthState({ authenticated: false });
           }
         }
         lastLoadedLogs = [];
-        const errMsg = maskSensitiveLogText((data && data.error) || `Yêu cầu đăng nhập quyền Chủ nhà (HTTP ${res.status})`);
+        const errMsg = maskSensitiveLogText((data && data.error) || `Yêu cầu đăng nhập quyền Chủ nhà (HTTP ${res ? res.status : 'ERR'})`);
         const gateMsg = document.getElementById('logsAccessDeniedMsg');
         if (gateMsg) gateMsg.textContent = errMsg;
         const logTbody = document.getElementById('auditLogsTbody');
@@ -345,14 +367,17 @@
         }
         return false;
       }
-      setLogsAdminUiState(true);
+      setLogsAdminUiState(true, false);
       if (window.SmartHomeNavGuard && typeof window.SmartHomeNavGuard.applyNavAuthState === 'function') {
         window.SmartHomeNavGuard.applyNavAuthState({ authenticated: true, tier: 1, role: 'owner' });
       }
 
-      document.getElementById('kpiServerClock').textContent = `${data.server_time_vn || '--:--:--'}`;
-      document.getElementById('kpiServerState').textContent = data.hardware_database?.server_connected ? 'Đã kết nối' : 'Mất kết nối';
-      document.getElementById('kpiTimerCount').textContent = data.automation_database?.active_timers_count ?? 0;
+      const kpiServerClock = document.getElementById('kpiServerClock');
+      if (kpiServerClock) kpiServerClock.textContent = `${data.server_time_vn || '--:--:--'}`;
+      const kpiServerState = document.getElementById('kpiServerState');
+      if (kpiServerState) kpiServerState.textContent = data.hardware_database?.server_connected ? 'Đã kết nối' : 'Mất kết nối';
+      const kpiTimerCount = document.getElementById('kpiTimerCount');
+      if (kpiTimerCount) kpiTimerCount.textContent = data.automation_database?.active_timers_count ?? 0;
 
       const kpiTotalLogs = document.getElementById('kpiCardTotalLogs');
       if (kpiTotalLogs) kpiTotalLogs.textContent = data.total_logs ?? 0;
@@ -380,20 +405,26 @@
         + (data.automation_database?.custom_aliases_count || 0)
         + (data.automation_database?.if_else_rules_count || 0)
         + (data.automation_database?.system_directives_count || 0);
-      document.getElementById('kpiRuleCount').textContent = rCounts;
-      document.getElementById('kpiKbCount').textContent = `${(data.knowledge_base || []).length} mục`;
-      document.getElementById('kpiLogCount').textContent = data.total_logs ?? 0;
+      const kpiRuleCount = document.getElementById('kpiRuleCount');
+      if (kpiRuleCount) kpiRuleCount.textContent = rCounts;
+      const kpiKbCount = document.getElementById('kpiKbCount');
+      if (kpiKbCount) kpiKbCount.textContent = `${(data.knowledge_base || []).length} mục`;
+      const kpiLogCount = document.getElementById('kpiLogCount');
+      if (kpiLogCount) kpiLogCount.textContent = data.total_logs ?? 0;
 
       if (data.sqlite_Wal) {
         const sq = data.sqlite_Wal;
-        document.getElementById('kpiSqliteMode').textContent = `${(sq.journal_mode || 'wal').toUpperCase()} (${sq.size_kb || 0} KB)`;
+        const kpiSqliteMode = document.getElementById('kpiSqliteMode');
+        if (kpiSqliteMode) kpiSqliteMode.textContent = `${(sq.journal_mode || 'wal').toUpperCase()} (${sq.size_kb || 0} KB)`;
         const sumDiv = document.getElementById('sqliteTablesSummary');
-        sumDiv.innerHTML = '';
-        Object.entries(sq.tables || {}).forEach(([tbl, cnt]) => {
-          const span = document.createElement('code');
-          span.textContent = `${tbl}: ${cnt}`;
-          sumDiv.appendChild(span);
-        });
+        if (sumDiv) {
+          sumDiv.innerHTML = '';
+          Object.entries(sq.tables || {}).forEach(([tbl, cnt]) => {
+            const span = document.createElement('code');
+            span.textContent = `${tbl}: ${cnt}`;
+            sumDiv.appendChild(span);
+          });
+        }
       }
 
       lastLoadedLogs = data.audit_logs || [];

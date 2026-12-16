@@ -36,10 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 SAMPLE_RATE = 24000
 AOEDE_VOICE_NAME = "Aoede"
 AOEDE_LIVE_MODEL = "gemini-3.8-live"
-_AOEDE_FALLBACK_LIVE_MODELS: tuple[str, ...] = (
-    "gemini-3.1-flash-live-preview",
-    "gemini-2.5-flash-native-audio-preview-12-2025",
-)
+_AOEDE_FALLBACK_LIVE_MODELS: tuple[str, ...] = ()
 
 
 def _parse_tts_speed(raw_val: Any = None) -> float:
@@ -544,19 +541,23 @@ def _read_sqlite_aoede_cache(
             row = conn.execute(
                 """
                 SELECT pcm_bytes, model_id FROM aoede_audio_cache
-                WHERE cache_key = ? OR (phrase_norm = ? AND voice_name = ?)
+                WHERE (cache_key = ? OR phrase_norm = ?)
+                  AND voice_name = ?
+                  AND (model_id = ? OR model_id = '' OR model_id = 'bundled_aoede')
                 ORDER BY created_at DESC LIMIT 1
                 """,
-                (key, norm, AOEDE_VOICE_NAME),
+                (key, norm, AOEDE_VOICE_NAME, AOEDE_LIVE_MODEL),
             ).fetchone()
         else:
             row = conn.execute(
                 """
                 SELECT pcm_bytes, model_id FROM aoede_audio_cache
                 WHERE cache_key = ?
+                  AND voice_name = ?
+                  AND (model_id = ? OR model_id = '' OR model_id = 'bundled_aoede')
                 ORDER BY created_at DESC LIMIT 1
                 """,
-                (key,),
+                (key, AOEDE_VOICE_NAME, AOEDE_LIVE_MODEL),
             ).fetchone()
             if row is not None and row["pcm_bytes"]:
                 raw = bytes(row["pcm_bytes"])
@@ -567,9 +568,11 @@ def _read_sqlite_aoede_cache(
                 """
                 SELECT pcm_bytes, model_id FROM aoede_audio_cache
                 WHERE cache_key = ?
+                  AND voice_name = ?
+                  AND (model_id = ? OR model_id = '' OR model_id = 'bundled_aoede')
                 ORDER BY created_at DESC LIMIT 1
                 """,
-                (base_key,),
+                (base_key, AOEDE_VOICE_NAME, AOEDE_LIVE_MODEL),
             ).fetchone()
             if base_row is not None and base_row["pcm_bytes"]:
                 raw_base = bytes(base_row["pcm_bytes"])
@@ -607,6 +610,8 @@ def _write_sqlite_aoede_cache(
     if not norm:
         return
     key = _aoede_cache_key(norm, speed=speed)
+    raw_model = str(model_id or "").strip()
+    effective_model = "bundled_aoede" if raw_model == "bundled_aoede" else AOEDE_LIVE_MODEL
     conn = None
     try:
         from backend.db_migrations import (
@@ -631,7 +636,7 @@ def _write_sqlite_aoede_cache(
                     pcm_bytes = excluded.pcm_bytes,
                     created_at = excluded.created_at
                 """,
-                (key, norm, AOEDE_VOICE_NAME, str(model_id or ""), SAMPLE_RATE, pcm_bytes, time.time()),
+                (key, norm, AOEDE_VOICE_NAME, effective_model, SAMPLE_RATE, pcm_bytes, time.time()),
             )
 
         try:
@@ -657,10 +662,11 @@ def _load_last_working_aoede_model() -> str:
 
         conn = open_wal_connection(db_path, readonly=True)
         row = conn.execute(
-            "SELECT model_id FROM aoede_audio_cache WHERE model_id != '' ORDER BY created_at DESC LIMIT 1"
+            "SELECT model_id FROM aoede_audio_cache WHERE voice_name = ? AND model_id = ? ORDER BY created_at DESC LIMIT 1",
+            (AOEDE_VOICE_NAME, AOEDE_LIVE_MODEL),
         ).fetchone()
         if row and row["model_id"]:
-            return str(row["model_id"])
+            return AOEDE_LIVE_MODEL
     except Exception:
         pass
     finally:
@@ -733,23 +739,12 @@ async def close_aoede_live_session_pool() -> None:
 
 
 def _build_aoede_model_attempts() -> list[tuple[str, str, bool]]:
-    attempts: list[tuple[str, str, bool]] = []
-    cached_model = _WORKING_AOEDE_LIVE_MODEL or _load_last_working_aoede_model()
-    if cached_model and cached_model != "gemini-2.0-flash-live-001":
-        attempts.append(
-            (
-                cached_model,
-                _WORKING_AOEDE_API_VERSION or "v1beta",
-                _WORKING_AOEDE_USE_CLIENT_CONTENT if _WORKING_AOEDE_LIVE_MODEL else (not cached_model.startswith("gemini-3.")),
-            )
-        )
+    """Chỉ cho phép duy nhất model Aoede chuẩn (gemini-3.8-live), không fallback sang model/giọng khác."""
+    api_ver = _WORKING_AOEDE_API_VERSION or "v1beta"
+    use_cc = _WORKING_AOEDE_USE_CLIENT_CONTENT if _WORKING_AOEDE_LIVE_MODEL == AOEDE_LIVE_MODEL else False
+    attempts: list[tuple[str, str, bool]] = [(AOEDE_LIVE_MODEL, api_ver, use_cc)]
     if (AOEDE_LIVE_MODEL, "v1beta", False) not in attempts:
         attempts.append((AOEDE_LIVE_MODEL, "v1beta", False))
-    for fb_model in _AOEDE_FALLBACK_LIVE_MODELS:
-        default_cc = not fb_model.startswith("gemini-3.")
-        pair = (fb_model, "v1beta", default_cc)
-        if pair not in attempts:
-            attempts.append(pair)
     return attempts
 
 
@@ -923,10 +918,11 @@ async def _iter_aoede_raw_turn_chunks(
                     return
             except Exception as exc:
                 await _discard_live_pool_slot(slot_key)
-                if used_pooled and emitted_bytes == 0 and conn_try == 0:
+                err_msg = str(exc).replace(clean_key, "***")
+                is_transient = isinstance(exc, (TimeoutError, asyncio.TimeoutError)) or "1000" in err_msg
+                if emitted_bytes == 0 and conn_try == 0 and (used_pooled or is_transient):
                     continue
                 last_exc = exc
-                err_msg = str(exc).replace(clean_key, "***")
                 _LOGGER.warning(
                     "Aoede live attempt failed on %s (%s, cc=%s, %s): %s",
                     cand_model,
@@ -1102,13 +1098,21 @@ async def stream_aoede_phrase_chunks(
             _ram_cache_put(norm_phrase, pcm24k, audio_source, audio_model, speed=spd)
 
     if pcm24k:
+        _LOGGER.info(
+            "Aoede stream cache hit (voice=%s, model=%s, source=%s, bytes=%d)",
+            AOEDE_VOICE_NAME,
+            audio_model or AOEDE_LIVE_MODEL,
+            audio_source or "gemini_live_aoede",
+            len(pcm24k),
+        )
         yield {
             "pcm24k_bytes": pcm24k,
             "pcm24k_b64": base64.b64encode(pcm24k).decode("ascii"),
             "audio_sample_rate": SAMPLE_RATE,
             "audio_voice": AOEDE_VOICE_NAME,
+            "voice_name": AOEDE_VOICE_NAME,
             "audio_source": audio_source or "gemini_live_aoede",
-            "audio_model": audio_model or None,
+            "audio_model": audio_model or AOEDE_LIVE_MODEL,
             "is_final": True,
         }
         return
@@ -1187,14 +1191,20 @@ async def stream_aoede_phrase_chunks(
         bundled_fast = accelerate_pcm24k_wsola(raw_bundled, speed=spd, trim_silence=True)
         if bundled_fast:
             if target_phrase in (FIXED_REJECTION_PHRASE_VI, FIXED_SAFE_DENY_REPEAT_PHRASE_VI):
-                _ram_cache_put(norm_phrase, bundled_fast, "bundled_aoede_wav", "", speed=spd)
+                _ram_cache_put(norm_phrase, bundled_fast, "bundled_aoede_wav", "bundled_aoede", speed=spd)
+            _LOGGER.info(
+                "Aoede stream bundled WAV (voice=%s, model=bundled_aoede, source=bundled_aoede_wav, bytes=%d)",
+                AOEDE_VOICE_NAME,
+                len(bundled_fast),
+            )
             yield {
                 "pcm24k_bytes": bundled_fast,
                 "pcm24k_b64": base64.b64encode(bundled_fast).decode("ascii"),
                 "audio_sample_rate": SAMPLE_RATE,
                 "audio_voice": AOEDE_VOICE_NAME,
+                "voice_name": AOEDE_VOICE_NAME,
                 "audio_source": "bundled_aoede_wav",
-                "audio_model": None,
+                "audio_model": "bundled_aoede",
                 "is_final": True,
             }
             return
@@ -1268,18 +1278,27 @@ async def synthesize_aoede_phrase_audio(
         if raw_bundled:
             pcm24k = accelerate_pcm24k_wsola(raw_bundled, speed=spd, trim_silence=True)
             audio_source = "bundled_aoede_wav"
-            audio_model = ""
+            audio_model = "bundled_aoede"
             if target_phrase in (
                 FIXED_REJECTION_PHRASE_VI,
                 FIXED_SAFE_DENY_REPEAT_PHRASE_VI,
             ):
-                _ram_cache_put(norm_phrase, pcm24k, audio_source, "", speed=spd)
+                _ram_cache_put(norm_phrase, pcm24k, audio_source, "bundled_aoede", speed=spd)
         else:
             audio_source = "none"
             audio_model = ""
     elif not pcm24k:
         audio_source = "deferred_stream"
         audio_model = ""
+
+    if pcm24k:
+        _LOGGER.info(
+            "Aoede phrase ready (voice=%s, model=%s, source=%s, bytes=%d)",
+            AOEDE_VOICE_NAME,
+            audio_model or AOEDE_LIVE_MODEL,
+            audio_source or "gemini_live_aoede",
+            len(pcm24k),
+        )
 
     wav24k = _wrap_pcm24k_to_wav(pcm24k) if pcm24k else b""
     pcm_b64 = base64.b64encode(pcm24k).decode("ascii") if pcm24k else ""
@@ -1295,7 +1314,7 @@ async def synthesize_aoede_phrase_audio(
         "audio_voice": AOEDE_VOICE_NAME,
         "voice_name": AOEDE_VOICE_NAME,
         "audio_source": audio_source or "none",
-        "audio_model": audio_model or None,
+        "audio_model": (audio_model or AOEDE_LIVE_MODEL) if pcm24k else None,
         "play_audio": bool(pcm_b64),
         "audio_mime_type": "audio/wav",
     }
@@ -1386,7 +1405,7 @@ async def prewarm_aoede_common_phrases() -> int:
         if p not in phrases:
             phrases.append(p)
 
-    sem = asyncio.Semaphore(3)
+    sem = asyncio.Semaphore(1)
 
     async def _warm_one(phrase: str) -> int:
         norm = _normalize_aoede_phrase(phrase)

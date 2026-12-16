@@ -32,7 +32,10 @@ window.postVoiceCommand = async function postVoiceCommand(payload, onMeta, onAud
       data = meta;
       allowAudio = onMeta(data, response) && payload.play_audio !== false && data.play_audio !== false;
     } else if (event.type === "audio_chunk" && allowAudio && event.pcm24k_b64) {
-      onAudio(event.pcm24k_b64);
+      const av = String(event.audio_voice || event.voice_name || "").trim();
+      if (!av || av.toLowerCase() === "aoede") {
+        onAudio(event.pcm24k_b64, event);
+      }
     } else if (event.type === "done") {
       done = true;
       if (data && event.audio_source) data.audio_source = event.audio_source;

@@ -108,7 +108,9 @@ from backend.live.prompt_builder import (
 )
 from backend.live.tool_dispatcher_mixin import LiveToolDispatcherMixin
 from backend.live.tts_rejection_vi import (
+    AOEDE_LIVE_MODEL,
     AOEDE_TTS_SPEED,
+    AOEDE_VOICE_NAME,
     StreamingPcmSpeedUp,
     synthesize_aoede_phrase_audio,
 )
@@ -125,7 +127,7 @@ from backend.voice.wake_word_gate import strip_optional_assistant_name
 from backend.voice_auth import VoiceAuthManager
 from backend.voice_config import OWNER_ID
 
-MODEL = "gemini-3.8-live"
+MODEL = AOEDE_LIVE_MODEL
 CHUNK_MS = 20
 CHUNK_SAMPLES = 16000 * CHUNK_MS // 1000  # 320 mẫu
 PCM_FRAME_BYTES = CHUNK_SAMPLES * 2  # 640 bytes
@@ -614,7 +616,14 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
         for ev in pending_tool_ws_events:
             await self.send_ws_json(ev)
 
-    async def _send_ws_audio_bytes(self, out_pcm: bytes, chunk_ts: float) -> None:
+    async def _send_ws_audio_bytes(
+        self,
+        out_pcm: bytes,
+        chunk_ts: float,
+        *,
+        audio_source: str = "gemini_live_aoede",
+        audio_model: str = MODEL,
+    ) -> None:
         if not out_pcm:
             return
         self.echo_guard.note_ai_audio_chunk(len(out_pcm), sample_rate=24000, pcm_bytes=out_pcm)
@@ -638,11 +647,18 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                 "tool_ms": tool_ms,
                 "audio_ms": audio_ms,
                 "lead_ms": lead_ms,
+                "audio_voice": AOEDE_VOICE_NAME,
+                "audio_model": audio_model or MODEL,
             }
         b64_pcm = base64.b64encode(out_pcm).decode("ascii")
         await self.send_ws_json({
             "type": "audio_chunk",
             "pcm24k_b64": b64_pcm,
+            "sample_rate": 24000,
+            "voice": AOEDE_VOICE_NAME,
+            "audio_voice": AOEDE_VOICE_NAME,
+            "audio_model": audio_model or MODEL,
+            "audio_source": audio_source or "gemini_live_aoede",
         })
         if first_metrics_ev is not None:
             await self.send_ws_json(first_metrics_ev)
@@ -699,7 +715,12 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                 if pcm_bytes_out:
                     synth_ts = time.perf_counter()
                     self.turn_audio_chunk_ts.append(synth_ts)
-                    await self._send_ws_audio_bytes(pcm_bytes_out, synth_ts)
+                    await self._send_ws_audio_bytes(
+                        pcm_bytes_out,
+                        synth_ts,
+                        audio_source=str((aoede_bundle or {}).get("audio_source") or "gemini_live_aoede"),
+                        audio_model=str((aoede_bundle or {}).get("audio_model") or MODEL),
+                    )
             except Exception as exc_tts:
                 LOG.warning("Fallback Aoede TTS failed in _finalize_ai_turn: %s", type(exc_tts).__name__)
 
@@ -745,6 +766,8 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
             "chunk_gaps_ms": list(self.turn_chunk_gaps_ms),
             "max_chunk_gap_ms": round(self.turn_max_chunk_gap_ms, 1),
             "stutter_count": int(self.turn_stutter_count),
+            "audio_voice": AOEDE_VOICE_NAME,
+            "audio_model": MODEL,
         }
         if tail_cutoff:
             payload_tc["tail_cutoff"] = True
@@ -895,7 +918,10 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                     self.echo_guard.record_ai_utterance(clean_spoken)
                     await self.send_ws_json({
                         "type": "audio_chunk",
-                        "voice": "Aoede",
+                        "voice": AOEDE_VOICE_NAME,
+                        "audio_voice": AOEDE_VOICE_NAME,
+                        "audio_model": str(aoede_bundle.get("audio_model") or MODEL),
+                        "audio_source": str(aoede_bundle.get("audio_source") or "bundled_aoede_wav"),
                         "sample_rate": 24000,
                         "pcm24k_b64": aoede_bundle["pcm24k_b64"],
                         "pcm_b64": aoede_bundle["pcm_b64"],
@@ -950,6 +976,8 @@ class LiveBridgeSession(LiveToolDispatcherMixin):
                             "type": "gemini_status",
                             "connected": True,
                             "model": MODEL,
+                            "voice": AOEDE_VOICE_NAME,
+                            "single_voice": AOEDE_VOICE_NAME,
                             "connect_ms": conn_ms,
                             "message": f"Đã kết nối {MODEL} ({conn_ms} ms)",
                         })

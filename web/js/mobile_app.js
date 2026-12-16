@@ -2834,10 +2834,20 @@
       finalizeMobileVoiceAudioTurn(null);
     }
 
-    function playMobilePcm24kChunk(pcm24kB64, fallbackText = '') {
+    function isAllowedMobileAoedeMeta(meta) {
+      if (!meta || typeof meta !== 'object') return true;
+      const v = String(meta.audio_voice || meta.voice_name || meta.voice || '').trim();
+      return !v || v.toLowerCase() === 'aoede';
+    }
+
+    function playMobilePcm24kChunk(pcm24kB64, fallbackText = '', meta = null) {
       const ttsToggle = document.getElementById('ttsSpeakToggle');
       if (ttsToggle && ttsToggle.checked === false) return false;
       if (!pcm24kB64) return false;
+      if (!isAllowedMobileAoedeMeta(meta)) {
+        console.warn('Blocked non-Aoede mobile audio chunk:', meta);
+        return false;
+      }
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return false;
@@ -2930,14 +2940,20 @@
         }
         stopMobileSpeechRecognitionVi();
         if (typeof window !== 'undefined') {
-          window.__aoedePlayedChunksCount = Number(window.__aoedePlayedChunksCount || 0) + 1;
-          window.__lastPlayedAoedeAudio = {
+          const rec = {
             voice: 'Aoede',
+            model: (meta && meta.audio_model) ? String(meta.audio_model) : 'gemini-3.8-live',
+            source: (meta && meta.audio_source) ? String(meta.audio_source) : 'gemini_live_aoede',
             sampleRate: 24000,
             bytes: evenLen,
             text: String(fallbackText || ''),
             ts: Date.now(),
           };
+          window.__aoedePlayedChunksCount = Number(window.__aoedePlayedChunksCount || 0) + 1;
+          window.__lastPlayedAoedeAudio = rec;
+          if (!Array.isArray(window.__aoedePlaybackHistory)) window.__aoedePlaybackHistory = [];
+          window.__aoedePlaybackHistory.push(rec);
+          if (window.__aoedePlaybackHistory.length > 50) window.__aoedePlaybackHistory.shift();
         }
         return true;
       } catch (_) {
@@ -2945,23 +2961,24 @@
       }
     }
 
-    function playMobilePcm24kOrSpeakVi(pcm24kB64, fallbackText) {
+    function playMobilePcm24kOrSpeakVi(pcm24kB64, fallbackText, meta = null) {
       const ttsToggle = document.getElementById('ttsSpeakToggle');
       if (ttsToggle && ttsToggle.checked === false) return;
-      if (pcm24kB64 && playMobilePcm24kChunk(pcm24kB64, fallbackText)) {
+      if (pcm24kB64 && playMobilePcm24kChunk(pcm24kB64, fallbackText, meta)) {
         return;
       }
       const cleanPhrase = String(fallbackText || '').trim();
       if (cleanPhrase && typeof fetch === 'function') {
         fetch('/api/voice/aoede_phrase', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phrase: cleanPhrase }),
         })
           .then((r) => (r && r.ok ? r.json() : null))
           .then((d) => {
-            if (d && d.pcm24k_b64) {
-              playMobilePcm24kChunk(d.pcm24k_b64, cleanPhrase);
+            if (d && d.pcm24k_b64 && isAllowedMobileAoedeMeta(d)) {
+              playMobilePcm24kChunk(d.pcm24k_b64, cleanPhrase, d);
             }
           })
           .catch(() => {});
@@ -3040,8 +3057,8 @@
             uiState = presentMobileVoiceMetaUi(res, meta, payload);
             return uiState.shouldSpeak;
           },
-          (pcm) => {
-            if (generation === mobilePlaybackGeneration) playMobilePcm24kChunk(pcm, uiState.spokenReply);
+          (pcm, evMeta) => {
+            if (generation === mobilePlaybackGeneration) playMobilePcm24kChunk(pcm, uiState.spokenReply, evMeta);
           }
         );
         addLog(uiState.saidText, 'voice', uiState.logStatus);
@@ -3049,7 +3066,7 @@
           handleMobileUnauthorized(uiState.spokenReply);
         }
         if (generation === mobilePlaybackGeneration && reqBody.play_audio && uiState.shouldSpeak) {
-          if (!streamed) playMobilePcm24kOrSpeakVi(data.pcm24k_b64, uiState.spokenReply);
+          if (!streamed) playMobilePcm24kOrSpeakVi(data.pcm24k_b64, uiState.spokenReply, data);
           finalizeMobileVoiceAudioTurn(null);
         }
         if (!uiState.isError && !data.snapshot && !data.silent) {
@@ -3337,7 +3354,7 @@
             publishMobileRealtimeSync(data.snapshot);
           }
           if (data.silent !== true && data.should_reply !== false) {
-            playMobilePcm24kOrSpeakVi(data.pcm24k_b64, confirmReply);
+            playMobilePcm24kOrSpeakVi(data.pcm24k_b64, confirmReply, data);
           }
           addLog(text, 'voice', 'Chờ xác nhận');
           return data;
@@ -3352,7 +3369,7 @@
             publishMobileRealtimeSync(data.snapshot);
           }
           if (data.silent !== true && data.should_reply !== false) {
-            playMobilePcm24kOrSpeakVi(data.pcm24k_b64, infoReply);
+            playMobilePcm24kOrSpeakVi(data.pcm24k_b64, infoReply, data);
           }
           addLog(text, 'voice', data.kind === 'small_talk' ? 'Trò chuyện' : 'Cần làm rõ');
           return data;
@@ -3377,7 +3394,7 @@
           } else {
             showMobileActionError(errReply, false);
             if (data.silent !== true && data.should_reply !== false) {
-              playMobilePcm24kOrSpeakVi(data.pcm24k_b64, errReply);
+              playMobilePcm24kOrSpeakVi(data.pcm24k_b64, errReply, data);
             }
           }
           return Object.assign({ ok: false, _httpStatus: res.status, error: errReply }, data);
@@ -3391,7 +3408,7 @@
           publishMobileRealtimeSync(data.snapshot);
         }
         if (data.silent !== true && data.should_reply !== false) {
-          playMobilePcm24kOrSpeakVi(data.pcm24k_b64, reply);
+          playMobilePcm24kOrSpeakVi(data.pcm24k_b64, reply, data);
         }
         addLog(text, 'voice', 'Thành công');
         if (!data.snapshot) {
@@ -4174,7 +4191,7 @@
         }
         if (msg.type === 'audio_chunk' && msg.pcm24k_b64) {
           window._lastMobileGeminiAudioChunkTs = performance.now();
-          playMobilePcm24kChunk(msg.pcm24k_b64, '');
+          playMobilePcm24kChunk(msg.pcm24k_b64, '', msg);
         }
         if (msg.type === 'interrupted') {
           clearMobileAudioQueue();
