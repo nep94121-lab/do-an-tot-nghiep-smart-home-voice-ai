@@ -45,5 +45,5 @@
 ## Phần 3: Nạp Firmware, Triển Khai & Bàn Giao
 
 - [x] **Firmware ESP8266 & Nạp USB 1 lệnh (`hardware/flash_and_setup.ps1`):** Nạp qua USB và nhập Wi-Fi runtime lưu LittleFS `/wifi_config.json` (tuyệt đối không lưu mật khẩu vào mã nguồn), kèm chế độ an toàn ngoại tuyến Addendum A1–A4 (`main_door` khóa đóng, bơm tự ngắt 120s, còi tự tắt 30s). Xem [`docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md`](docs/huong_dan/CAI_DAT_WIFI_VA_NAP_USB.md).
-- [x] **Triển khai & Vận hành Production:** Máy chủ cổng `8088` + Tailscale Funnel HTTPS + Vercel redirect + quy trình backup SQLite WAL và `DEPLOY.lock`. Xem [`docs/huong_dan/VAN_HANH_VA_TRIEN_KHAI.md`](docs/huong_dan/VAN_HANH_VA_TRIEN_KHAI.md).
+- [x] **Triển khai & Vận hành Production (`DESKTOP-IAVBGCD`):** Máy chủ cổng `8088` (`SmartHomeServer_Permanent`) + kênh HTTPS công khai duy nhất Tailscale Funnel (`https://desktop-iavbgcd.tail3020d6.ts.net`, không còn dùng Vercel redirect) + quy trình backup SQLite WAL và `DEPLOY.lock`. Xem [`docs/huong_dan/VAN_HANH_VA_TRIEN_KHAI.md`](docs/huong_dan/VAN_HANH_VA_TRIEN_KHAI.md).
 - [x] **Bộ tài liệu kỹ thuật & Công nghệ phiên bản thực đo:** Xem [`docs/kien_truc/CONG_NGHE_VA_PHIEN_BAN.md`](docs/kien_truc/CONG_NGHE_VA_PHIEN_BAN.md) và [`README.md`](README.md).

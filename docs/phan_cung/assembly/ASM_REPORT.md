@@ -1,5 +1,7 @@
 STATUS: ALL_DONE
 
+> **Ghi chú chuyển máy (`DESKTOP-IAVBGCD`, user `Dell`):** Đây là báo cáo lưu trữ từ vòng build KiCad trên máy `LENOVO` cũ (`agyhwasm1_20261121`). Các đường dẫn `C:\Users\LENOVO\...` dưới đây là vết chạy lịch sử và không còn tồn tại trên máy mới.
+
 # Smart Home Voice AI — KiCad 10 Full-System 3D Assembly Report (`agyhwasm1_20261121`)
 
 ## 1. Summary & Goal

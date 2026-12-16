@@ -5,16 +5,16 @@ description: Quy trình Xây dựng, Đóng gói, Kiểm thử Liên tầng, Vá
 
 # ⚙️ Quy Trình AI DevOps, Đóng Gói & CI/CD Chuyên Nghiệp (`Made-With-ML` × `SWE-agent` × `Archify`)
 
-> **Nguồn gốc 3 kho mã nguồn chuẩn quốc tế đã tải về máy (`docs/tai_lieu_tham_khao/`):**
-> 1. **[`GokuMohandas/Made-With-ML`](file:///c:/Users/LENOVO/Desktop/đồ%20án%20tốt%20nghiệp/docs/tai_lieu_tham_khao/Made-With-ML/README.md) (`38,000+ ⭐ GitHub`)**: Chuẩn công nghiệp số 1 thế giới về Production AI / MLOps (Pre-commit hygiene, Docker hóa đóng gói sản phẩm, GitHub Actions CI/CD, kiểm thử dữ liệu & mô hình).
-> 2. **[`SWE-agent/SWE-agent`](file:///c:/Users/LENOVO/Desktop/đồ%20án%20tốt%20nghiệp/docs/tai_lieu_tham_khao/SWE-agent/README.md) (`18,000+ ⭐ GitHub` — Princeton NLP)**: Chuẩn số 1 thế giới về Quy trình Vá lỗi Tự động cho AI (**Reproduce Bug $\rightarrow$ Isolate Blast Radius $\rightarrow$ Minimal Patch $\rightarrow$ Regression Gate**).
-> 3. **[`tt-a1i/archify`](file:///c:/Users/LENOVO/Desktop/đồ%20án%20tốt%20nghiệp/docs/tai_lieu_tham_khao/archify/CONTRIBUTING.md) (`130K+ installs`)**: Cơ chế phân loại phạm vi ảnh hưởng tự động (`ci-scope`), đánh giá giá trị bài test (`test-value`), tinh giản mã nguồn (`simplify-codebase`), và đóng gói `.zip` kèm biên lai chữ ký `SHA-256` (`release-receipt.json`).
+> **Nguồn gốc 3 kho mã nguồn chuẩn quốc tế (lịch sử từ `docs/tai_lieu_tham_khao/`, lưu ý thư mục `docs/tai_lieu_tham_khao/` không còn trên máy mới `DESKTOP-IAVBGCD`):**
+> 1. **`GokuMohandas/Made-With-ML` (`38,000+ ⭐ GitHub`)**: Chuẩn công nghiệp số 1 thế giới về Production AI / MLOps (Pre-commit hygiene, Docker hóa đóng gói sản phẩm, GitHub Actions CI/CD, kiểm thử dữ liệu & mô hình).
+> 2. **`SWE-agent/SWE-agent` (`18,000+ ⭐ GitHub` — Princeton NLP)**: Chuẩn số 1 thế giới về Quy trình Vá lỗi Tự động cho AI (**Reproduce Bug $\rightarrow$ Isolate Blast Radius $\rightarrow$ Minimal Patch $\rightarrow$ Regression Gate**).
+> 3. **`tt-a1i/archify` (`130K+ installs`)**: Cơ chế phân loại phạm vi ảnh hưởng tự động (`ci-scope`), đánh giá giá trị bài test (`test-value`), tinh giản mã nguồn (`simplify-codebase`), và đóng gói `.zip` kèm biên lai chữ ký `SHA-256` (`release-receipt.json`).
 
 ---
 
 ## 1. Quy Trình 5 Bước Bắt Buộc Khi Sửa Lỗi / Nâng Cấp Tính Năng (Chuẩn `SWE-agent` + `Archify`)
 
-Mọi thay đổi mã nguồn hoặc bản vá lỗi (Hotfix / Patch) trong đồ án bắt buộc đi qua 5 cổng tự động do [`scripts/devops_pipeline.py`](file:///c:/Users/LENOVO/Desktop/đồ%20án%20tốt%20nghiệp/scripts/devops_pipeline.py) điều phối:
+Mọi thay đổi mã nguồn hoặc bản vá lỗi (Hotfix / Patch) trong đồ án bắt buộc đi qua 5 cổng tự động do [`scripts/devops_pipeline.py`](scripts/devops_pipeline.py) điều phối:
 
 ```mermaid
 flowchart LR

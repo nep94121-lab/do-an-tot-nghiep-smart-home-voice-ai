@@ -10,8 +10,9 @@ Generic, deterministic, re-runnable KiCad 10 full-system hardware assembly proje
 ## Single-Command Regeneration
 
 ### Regenerate from the default 100x80 mm 1-Layer DIY Hub PCB
+*(Yêu cầu Python đi kèm KiCad 10; KiCad hiện chưa cài sẵn trên `DESKTOP-IAVBGCD`.)*
 ```powershell
-& "C:\Users\LENOVO\AppData\Local\Programs\KiCad\10.0\bin\python.exe" `
+& "<KICAD_10_BIN>\python.exe" `
     hardware/kicad/smarthome_assembly/build_assembly.py
 ```
 
@@ -19,7 +20,7 @@ Generic, deterministic, re-runnable KiCad 10 full-system hardware assembly proje
 All board dimensions, connector coordinates (`J1..J15`, `U1`, `U2`), edge assignments, module placements, NodeMCU seating, wire endpoints, and banner text (`SMARTHOME HUB ASSEMBLY (<W>X<H> MM)`) are computed **dynamically** via KiCad 10 `pcbnew` — zero hardcoded board dimensions or fixed pad coordinates:
 
 ```powershell
-& "C:\Users\LENOVO\AppData\Local\Programs\KiCad\10.0\bin\python.exe" `
+& "<KICAD_10_BIN>\python.exe" `
     hardware/kicad/smarthome_assembly/build_assembly.py `
     --hub-pcb path/to/redesigned_100x80_hub.kicad_pcb `
     --out-dir hardware/kicad/smarthome_assembly
@@ -27,7 +28,7 @@ All board dimensions, connector coordinates (`J1..J15`, `U1`, `U2`), edge assign
 
 ### Regenerate + Render 3D Views (`top`, `iso`, `closeup`)
 ```powershell
-& "C:\Users\LENOVO\AppData\Local\Programs\KiCad\10.0\bin\python.exe" `
+& "<KICAD_10_BIN>\python.exe" `
     hardware/kicad/smarthome_assembly/build_assembly.py `
     --render-dir path/to/renders `
     --render-width 1920 --render-height 1080

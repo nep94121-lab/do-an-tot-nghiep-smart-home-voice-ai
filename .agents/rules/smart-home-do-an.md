@@ -1,21 +1,21 @@
 # 🛡️ QUY TẮC RIÊNG CỦA DỰ ÁN: ĐỒ ÁN TỐT NGHIỆP SMART HOME VOICE AI (PROJECT-ONLY WORKSPACE RULE)
 
-> **Phạm vi hiệu lực:** Rule này nằm tại [`.agents/rules/smart-home-do-an.md`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/.agents/rules/smart-home-do-an.md), **chỉ áp dụng riêng cho dự án `c:\Users\LENOVO\Desktop\đồ án tốt nghiệp`** (tuyệt đối không ghi vào Global Rules của Antigravity). Mỗi khi có yêu cầu sửa lỗi hoặc phát triển tính năng mới trong dự án này, Agent bắt buộc lôi Rule này và bộ [`.specify/`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/.specify/memory/constitution.md) ra thực thi.
+> **Phạm vi hiệu lực:** Rule này nằm tại [`.agents/rules/smart-home-do-an.md`](.agents/rules/smart-home-do-an.md), **chỉ áp dụng riêng cho repo Smart Home Voice AI (`C:\Users\Dell\datn-ws` trên máy `DESKTOP-IAVBGCD`)** (tuyệt đối không ghi vào Global Rules của Antigravity). Mỗi khi có yêu cầu sửa lỗi hoặc phát triển tính năng mới trong dự án này, Agent bắt buộc lôi Rule này và bộ [`.specify/`](.specify/memory/constitution.md) ra thực thi.
 
 ---
 
 ## 1. Quy Trình 9 Bước GitHub Spec Kit Chống Sửa Chắp Vá & Chồng Chéo
 Mọi yêu cầu sửa đổi hoặc nâng cấp sản phẩm phải đi theo lộ trình chuẩn Spec-Driven Development (`github/spec-kit`):
-1. **`constitution`** ([`.specify/memory/constitution.md`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/.specify/memory/constitution.md)): Kiểm tra 6 Điều bất biến của sản phẩm để biết những chức năng nào tuyệt đối không được làm hỏng.
-2. **`specify` & `clarify`** ([`specs/001-smart-home-voice-ai/spec.md`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/specs/001-smart-home-voice-ai/spec.md)): Xác định rõ đầu vào, đầu ra, câu thoại và hành vi kỳ vọng.
-3. **`plan`, `checklist` & `tasks`** ([`specs/001-smart-home-voice-ai/plan.md`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/specs/001-smart-home-voice-ai/plan.md)): Khoanh vùng chính xác phân hệ (**Slice A / B / C / D**) và lập danh sách đầu việc chi tiết trước khi chạm vào code.
+1. **`constitution`** ([`.specify/memory/constitution.md`](.specify/memory/constitution.md)): Kiểm tra 6 Điều bất biến của sản phẩm để biết những chức năng nào tuyệt đối không được làm hỏng.
+2. **`specify` & `clarify`** ([`specs/001-smart-home-voice-ai/spec.md`](specs/001-smart-home-voice-ai/spec.md)): Xác định rõ đầu vào, đầu ra, câu thoại và hành vi kỳ vọng.
+3. **`plan`, `checklist` & `tasks`** ([`specs/001-smart-home-voice-ai/plan.md`](specs/001-smart-home-voice-ai/plan.md)): Khoanh vùng chính xác phân hệ (**Slice A / B / C / D**) và lập danh sách đầu việc chi tiết trước khi chạm vào code.
 4. **`analyze`**: Chạy `python -X utf8 scripts/code_graph_guard.py --impact <tên_hàm_hoặc_api>` để kiểm tra bán kính ảnh hưởng chéo.
 5. **`implement` & `converge`**: Sửa code đúng ranh giới Slice và chạy kiểm toán hội tụ `python -X utf8 scripts/speckit_converge.py`.
 
 ---
 
 ## 2. Ma Trận Đánh Giá Khi Nào Cần Dùng Lệnh Team (`Subagent Team` / `/teamwork`)
-Trước khi bắt tay vào sửa, Agent phải đánh giá độ phức tạp theo 4 phân hệ (**Slice A..D**) trong [`plan.md`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/specs/001-smart-home-voice-ai/plan.md):
+Trước khi bắt tay vào sửa, Agent phải đánh giá độ phức tạp theo 4 phân hệ (**Slice A..D**) trong [`plan.md`](specs/001-smart-home-voice-ai/plan.md):
 
 | Quy mô thay đổi | Dấu hiệu nhận biết | Quyết định điều phối |
 | :--- | :--- | :--- |

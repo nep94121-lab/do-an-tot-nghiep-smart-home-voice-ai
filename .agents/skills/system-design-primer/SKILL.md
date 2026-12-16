@@ -5,11 +5,11 @@ description: Chuẩn kiến trúc System Design Primer (300k+ stars GitHub) dàn
 
 # 🏗️ SKILL (WORKSPACE-ONLY): System Design Primer (`system-design-primer`)
 
-> **Phạm vi:** Chỉ áp dụng trong thư mục dự án `c:\Users\LENOVO\Desktop\đồ án tốt nghiệp` (nằm tại `.agents/skills/system-design-primer/SKILL.md`).
+> **Phạm vi:** Chỉ áp dụng trong repo Smart Home Voice AI (`C:\Users\Dell\datn-ws` trên máy `DESKTOP-IAVBGCD`, nằm tại `.agents/skills/system-design-primer/SKILL.md`).
 
-Tài liệu gốc đã được tải sẵn tại thư mục dự án:
-- **Bản đầy đủ (`README.md`):** [`docs/tai_lieu_tham_khao/system-design-primer/README.md`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/docs/tai_lieu_tham_khao/system-design-primer/README.md)
-- **Bản áp dụng trực tiếp vào đồ án:** [`kenh_do_an_thay_duyet/01_SYSTEM_DESIGN_PRIMER_TRONG_DO_AN.md`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/kenh_do_an_thay_duyet/01_SYSTEM_DESIGN_PRIMER_TRONG_DO_AN.md)
+Tài liệu tham khảo gốc từ máy cũ *(lưu ý: `docs/tai_lieu_tham_khao/` và `kenh_do_an_thay_duyet/` không còn trên máy mới `DESKTOP-IAVBGCD`)*:
+- **Bản đầy đủ (`README.md`):** `docs/tai_lieu_tham_khao/system-design-primer/README.md` *(không còn trên máy mới)*
+- **Bản áp dụng trực tiếp vào đồ án:** `kenh_do_an_thay_duyet/01_SYSTEM_DESIGN_PRIMER_TRONG_DO_AN.md` *(không còn trên máy mới)*
 
 ---
 

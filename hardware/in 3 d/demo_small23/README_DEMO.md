@@ -1,6 +1,6 @@
 # DEMO MÔ HÌNH NHÀ SMART HOME THU NHỎ KHỐI ĐẶC (`SMALL23`)
 
-Bản sao tóm tắt tài liệu hướng dẫn trong repo (bộ file `.stl` / `.3mf` / `.step` / ảnh render đầy đủ xuất tại `C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_NHO_20261201\`).
+Bản sao tóm tắt tài liệu hướng dẫn trong repo (bộ file `.stl` / `.3mf` / `.step` / ảnh render đầy đủ nằm tại `C:\Users\Dell\Desktop\GOI_BAN_GIAO_DO_AN_20261214\04_IN_3D\DEMO_NHA_NHO_20261201\`; đường dẫn cũ `C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\...` không còn trên máy mới).
 
 ## 1. Tóm tắt so sánh (Bản gốc LEGO21 vs DEMO SMALL23)
 
@@ -18,18 +18,18 @@ Bản sao tóm tắt tài liệu hướng dẫn trong repo (bộ file `.stl` / `
 ## 2. Tái tạo lại bộ file DEMO từ repo
 
 ```powershell
-# 1. Build 44 chi tiết khối đặc 3.0 mm (FreeCAD 1.1)
-& "C:\Users\LENOVO\AppData\Local\Programs\FreeCAD 1.1\bin\freecadcmd.exe" "hardware\in 3 d\scripts\build_small_demo.py" -- --out-dir "C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_NHO_20261201"
+# 1. Build 44 chi tiết khối đặc 3.0 mm (FreeCAD 1.1; chưa cài sẵn trên DESKTOP-IAVBGCD)
+& "<FREECAD_BIN>\freecadcmd.exe" "hardware\in 3 d\scripts\build_small_demo.py" -- --out-dir "C:\Users\Dell\Desktop\GOI_BAN_GIAO_DO_AN_20261214\04_IN_3D\DEMO_NHA_NHO_20261201"
 
 # 2. Kiểm tra lắp ráp 3D + quét cửa SG90 0..92 deg + Fit Table + FEA-lite
-& "C:\Users\LENOVO\AppData\Local\Programs\FreeCAD 1.1\bin\freecadcmd.exe" "hardware\in 3 d\scripts\verify_small_demo.py" -- --out-dir "C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_NHO_20261201"
+& "<FREECAD_BIN>\freecadcmd.exe" "hardware\in 3 d\scripts\verify_small_demo.py" -- --out-dir "C:\Users\Dell\Desktop\GOI_BAN_GIAO_DO_AN_20261214\04_IN_3D\DEMO_NHA_NHO_20261201"
 
 # 3. Xếp 10 bàn 220x220 (.3mf/.stl) + kiểm tra watertight & PrusaSlicer CLI
-python "hardware\in 3 d\scripts\nest_and_verify_small_demo.py" --out-dir "C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_NHO_20261201"
+python "hardware\in 3 d\scripts\nest_and_verify_small_demo.py" --out-dir "C:\Users\Dell\Desktop\GOI_BAN_GIAO_DO_AN_20261214\04_IN_3D\DEMO_NHA_NHO_20261201"
 
-# 4. Render 8 ảnh <= 1500 px (Blender 5.2 + Python compose)
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python "hardware\in 3 d\scripts\render_small_demo.py" -- --mode blender --out-dir "C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_NHO_20261201"
-python "hardware\in 3 d\scripts\render_small_demo.py" --mode compose --out-dir "C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_NHO_20261201"
+# 4. Render 8 ảnh <= 1500 px (Blender 5.3 + Python compose)
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python "hardware\in 3 d\scripts\render_small_demo.py" -- --mode blender --out-dir "C:\Users\Dell\Desktop\GOI_BAN_GIAO_DO_AN_20261214\04_IN_3D\DEMO_NHA_NHO_20261201"
+python "hardware\in 3 d\scripts\render_small_demo.py" --mode compose --out-dir "C:\Users\Dell\Desktop\GOI_BAN_GIAO_DO_AN_20261214\04_IN_3D\DEMO_NHA_NHO_20261201"
 ```
 
-Xem bản đầy đủ danh sách 44 chi tiết, bố trí 16 module và bảng 10 bàn in tại `C:\Users\LENOVO\Desktop\DO_AN_SMART_HOME\DEMO_NHA_NHO_20261201\README_DEMO.md`.
+Xem bản đầy đủ danh sách 44 chi tiết, bố trí 16 module và bảng 10 bàn in tại `C:\Users\Dell\Desktop\GOI_BAN_GIAO_DO_AN_20261214\04_IN_3D\DEMO_NHA_NHO_20261201\README_DEMO.md`.

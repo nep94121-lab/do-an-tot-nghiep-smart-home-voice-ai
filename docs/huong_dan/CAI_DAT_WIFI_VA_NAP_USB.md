@@ -40,7 +40,7 @@ sequenceDiagram
 ## 2. Chuẩn Bị Phần Cứng, Driver & Môi Trường Trước Khi Cắm Mạch
 
 ### 2.1. Công cụ biên dịch trên máy Windows
-- **PlatformIO Core (`6.2.0`):** Cài sẵn tại `C:\Users\LENOVO\.local\bin\pio.exe` (tích hợp `tool-esptoolpy` và tự quản lý 4 thư viện trong [`firmware/esp8266_smarthome/platformio.ini`](../../firmware/esp8266_smarthome/platformio.ini): `PubSubClient`, `ArduinoJson`, `DHT sensor library`, `Adafruit Unified Sensor`).
+- **PlatformIO Core (`6.2.0`):** Cài trong `PATH` hoặc `%USERPROFILE%\.local\bin\pio.exe` *(lưu ý: `pio` chưa cài đặt sẵn trên máy mới `DESKTOP-IAVBGCD`; cần cài PlatformIO Core khi cần nạp mới qua USB)*, tích hợp `tool-esptoolpy` và tự quản lý 4 thư viện trong [`firmware/esp8266_smarthome/platformio.ini`](../../firmware/esp8266_smarthome/platformio.ini): `PubSubClient`, `ArduinoJson`, `DHT sensor library`, `Adafruit Unified Sensor`.
 - Script [`hardware/flash_and_setup.ps1`](../../hardware/flash_and_setup.ps1) tự tìm `pio` trên `PATH` hoặc các đường dẫn cài đặt mặc định — **không cần cài Arduino IDE hay `arduino-cli`**.
 
 ### 2.2. Kiểm tra phần cứng bắt buộc

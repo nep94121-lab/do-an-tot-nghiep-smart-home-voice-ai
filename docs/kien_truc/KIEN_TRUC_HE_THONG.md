@@ -1,6 +1,8 @@
-# Kiến Trúc Hệ Thống Chi Tiết — Smart Home Voice AI (`v3.8.0` / `v1.0`)
+# Kiến Trúc Hệ Thống Chi Tiết — Smart Home Voice AI (`v3.9.0` / APK `v1.1`)
 
-Tài liệu này mô tả chi tiết kiến trúc kỹ thuật của toàn bộ các phân hệ trong **Smart Home Voice AI**, giải thích cách từng thành phần vận hành độc lập và phối hợp với nhau từ trình duyệt Web / ứng dụng Android, máy chủ trung tâm FastAPI + SQLite WAL, trợ lý giọng nói AI tiếng Việt Gemini Live cho tới vi điều khiển phần cứng NodeMCU ESP8266 v2 Amica và mạch PCB Hub DIY v3.
+Tài liệu này mô tả chi tiết kiến trúc kỹ thuật của toàn bộ các phân hệ trong **Smart Home Voice AI**, giải thích cách từng thành phần vận hành độc lập và phối hợp với nhau từ trình duyệt Web / ứng dụng Android, máy chủ trung tâm FastAPI + SQLite WAL (vận hành trên `DESKTOP-IAVBGCD`, user `Dell`, scheduled task `SmartHomeServer_Permanent`), trợ lý giọng nói AI tiếng Việt Gemini Live cho tới vi điều khiển phần cứng NodeMCU ESP8266 v2 Amica và mạch PCB Hub DIY v3.1.
+
+> **Kênh truy cập công khai duy nhất:** `https://desktop-iavbgcd.tail3020d6.ts.net` (HTTPS qua Tailscale Funnel trỏ trực tiếp về `http://127.0.0.1:8088`). Chuyển hướng qua **Vercel không còn được sử dụng nữa** (`vercel.json` giữ nguyên trong repo, không deploy).
 
 ---
 
@@ -14,19 +16,17 @@ flowchart TB
         APK["Ứng dụng Android Gốc (app/)\n(Kotlin 2.3 + Jetpack Compose + Camera QR + Voice)"]
     end
 
-    subgraph EdgeNet["Tầng Truy Cập Công Khai HTTPS"]
-        VCL["Vercel Redirect (308)\ndo-an-tot-nghiep-smart-home-voice-a.vercel.app"]
-        TSF["Tailscale Funnel (HTTPS)\nlaptop-6i654f8c.tail3020d6.ts.net -> 127.0.0.1:8088"]
-        VCL --> TSF
+    subgraph EdgeNet["Tầng Truy Cập Công Khai HTTPS Duy Nhất"]
+        TSF["Tailscale Funnel (HTTPS · Duy nhất)\ndesktop-iavbgcd.tail3020d6.ts.net -> 127.0.0.1:8088"]
     end
 
-    subgraph Server["Máy Chủ Trung Tâm Backend (FastAPI 0.141 + Uvicorn 0.53 · Cổng 8088)"]
+    subgraph Server["Máy Chủ Trung Tâm Backend (FastAPI 0.168 + Uvicorn 0.56 · Cổng 8088 · SmartHomeServer_Permanent)"]
         API["REST API & Auth RBAC 3 Tầng\n(routes_auth, routes_devices, routes_automation, routes_guest, routes_qr, routes_logs)"]
         VOICE["Cầu Nối Giọng Nói AI (/ws)\n(Gemini Live gemini-3.8-live · Giọng Aoede · Echo Guard · Policy agyfix11)"]
         ENG["SmartHomeEngine & Automation Engine\n(Bể 1 Hẹn giờ/Lịch tuần · Bể 2 Luật IF-THEN-ELSE AND/OR & Lệnh tùy chỉnh)"]
         HUB["Realtime Hub\n(SSE /api/events & WebSocket Broadcast < 1s)"]
-        DB[("SQLite 3.53.2 WAL (25 bảng 3NF)\n+ aoede_audio_cache + audit_logs")]
-        MQTT["MQTT Bridge (paho-mqtt)\n8 topic smarthome/*"]
+        DB[("SQLite 3.54.1 WAL (25 bảng 3NF)\n+ aoede_audio_cache + audit_logs")]
+        MQTT["MQTT Bridge (paho-mqtt)\n7 topic smarthome/*"]
     end
 
     subgraph CloudAI["Dịch Vụ AI & Xác Thực Ngoài"]
@@ -66,14 +66,14 @@ flowchart TB
 ## 2. Phân Tích Chi Tiết Từng Phân Hệ
 
 ### 2.1. Máy chủ Backend FastAPI & Cơ sở dữ liệu SQLite WAL (`backend/`)
-- **Điểm vào chính (`backend/server.py`, API phiên bản `3.8.0`):** Khởi chạy trên `uvicorn`, phục vụ đồng thời nhóm API REST, luồng đồng bộ thời gian thực `SSE` (`GET /api/events`), WebSocket giọng nói hai chiều (`/ws`) và các trang giao diện tĩnh (`/`, `/app`, `/automation`, `/auth`, `/logs`, `/wokwi`, `/login`, `/register`, `/guest`, `/architecture`, `/archify`).
+- **Điểm vào chính (`backend/server.py`, API phiên bản `3.9.0`):** Khởi chạy qua scheduled task `SmartHomeServer_Permanent` (`uvicorn backend.server:app`, cổng `8088`), phục vụ đồng thời nhóm API REST, luồng đồng bộ thời gian thực `SSE` (`GET /api/events`), WebSocket giọng nói hai chiều (`/ws`) và các trang giao diện tĩnh (`/`, `/app`, `/automation`, `/auth`, `/logs`, `/wokwi`, `/login`, `/register`, `/guest`, `/huong-dan-lap`, `/architecture`, `/archify`).
 - **Phân tách Router theo nghiệp vụ (`backend/api/`):**
   - `routes_auth.py`: Đăng nhập email + mật khẩu + OTP Gmail, tạo/thu hồi phiên (`HttpOnly` cookie `sh_session_token` hoặc header `X-Session-Token`), thiết bị tin cậy (`sh_trusted_device`), đặt lại mật khẩu qua OTP, cấp vé WebSocket `/api/auth/ws_ticket`.
   - `routes_devices.py`: Điều khiển 6 thiết bị (`POST /api/device`, `/api/devices/{device_id}/control`), nhận telemetry cảm biến (`/api/dht11`, `/api/soil_moisture`, `/api/ky037`), nhịp tim mạch (`/api/hardware/heartbeat`), đồng bộ ngược sau ngoại tuyến (`/api/hardware/resync`), luồng `SSE` (`/api/events`).
   - `routes_automation.py`: Quản lý Bể 1 (hẹn giờ đếm ngược `GET /api/timers`, lịch lặp tuần `/api/schedules`) và Bể 2 (luật liên động `/api/rules`, luật tổ hợp đa cảm biến `AND`/`OR` `/api/compound_rules`, lệnh tùy chỉnh `/api/scenes`, xác nhận hành động đang chờ `/api/automation/confirm`).
   - `routes_guest.py` & `routes_qr.py`: Quản lý mã mời QR dùng một lần do Chủ nhà Cấp 1 phát hành (bảo vệ bằng mã PIN 4 chữ số băm `PBKDF2-SHA256`), đổi mã `POST /api/guest/redeem`, thu hồi tức thì.
   - `routes_logs.py`: Nhật ký kiểm toán hệ thống (`/api/logs/dashboard`), truy vấn chỉ đọc SQLite (`/api/sqlite/overview`), tri thức RAG (`/api/kb_upsert`) — chỉ dành cho Chủ nhà Cấp 1.
-- **Lưu trữ bền vững SQLite 3 (`3.53.2`, chế độ `WAL`):**
+- **Lưu trữ bền vững SQLite 3 (`3.54.1`, chế độ `WAL`):**
   - Bật `PRAGMA journal_mode = WAL`, `PRAGMA foreign_keys = ON`, `PRAGMA synchronous = NORMAL` giúp đọc/ghi đồng thời không khóa luồng `SSE`/WebSocket.
   - Gồm **25 bảng chuẩn hóa 3NF** (chi tiết xem [`DATABASE_SCHEMA_ERD.md`](DATABASE_SCHEMA_ERD.md)): danh tính & phiên (`roles`, `users`, `sessions`, `invites`, `otp_challenges`, `trusted_devices`, `owner_pin_security`), trạng thái thiết bị (`devices`, `device_state`, `system_state_meta`), hai bể tự động hóa cách ly theo `owner_user_id` (`timers_pool`, `schedules`, `automation_rules`, `custom_commands`, `pending_confirmations`, `rules_pool`), bộ đệm âm thanh giọng đọc `aoede_audio_cache`, tri thức `knowledge_rag` và nhật ký `audit_logs`.
 

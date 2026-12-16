@@ -2,6 +2,8 @@ STATUS: ALL_DONE
 
 # Smart Home Parametric Acrylic (Mica) House — MICA2 Report (`agyhwmica2_20261121`)
 
+> **Ghi chú chuyển máy (`DESKTOP-IAVBGCD`, user `Dell`):** Các đường dẫn `C:\Users\LENOVO\...` bên dưới là nhật ký lịch sử của vòng thiết kế `agyhwmica2_20261121` trên máy cũ (không còn tồn tại trên `DESKTOP-IAVBGCD`).
+
 ## 1. Goal & Summary (Old MICA1 vs New MICA2)
 
 **Goal.** Enlarge and redesign the parametric FreeCAD acrylic (mica) Smart Home house (`hardware/freecad/mica/smarthome_mica_house.FCStd`) so hand cutting and hand drilling are forgiving, with a dedicated mounting plate for the redesigned `100.0 × 80.0 mm` Hub PCB (`90.0 × 70.0 mm` M3 hole pattern, `Ø3.4 mm` holes, `>= 10 mm` free margin), generous `>= 15.0 mm` internal wiring gaps across all 14 off-board modules, `+0.5 mm` datasheet hole/cutout clearances, `>= 3.0 mm` minimum hole diameter (documenting only physical datasheet exceptions), `0.25 mm` (`0.20–0.30 mm`) tab-slot clearance, `>= 14.0 mm` tabs (`>= 12.0 mm`), and single-cell `2 / 3 / 5 mm` thickness recompute.

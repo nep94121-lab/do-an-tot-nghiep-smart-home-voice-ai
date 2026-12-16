@@ -5,7 +5,7 @@ description: Hệ thống Quản trị Ngữ cảnh (RepoMap PageRank) và Phân
 
 # 🛡️ SKILL (WORKSPACE-ONLY): QUẢN TRỊ NGỮ CẢNH & CHỐNG LỖI DÂY CHUYỀN (`codebase-context-guard`)
 
-> **Phạm vi:** Chỉ áp dụng trong thư mục dự án `c:\Users\LENOVO\Desktop\đồ án tốt nghiệp` (nằm tại `.agents/skills/codebase-context-guard/SKILL.md`).
+> **Phạm vi:** Chỉ áp dụng trong repo Smart Home Voice AI (`C:\Users\Dell\datn-ws` trên máy `DESKTOP-IAVBGCD`, nằm tại `.agents/skills/codebase-context-guard/SKILL.md`).
 
 Skill này kết hợp 3 kiến trúc tốt nhất thế giới cho AI Coding Agent trên dự án lớn:
 1. **Aider RepoMap (`PageRank` + `#Lstart-Lend` Symbol Index):** Đọc bản đồ khung xương trước, chỉ đọc đúng dòng của hàm cần sửa (tiết kiệm 90% Context Window).
@@ -18,7 +18,7 @@ Skill này kết hợp 3 kiến trúc tốt nhất thế giới cho AI Coding Ag
 
 ### Bước 1 — TRƯỚC KHI ĐỌC CODE (Chống tràn cửa sổ ngữ cảnh)
 - **Khi nào dùng:** Ngay khi bắt đầu tìm hiểu hoặc định vị 1 tính năng trong dự án.
-- **Ở đâu:** Đọc file [`docs/kien_truc/REPO_MAP.md`](file:///c:/Users/LENOVO/Desktop/%C4%91%E1%BB%93%20%C3%A1n%20t%E1%BB%91t%20nghi%E1%BB%87p/docs/kien_truc/REPO_MAP.md).
+- **Ở đâu:** Đọc file [`docs/kien_truc/REPO_MAP.md`](docs/kien_truc/REPO_MAP.md).
 - **Quy tắc:** Lấy chính xác `StartLine` và `EndLine` từ `REPO_MAP.md` rồi mới gọi `read_file(Path=..., StartLine=..., EndLine=...)`. **Tuyệt đối không** đọc tràn lan cả file dài hàng nghìn dòng.
 
 ### Bước 2 — TRƯỚC KHI SỬA BẤT KỲ HÀM, TOPIC MQTT HOẶC API NÀO (Chống "Sửa A hỏng B")

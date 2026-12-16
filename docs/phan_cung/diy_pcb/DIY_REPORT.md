@@ -4,6 +4,8 @@ STATUS: ALL_DONE
 
 # SmartHome Hub DIY Single-Layer PCB Redesign Report (`agyhwdiy2_20261121` — Archive + v3 On-Board `C8/C9`)
 
+> **Ghi chú chuyển máy (`DESKTOP-IAVBGCD`, user `Dell`):** Các đường dẫn `C:\Users\LENOVO\...` bên dưới là nhật ký lịch sử của vòng thiết kế `agyhwdiy2_20261121` trên máy cũ (không còn tồn tại trên `DESKTOP-IAVBGCD`; Python hiện hành trên máy mới là `C:\ProgramData\miniconda3\python.exe`).
+
 - **Branch / Worktree**: `hwdiy-20261121` (`C:\Users\LENOVO\datn-wt\hwdiy`, branched from `master` @ `131bdc2`)
 - **Run Directory**: `C:\Users\LENOVO\datn-wt\agyhwdiy2_20261121`
 - **Design & Deliverables Commit**: `a83b9ac` (`a83b9ac8090f0fcf65b0303786e28b86706cf831`)

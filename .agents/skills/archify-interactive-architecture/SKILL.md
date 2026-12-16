@@ -5,7 +5,7 @@ description: Hệ thống Tạo Sơ Đồ Kiến Trúc Tương Tác & Trang Gi�
 
 # 🗺️ Kỹ Năng Trực Quan Hóa Kiến Trúc Tương Tác (Archify Engine v3.2.0)
 
-> **Nguồn gốc tích hợp:** Kho mã nguồn chính thức [`tt-a1i/archify`](https://github.com/tt-a1i/archify) (đã tải về máy tại [`docs/tai_lieu_tham_khao/archify/`](file:///c:/Users/LENOVO/Desktop/đồ%20án%20tốt%20nghiệp/docs/tai_lieu_tham_khao/archify/README.md)).
+> **Nguồn gốc tích hợp:** Kho mã nguồn chính thức [`tt-a1i/archify`](https://github.com/tt-a1i/archify) *(từng lưu tại `docs/tai_lieu_tham_khao/archify/`, hiện không còn trên máy mới `DESKTOP-IAVBGCD`)*.
 
 ## 1. Mục Đích & Giá Trị Trong Đồ Án Smart Home Voice AI
 Thay vì chỉ vẽ hình ảnh tĩnh không thể tương tác, `Archify` biến toàn bộ kiến trúc **Smart Home Voice AI** và **Quy trình CI/CD DevOps** thành các **trang HTML tương tác độc lập (Standalone Interactive HTML)**:

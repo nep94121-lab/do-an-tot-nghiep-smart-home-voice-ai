@@ -167,8 +167,8 @@ Thực hiện theo đúng **8 bước** dưới đây (chỉ cần tay ép nhẹ
 python "hardware/in 3 d/scripts/print_domain.py"
 python "hardware/in 3 d/scripts/build_all_v2.py"
 
-# 2. Kiểm định lắp ráp ảo 3D BRep (0 va chạm), bảng lắp khít 16/16 & độ bền FEA-lite
-& "C:\Users\LENOVO\AppData\Local\Programs\FreeCAD 1.1\bin\freecadcmd.exe" "hardware/in 3 d/scripts/verify_assembly_fit.py"
+# 2. Kiểm định lắp ráp ảo 3D BRep (0 va chạm), bảng lắp khít 16/16 & độ bền FEA-lite (yêu cầu đã cài FreeCAD 1.1; chưa cài sẵn trên DESKTOP-IAVBGCD)
+& "<FREECAD_BIN>\freecadcmd.exe" "hardware/in 3 d/scripts/verify_assembly_fit.py"
 python "hardware/in 3 d/scripts/check_strength_hw14.py"
 
 # 3. Xếp bàn in 2D MaxRects -> 16 bàn plates/PLATEnn_*.3mf (nhúng sẵn Slic3r_PE.config + Slic3r_PE_model.config)
@@ -179,7 +179,7 @@ python "hardware/in 3 d/scripts/verify_plates_v2.py" --workers 2
 
 # 5. Xuất bản vẽ kỹ thuật (PNG + PDF), ảnh xem trước 3D / bàn in / G-code, manifest & kiểm toán Gate G5
 python "hardware/in 3 d/scripts/export_drawings_v2.py"
-& "C:\Users\LENOVO\AppData\Local\Programs\FreeCAD 1.1\bin\freecadcmd.exe" "hardware/in 3 d/scripts/render_previews_v2.py" -- --clean --mode freecad
+& "<FREECAD_BIN>\freecadcmd.exe" "hardware/in 3 d/scripts/render_previews_v2.py" -- --clean --mode freecad
 python "hardware/in 3 d/scripts/render_previews_v2.py" --mode python
 python "hardware/in 3 d/scripts/generate_manifest_and_readme_v2.py"
 ```
