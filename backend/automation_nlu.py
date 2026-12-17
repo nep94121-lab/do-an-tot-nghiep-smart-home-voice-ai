@@ -3176,8 +3176,9 @@ def _parse_custom_command_create_or_edit(
         r"câu|ngữ\s+cảnh|kịch\s+bản|scene|chế\s+độ|bí\s+danh|phím\s+tắt(?:\s+giọng\s+nói)?)"
         r"(?:\s+mới|\s+moi)?\s+"
         r"(?:(?:gọi\s+là|có\s+tên(?:\s+là)?|tên(?:\s+là)?)\s+)?"
-        r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s+"
-        r"(?:(?:,\s*)?nội\s+dung\s+là|cho\s+thao\s+tác|thành\s+lệnh|để|là|gồm|bao\s+gồm|sẽ|thành|như\s+sau|:|=|->)\s+(.+)$",
+        r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))"
+        r"(?:\s*(?::|=|->)\s*|(?:\s*,\s*|\s+)nội\s+dung\s+là\s+|\s+(?:cho\s+thao\s+tác|thành\s+lệnh|để|là|gồm|bao\s+gồm|sẽ|thành|thì|như\s+sau)\s+)"
+        r"(.+)$",
         raw_s,
         flags=re.IGNORECASE,
     )
@@ -3190,8 +3191,9 @@ def _parse_custom_command_create_or_edit(
             r"cau|ngu\s+canh|kich\s+ban|scene|che\s+do|bi\s+danh|phim\s+tat(?:\s+giong\s+noi)?)"
             r"(?:\s+moi)?\s+"
             r"(?:(?:goi\s+la|co\s+ten(?:\s+la)?|ten(?:\s+la)?)\s+)?"
-            r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))\s+"
-            r"(?:(?:,\s*)?noi\s+dung\s+la|cho\s+thao\s+tac|thanh\s+lenh|de|la|gom|bao\s+gom|se|thanh|nhu\s+sau|:|=|->)\s+(.+)$",
+            r"(?:'([^']+)'|\"([^\"]+)\"|“([^”]+)”|‘([^’]+)’|(.+?))"
+            r"(?:\s*(?::|=|->)\s*|(?:\s*,\s*|\s+)noi\s+dung\s+la\s+|\s+(?:cho\s+thao\s+tac|thanh\s+lenh|de|la|gom|bao\s+gom|se|thanh|thi|nhu\s+sau)\s+)"
+            r"(.+)$",
             strip_accents(raw_s),
             flags=re.IGNORECASE,
         )
@@ -3206,6 +3208,13 @@ def _parse_custom_command_create_or_edit(
         )
         if quoted_phrase:
             phrase = quoted_phrase.strip(" '\"“”‘’.,:")
+            phrase = re.sub(
+                r"^(?:dạy|day)(?:\s+(?:tôi|mình|em|anh|chị|bạn|toi|minh|em|anh|chi|ban))?"
+                r"(?:\s+(?:khẩu\s+lệnh|câu\s+lệnh|lệnh|câu|khau\s+lenh|cau\s+lenh|lenh|cau))?\s+",
+                "",
+                phrase,
+                flags=re.IGNORECASE,
+            ).strip(" '\"“”‘’.,:")
         else:
             phrase = _clean_custom_phrase(m_strict.group(6) or "")
         steps_text = (m_strict.group(7) or "").strip()

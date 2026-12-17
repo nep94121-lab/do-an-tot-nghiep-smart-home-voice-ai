@@ -949,6 +949,49 @@ _DIRECT_DEVICE_PATTERNS: tuple[tuple[str, str], ...] = (
 )
 
 
+def has_whole_house_all_devices_quantifier_vi(text: str) -> bool:
+    """Return True if text contains a whole-house quantifier without referring only to lights ('đèn'/'den')."""
+    clean = " ".join(re.sub(r"[^a-z0-9\s]+", " ", strip_vi_accents(str(text or "").lower())).split())
+    if not clean:
+        return False
+    return bool(
+        re.search(r"\b(?:tat\s+ca|toan\s+bo|het|moi\s+thu|moi\s+thiet\s+bi)\b", clean)
+        and not re.search(r"\bden\b", clean)
+    )
+
+
+def _is_bare_all_devices_clause(
+    norm_clause: str,
+    raw_clause: str | None,
+    has_diac: bool,
+) -> bool:
+    """Return True only when a clause has an explicit ON/OFF verb + whole-house quantifier and no unknown noun tokens."""
+    if has_diac and raw_clause is not None:
+        text = " ".join(re.sub(r"[^a-zA-ZÀ-ỹ0-9\s]+", " ", raw_clause.lower()).split())
+        verb_re = r"\b(?:tắt|bật|mở|đóng|ngắt|cúp|dừng|ngừng|ngưng)\b"
+        quant_re = r"\b(?:tất\s+cả|toàn\s+bộ|hết|mọi\s+thứ)\b"
+        filler_re = (
+            r"\b(?:trong\s+nhà|làm\s+ơn|đi|lại|lên|xuống|ra|luôn|ngay|"
+            r"giúp|giùm|dùm|hộ|cho|tôi|mình|anh|chị|em|bạn|nhé|nha|ạ|nào|cái|nhà|hãy|với)\b"
+        )
+    else:
+        text = " ".join(norm_clause.lower().split())
+        verb_re = r"\b(?:tat|bat|mo|dong|ngat|cup|dung|ngung)\b"
+        quant_re = r"\b(?:tat\s+ca|toan\s+bo|het|moi\s+thu)\b"
+        filler_re = (
+            r"\b(?:trong\s+nha|lam\s+on|di|lai|len|xuong|ra|luon|ngay|"
+            r"giup|gium|dum|ho|cho|toi|minh|anh|chi|em|ban|nhe|nha|a|nao|cai|nha|hay|voi)\b"
+        )
+    if not text or not re.search(quant_re, text):
+        return False
+    after_quant = re.sub(quant_re, " ", text)
+    if not re.search(verb_re, after_quant):
+        return False
+    rem = re.sub(verb_re, " ", after_quant)
+    rem = re.sub(filler_re, " ", rem)
+    return not rem.strip()
+
+
 def _extract_clause_device(
     norm_clause: str,
     *,
@@ -1006,6 +1049,8 @@ def _extract_clause_device(
                 return "alarm_siren"
             if not bad_loa and " loa " in raw_padded:
                 return "speaker_amp"
+            if raw_clean in ("tất cả", "toàn bộ", "mọi thứ") or _is_bare_all_devices_clause(norm_clause, raw_clean, True):
+                return "all_devices"
             return None
 
     padded = f" {norm_clause} "
@@ -1029,6 +1074,8 @@ def _extract_clause_device(
         return "speaker_amp"
     if " coi " in padded and not re.search(r"\b(?:len|cai|di|phat|chau|ba|ong|xem)\s+coi\b", norm_clause):
         return "alarm_siren"
+    if norm_clause in ("tat ca", "toan bo", "moi thu") or _is_bare_all_devices_clause(norm_clause, raw_clause, False):
+        return "all_devices"
     return None
 
 
@@ -1197,10 +1244,7 @@ def _expand_direct_target(dev_id: str, action: str) -> list[dict[str, str]]:
             return [
                 {"device_id": "living_room_light", "action": "turn_on"},
                 {"device_id": "bedroom_light", "action": "turn_on"},
-                {"device_id": "garden_pump", "action": "turn_on"},
-                {"device_id": "alarm_siren", "action": "turn_on"},
                 {"device_id": "speaker_amp", "action": "turn_on"},
-                {"device_id": "main_door", "action": "open"},
             ]
         return [
             {"device_id": "living_room_light", "action": "turn_off"},
@@ -1513,6 +1557,8 @@ def _build_registry_canonical_commands() -> tuple[tuple[str, str, str, str, str,
         rows.append(("tat tat ca den", "off", "all_lights", "turn_off"))
     if len(DEFAULT_DEVICES) > 1:
         rows.append(("tat tat ca thiet bi", "off", "all_devices", "turn_off"))
+        rows.append(("tat tat ca", "off", "all_devices", "turn_off"))
+        rows.append(("tat het", "off", "all_devices", "turn_off"))
     return tuple(
         (phrase, pol, dev, act, _vi_phonetic_skeleton(phrase), len(phrase.split()))
         for phrase, pol, dev, act in rows

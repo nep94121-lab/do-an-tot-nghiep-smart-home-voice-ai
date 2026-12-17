@@ -374,6 +374,7 @@ async def execute_session_voice_intents(
         ensure_vietnamese_reply,
         format_short_action_reply_vi,
         handle_sensor_or_status_query_vi,
+        has_whole_house_all_devices_quantifier_vi,
         parse_direct_device_intents_vi,
     )
 
@@ -709,10 +710,18 @@ async def execute_session_voice_intents(
         }
         intent_target = ""
         atomic_calls: list[tuple[str, str, list[dict[str, str]]]] = []
-        if len(set(intent_polarities)) == 1 and len(intents) == 6 and set(intent_dev_ids) == all_canonical_ids:
+        if len(set(intent_polarities)) == 1 and intent_polarities[0] == "off" and len(intents) == 6 and set(intent_dev_ids) == all_canonical_ids:
             intent_target = "all_devices"
-            atomic_act = "turn_on" if intent_polarities[0] == "on" else "turn_off"
-            atomic_calls = [("all_devices", atomic_act, intents)]
+            atomic_calls = [("all_devices", "turn_off", intents)]
+        elif (
+            len(set(intent_polarities)) == 1
+            and intent_polarities[0] == "on"
+            and len(intents) == 3
+            and set(intent_dev_ids) == {"living_room_light", "bedroom_light", "speaker_amp"}
+            and has_whole_house_all_devices_quantifier_vi(transcript)
+        ):
+            intent_target = "all_devices"
+            atomic_calls = [("all_devices", "turn_on", intents)]
         elif len(set(intent_polarities)) == 1 and len(intents) == 2 and set(intent_dev_ids) == {"living_room_light", "bedroom_light"}:
             intent_target = "all_lights"
             atomic_act = "turn_on" if intent_polarities[0] == "on" else "turn_off"
