@@ -13,6 +13,7 @@ import gc
 import json
 import os
 import pathlib
+import shutil
 import smtplib
 import sqlite3
 import subprocess
@@ -29,6 +30,20 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+_XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER", "").strip()
+if _XDIST_WORKER:
+    _W_DIR = pathlib.Path(tempfile.gettempdir()) / f"smarthome_xdist_{os.getpid()}_{_XDIST_WORKER}"
+    _W_DATA = _W_DIR / "data"
+    _W_LOGS = _W_DIR / "logs"
+    if not _W_DATA.exists():
+        shutil.copytree(ROOT / "backend" / "data", _W_DATA)
+    _W_LOGS.mkdir(parents=True, exist_ok=True)
+    os.environ["SMARTHOME_DATA_DIR"] = str(_W_DATA)
+    os.environ["SMARTHOME_LOG_DIR"] = str(_W_LOGS)
+    os.environ["SMARTHOME_SQLITE_PATH"] = str(_W_DATA / "smarthome.db")
+    os.environ["SMARTHOME_STATE_FILE"] = str(_W_DATA / "shared_device_state.json")
+    atexit.register(lambda p=_W_DIR: shutil.rmtree(p, ignore_errors=True))
 
 DATA_DIR = pathlib.Path(os.environ.get("SMARTHOME_DATA_DIR") or ROOT / "backend" / "data")
 _TRACKED_DATA_FILES = (
