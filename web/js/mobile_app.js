@@ -4385,6 +4385,11 @@
           if (pill) pill.hidden = true;
           const frame = document.getElementById('mobileQrSvgContainer');
           if (frame) frame.classList.remove('is-active');
+          const guestBadge = document.getElementById('mobileQrGuestNameBadge');
+          if (guestBadge) {
+            guestBadge.textContent = '';
+            guestBadge.hidden = true;
+          }
           setMobileQrBadge('revoked', 'Đã hủy', 'Đã hủy');
           setMobileQrStatusTone('Đã hủy mã mời hiện tại.', 'warning');
         } else {
@@ -4405,12 +4410,14 @@
       const tierSel = document.getElementById('mobileQrInviteTierSelect');
       const pinEl = document.getElementById('mobileQrPinInput');
       const pinConfEl = document.getElementById('mobileQrPinConfirmInput');
+      const guestNameEl = document.getElementById('mobileQrGuestNameInput');
       const dur = durSel ? durSel.value : '1d';
       const ttlMap = { '10m': 600, '1h': 3600, '1d': 86400, '2d': 172800, '1w': 604800, '1m': 2592000, '1y': 31536000 };
       const ttlSec = ttlMap[dur] || 86400;
       const inviteTier = parseInt((tierSel ? tierSel.value : '3') || '3', 10);
       const pin = (pinEl ? pinEl.value : '').trim();
       const pinConfirm = (pinConfEl ? pinConfEl.value : '').trim();
+      const guestName = (guestNameEl ? guestNameEl.value : '').trim().slice(0, 80);
 
       if (!/^\d{4,6}$/.test(pin)) {
         setMobileQrStatusTone('Vui lòng nhập mã PIN Chủ nhà gồm 4–6 chữ số.', 'error');
@@ -4428,6 +4435,7 @@
             duration_code: dur,
             pin: pin,
             pin_confirm: pinConfirm || pin,
+            guest_name: guestName,
           }),
         });
         const d = await res.json().catch(() => ({}));
@@ -4464,10 +4472,17 @@
             }
           }
           startMobileQrCountdown(d.expires_at);
+          const resolvedGuestName = String(d.guest_name || guestName || '').trim();
+          const guestBadge = document.getElementById('mobileQrGuestNameBadge');
+          if (guestBadge) {
+            guestBadge.textContent = resolvedGuestName ? ('Khách mời: ' + resolvedGuestName) : '';
+            guestBadge.hidden = !resolvedGuestName;
+          }
+          const guestLabel = resolvedGuestName ? (' · Khách: ' + resolvedGuestName) : '';
           setMobileQrStatusTone(
             durStr
-              ? (`Đã tạo lời mời QR dùng một lần (${durStr}${expStr ? ', hết hạn ' + expStr : ''}).`)
-              : 'Đã tạo lời mời QR dùng một lần thành công.',
+              ? (`Đã tạo lời mời QR dùng một lần (${durStr}${expStr ? ', hết hạn ' + expStr : ''}${guestLabel}).`)
+              : (`Đã tạo lời mời QR dùng một lần thành công${guestLabel}.`),
             'success'
           );
         }

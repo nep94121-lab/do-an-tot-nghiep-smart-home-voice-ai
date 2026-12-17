@@ -589,10 +589,15 @@
               <span id="mobileQrTokenText" hidden></span>
               <span id="mobileQrUrlText" hidden></span>
             </div>
+            <div>
+              <label class="muted mobile-qr-label" for="mobileQrGuestNameInput">Tên khách mời (tùy chọn)</label>
+              <input type="text" id="mobileQrGuestNameInput" maxlength="80" autocomplete="off" placeholder="Ví dụ: Anh Minh, Bạn Đại học..." />
+            </div>
             <input type="password" id="mobileQrPinInput" inputmode="numeric" maxlength="6" placeholder="Nhập mã PIN Chủ nhà (4–6 chữ số)" />
             <input type="password" id="mobileQrPinConfirmInput" inputmode="numeric" maxlength="6" placeholder="Xác nhận PIN (chỉ cần khi đặt PIN mới)" />
           </div>
 
+          <div id="mobileQrGuestNameBadge" class="mobile-qr-status muted" hidden></div>
           <div id="mobileQrInviteStatus" class="mobile-qr-status muted" role="status" aria-live="polite">Chọn đối tượng, nhập PIN rồi bấm Tạo lời mời QR.</div>
 
           <div class="mobile-qr-actions">

@@ -47,6 +47,41 @@
     return raw.slice(0, 1) + '***@' + raw.slice(atIdx + 1);
   }
 
+  function resolveSafeNextUrl() {
+    try {
+      const search = (typeof window !== 'undefined' && window.location && window.location.search) || '';
+      const raw = new URLSearchParams(search).get('next');
+      if (raw == null) return '/';
+      const rawStr = String(raw);
+      if (/[\x00-\x1f\x7f\\]/.test(rawStr)) return '/';
+      const trimmed = rawStr.trim();
+      if (!trimmed) return '/';
+      if (trimmed.indexOf('://') !== -1) return '/';
+      if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return '/';
+      const baseOrigin = (typeof window !== 'undefined' && window.location && window.location.origin) || '';
+      if (!baseOrigin || baseOrigin === 'null') return '/';
+      const parsed = new URL(trimmed, baseOrigin);
+      if (parsed.origin !== baseOrigin) return '/';
+      const pathname = parsed.pathname || '/';
+      if (!pathname.startsWith('/') || pathname.startsWith('//')) return '/';
+      if (
+        pathname === '/login' ||
+        pathname.startsWith('/login/') ||
+        pathname === '/register' ||
+        pathname.startsWith('/register/')
+      ) {
+        return '/';
+      }
+      return pathname + (parsed.search || '') + (parsed.hash || '');
+    } catch (_) {
+      return '/';
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.__resolveSafeNextUrl = resolveSafeNextUrl;
+  }
+
   function initLoginPage() {
     const loginForm = document.getElementById('loginForm');
     if (!loginForm) return;
@@ -247,7 +282,7 @@
           showStatus(statusBox, 'Đăng nhập thành công! Đang chuyển hướng...', false);
           persistClientSession(data, email);
           setTimeout(function () {
-            window.location.href = '/';
+            window.location.href = resolveSafeNextUrl();
           }, 500);
         } else {
           const errMsg = formatApiError(response, data, 'Email hoặc mật khẩu không chính xác.');
@@ -295,7 +330,7 @@
             showStatus(statusBox, 'Xác thực OTP thành công! Đang chuyển hướng...', false);
             persistClientSession(vData, activeEmail);
             setTimeout(function () {
-              window.location.href = '/';
+              window.location.href = resolveSafeNextUrl();
             }, 500);
           } else {
             showStatus(statusBox, formatApiError(vResp, vData, 'Mã OTP không chính xác hoặc đã hết hạn.'), true);
@@ -578,7 +613,7 @@
             persistClientSession(data, email);
             showStatus(statusBox, data.message || 'Đăng ký tài khoản thành công! Đang chuyển vào hệ thống...', false);
             setTimeout(function () {
-              window.location.href = '/';
+              window.location.href = resolveSafeNextUrl();
             }, 800);
           } else {
             const pendingMsg = data.message || 'Đã tạo tài khoản. Chờ chủ nhà cấp quyền và phê duyệt trước khi đăng nhập.';

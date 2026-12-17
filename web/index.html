@@ -392,6 +392,10 @@
                     </select>
                   </div>
                   <div class="qr-field qr-field-full">
+                    <label for="ownerGuestInviteName">Tên khách mời (tùy chọn)</label>
+                    <input type="text" id="ownerGuestInviteName" class="input-text" maxlength="80" autocomplete="off" placeholder="Ví dụ: Anh Minh, Bạn Đại học..." />
+                  </div>
+                  <div class="qr-field qr-field-full">
                     <label for="ownerGuestQrPin">Mã PIN Chủ nhà (4 số)</label>
                     <input type="password" id="ownerGuestQrPin" class="input-text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Nhập PIN 4 chữ số" />
                   </div>
@@ -438,6 +442,10 @@
                   </div>
                 </div>
                 <div id="ownerGuestInviteDetails" class="qr-invite-details" hidden>
+                  <div class="qr-detail-row" id="ownerGuestNameRow" hidden>
+                    <span class="qr-detail-label">Tên khách</span>
+                    <strong id="ownerGuestNameLabel"></strong>
+                  </div>
                   <div class="qr-detail-row">
                     <span class="qr-detail-label">Đối tượng</span>
                     <strong id="ownerGuestInviteTierLabel">Khách (Cấp 3)</strong>

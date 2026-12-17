@@ -1651,19 +1651,21 @@
       scWrapEl.innerHTML = "";
       scenes.forEach((sc) => {
         const cid = String(sc.command_id || "");
+        const enabled = sc.enabled === undefined ? true : Boolean(sc.enabled);
         const steps = Array.isArray(sc.steps) ? sc.steps : [];
         const stepTxt = String(sc.steps_summary || "").trim() || steps
           .map((s) => `${AUTO_ACT_LABELS[s.action] || s.action} ${AUTO_DEV_LABELS[s.device_id] || s.device_id}`)
           .join(", ");
         const canMod = canRules && (tier === 1 || String(sc.owner_user_id || "") === uid);
+        const statusBadgeHtml = `<span class="badge ${enabled ? "is-on" : "is-off"}">${enabled ? "Đang bật" : "Đang tắt"}</span>`;
         const editHtml = canMod
-          ? `<button type="button" class="btn-mini" data-auto-act="edit-scene" data-auto-id="${escapeHtml(cid)}">Sửa</button><button type="button" class="btn-mini danger" data-auto-act="del-scene" data-auto-id="${escapeHtml(cid)}">Xóa</button>`
+          ? `<button type="button" class="btn-mini ${enabled ? "" : "accent"}" data-auto-act="toggle-scene" data-auto-id="${escapeHtml(cid)}" data-auto-enabled="${enabled ? "1" : "0"}">${enabled ? "Tắt" : "Bật"}</button><button type="button" class="btn-mini" data-auto-act="edit-scene" data-auto-id="${escapeHtml(cid)}">Sửa</button><button type="button" class="btn-mini danger" data-auto-act="del-scene" data-auto-id="${escapeHtml(cid)}">Xóa</button>`
           : "";
         const row = document.createElement("div");
-        row.className = "schedule-row-item";
+        row.className = `schedule-row-item${enabled ? "" : " is-disabled"}`;
         row.innerHTML = `
           <div class="schedule-row-meta">
-            <div class="schedule-row-title">"${escapeHtml(sc.phrase || "")}"</div>
+            <div class="schedule-row-title">"${escapeHtml(sc.phrase || "")}" ${statusBadgeHtml}</div>
             <div class="schedule-row-sub">${escapeHtml(stepTxt || "Nhiều bước")}</div>
           </div>
           <div class="schedule-row-actions">
@@ -3195,11 +3197,15 @@
     ownerGuestExpiresAtMs = 0;
     renderOwnerGuestQrSvg("", emptySubtitle);
     const details = document.getElementById("ownerGuestInviteDetails");
+    const nameRow = document.getElementById("ownerGuestNameRow");
+    const nameLabel = document.getElementById("ownerGuestNameLabel");
     const linkText = document.getElementById("ownerGuestLinkText");
     const openLink = document.getElementById("ownerGuestOpenLink");
     const revBtn = document.getElementById("ownerGuestQrRevokeBtn");
     const cdRow = document.getElementById("ownerGuestCountdownRow");
     if (details) details.hidden = true;
+    if (nameRow) nameRow.hidden = true;
+    if (nameLabel) nameLabel.textContent = "";
     if (cdRow) {
       cdRow.hidden = true;
       if (cdRow.classList && typeof cdRow.classList.remove === "function") {
@@ -3219,6 +3225,7 @@
     const ids = [
       "ownerGuestInviteTier",
       "ownerGuestInviteDuration",
+      "ownerGuestInviteName",
       "ownerGuestQrPin",
       "ownerGuestQrPinConfirm",
       "ownerGuestQrGenerateBtn",
@@ -3308,14 +3315,16 @@
     const ttlSec = durTtlMap[durationCode] || 86400;
     const pinEl = document.getElementById("ownerGuestQrPin");
     const pinConfirmEl = document.getElementById("ownerGuestQrPinConfirm");
+    const guestNameEl = document.getElementById("ownerGuestInviteName");
     const pin = pinEl ? String(pinEl.value || "").trim() : "";
     const pinConfirm = pinConfirmEl ? String(pinConfirmEl.value || "").trim() : "";
+    const guestName = guestNameEl ? String(guestNameEl.value || "").trim().slice(0, 80) : "";
     try {
       const res = await fetch("/api/auth3/guest_invites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ tier: tier, duration_code: durationCode, ttl_sec: ttlSec, pin: pin, pin_confirm: pinConfirm }),
+        body: JSON.stringify({ tier: tier, duration_code: durationCode, ttl_sec: ttlSec, pin: pin, pin_confirm: pinConfirm, guest_name: guestName }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
@@ -3345,10 +3354,13 @@
       renderOwnerGuestQrSvg(data.qr_svg || "");
       const revBtn = document.getElementById("ownerGuestQrRevokeBtn");
       const details = document.getElementById("ownerGuestInviteDetails");
+      const nameRowEl = document.getElementById("ownerGuestNameRow");
+      const nameLabelEl = document.getElementById("ownerGuestNameLabel");
       const tierLabelEl = document.getElementById("ownerGuestInviteTierLabel");
       const expiryLabelEl = document.getElementById("ownerGuestExpiryLabel");
       const linkTextEl = document.getElementById("ownerGuestLinkText");
       const openLinkEl = document.getElementById("ownerGuestOpenLink");
+      const resolvedGuestName = String(data.guest_name || guestName || "").trim();
       const resolvedTier = Number(data.tier || tier || 3);
       const tierText = resolvedTier === 2 ? "Gia đình (Cấp 2)" : "Khách (Cấp 3)";
       const durText = String(data.duration_label || data.duration_code || "").trim();
@@ -3360,6 +3372,8 @@
       const inviteUrl = data.url || (data.path ? (window.location.origin + data.path) : "");
       ownerGuestCurrentUrl = inviteUrl;
       if (revBtn) revBtn.disabled = false;
+      if (nameRowEl) nameRowEl.hidden = !resolvedGuestName;
+      if (nameLabelEl) nameLabelEl.textContent = resolvedGuestName;
       if (tierLabelEl) tierLabelEl.textContent = tierText;
       if (expiryLabelEl) expiryLabelEl.textContent = expDisplay;
       if (linkTextEl) linkTextEl.textContent = inviteUrl;
@@ -3372,7 +3386,8 @@
       if (copyBtn) copyBtn.textContent = "Sao chép liên kết";
       setOwnerGuestQrBadgeStatus("active", "Còn hiệu lực · Dùng một lần", "Còn hiệu lực · Dùng một lần");
       startOwnerGuestQrCountdown(data.expires_at, ownerGuestCurrentInviteId);
-      setOwnerGuestQrFeedback("Đã tạo mã QR dùng một lần cho " + tierText + " · " + expDisplay + ".", "success");
+      const guestFeedbackPart = resolvedGuestName ? (" (" + resolvedGuestName + ")") : "";
+      setOwnerGuestQrFeedback("Đã tạo mã QR dùng một lần cho " + tierText + guestFeedbackPart + " · " + expDisplay + ".", "success");
     } catch (err) {
       resetOwnerGuestInviteDisplay("Dùng một lần", "", "idle");
       if (typeof hasValidLoginSession === "function" && !hasValidLoginSession()) {
@@ -5451,14 +5466,32 @@
             steps_text: (byId("autoSceneSteps") && byId("autoSceneSteps").value.trim()) || "",
           };
         }
+        const editIdForScene = kind === "scene" ? ((byId("autoSceneEditId") && byId("autoSceneEditId").value.trim()) || "") : "";
         try {
-          const res = await fetch(url, {
+          let res = await fetch(url, {
             method,
             headers: { "Content-Type": "application/json" },
             credentials: "same-origin",
             body: JSON.stringify(payload),
           });
-          const data = await res.json().catch(() => ({}));
+          let data = await res.json().catch(() => ({}));
+          if (kind === "scene" && !editIdForScene && (res.status === 409 || data.duplicate === true)) {
+            const okOverwrite = typeof window !== "undefined" && typeof window.confirm === "function"
+              ? window.confirm(data.error || ("Lệnh \"" + payload.phrase + "\" đã tồn tại. Bạn có muốn ghi đè không?"))
+              : false;
+            if (!okOverwrite) {
+              setAutoFormFeedback("Đã hủy, không ghi đè lệnh hiện có.", true);
+              return;
+            }
+            payload.overwrite = true;
+            res = await fetch(url, {
+              method,
+              headers: { "Content-Type": "application/json" },
+              credentials: "same-origin",
+              body: JSON.stringify(payload),
+            });
+            data = await res.json().catch(() => ({}));
+          }
           if (!res.ok || data.ok === false) {
             setAutoFormFeedback(data.error || "Không thể lưu tự động hóa.", true);
             return;
@@ -5519,7 +5552,11 @@
           method = "PATCH";
           body = JSON.stringify({ enabled: btn.getAttribute("data-auto-enabled") !== "1" });
         } else if (act === "del-rule") url = `/api/rules/${encodeURIComponent(itemId)}`;
-        else if (act === "del-scene") url = `/api/scenes/${encodeURIComponent(itemId)}`;
+        else if (act === "toggle-scene") {
+          url = `/api/scenes/${encodeURIComponent(itemId)}`;
+          method = "PATCH";
+          body = JSON.stringify({ enabled: btn.getAttribute("data-auto-enabled") !== "1" });
+        } else if (act === "del-scene") url = `/api/scenes/${encodeURIComponent(itemId)}`;
         else if (act === "run-scene") {
           url = `/api/scenes/${encodeURIComponent(itemId)}/run`;
           method = "POST";
