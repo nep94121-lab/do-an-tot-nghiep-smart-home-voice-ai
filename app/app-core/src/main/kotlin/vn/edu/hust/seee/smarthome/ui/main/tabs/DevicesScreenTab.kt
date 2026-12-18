@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +23,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,16 +43,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.edu.hust.seee.smarthome.ui.main.components.DeviceRowCard
+import vn.edu.hust.seee.smarthome.ui.main.components.HouseModeCard
+import vn.edu.hust.seee.smarthome.ui.main.components.PendingConfirmationBanner
 import vn.edu.hust.seee.smarthome.ui.main.components.TierChip
 import vn.edu.hust.seee.smarthome.ui.main.models.AutomationRuleItem
 import vn.edu.hust.seee.smarthome.ui.main.models.ClockScheduleItem
+import vn.edu.hust.seee.smarthome.ui.main.models.CompoundActionItem
+import vn.edu.hust.seee.smarthome.ui.main.models.CompoundConditionItem
+import vn.edu.hust.seee.smarthome.ui.main.models.CompoundRuleItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CountdownTimerItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CustomSceneItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CustomSceneStep
 import vn.edu.hust.seee.smarthome.ui.main.models.HardwareDevice
+import vn.edu.hust.seee.smarthome.ui.main.models.PendingAutomationConfirmation
 import vn.edu.hust.seee.smarthome.ui.main.models.canonicalDeviceAction
 import vn.edu.hust.seee.smarthome.ui.main.models.canonicalWhenState
 import vn.edu.hust.seee.smarthome.ui.main.models.formatDeviceActionLabel
+import vn.edu.hust.seee.smarthome.ui.main.models.formatWeekdaysVi
 
 @Composable
 fun DevicesScreenTab(
@@ -74,7 +85,7 @@ fun DevicesScreenTab(
   onClearAutomationStatus: () -> Unit = {},
   onCreateTimer: (deviceId: String, action: String, seconds: Int, repeat: String) -> Unit = { _, _, _, _ -> },
   onDeleteTimer: (timerId: String) -> Unit = {},
-  onCreateSchedule: (deviceId: String, action: String, timeHhmm: String, scheduleType: String, label: String) -> Unit = { _, _, _, _, _ -> },
+  onCreateSchedule: (deviceId: String, action: String, timeHhmm: String, scheduleType: String, weekdays: List<Int>, label: String) -> Unit = { _, _, _, _, _, _ -> },
   onDeleteSchedule: (scheduleId: String) -> Unit = {},
   onCreateRule: (whenDeviceId: String, whenState: String, thenDeviceId: String, thenAction: String, label: String) -> Unit = { _, _, _, _, _ -> },
   onDeleteRule: (ruleId: String) -> Unit = {},
@@ -91,14 +102,42 @@ fun DevicesScreenTab(
   deviceBoardOnline: Map<String, Boolean> = emptyMap(),
   deviceLastSeenVi: Map<String, String> = emptyMap(),
   onDeviceOfflineTap: (HardwareDevice) -> Unit = {},
+  houseMode: String = "HOME",
+  onSetHouseMode: (String) -> Unit = {},
+  onUpdateTimer: (timerId: String, deviceId: String, action: String, seconds: Int, repeat: String) -> Unit = { _, _, _, _, _ -> },
+  onUpdateSchedule: (scheduleId: String, deviceId: String?, action: String?, timeHhmm: String?, scheduleType: String?, weekdays: List<Int>?, enabled: Boolean?, label: String?) -> Unit = { _, _, _, _, _, _, _, _ -> },
+  onToggleScheduleEnabled: (scheduleId: String, enabled: Boolean) -> Unit = { _, _ -> },
+  onToggleRuleEnabled: (ruleId: String, enabled: Boolean) -> Unit = { _, _ -> },
+  compoundRules: List<CompoundRuleItem> = emptyList(),
+  onCreateCompoundRule: (name: String, logic: String, conditions: List<CompoundConditionItem>, actions: List<CompoundActionItem>, elseActions: List<CompoundActionItem>, cooldownSeconds: Double, label: String) -> Unit = { _, _, _, _, _, _, _ -> },
+  onUpdateCompoundRule: (ruleId: String, name: String, logic: String, conditions: List<CompoundConditionItem>, actions: List<CompoundActionItem>, elseActions: List<CompoundActionItem>, cooldownSeconds: Double, enabled: Boolean, label: String) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
+  onToggleCompoundRuleEnabled: (ruleId: String, enabled: Boolean) -> Unit = { _, _ -> },
+  onDeleteCompoundRule: (ruleId: String) -> Unit = {},
+  onUpdateScene: (commandId: String, phrase: String, stepsText: String, steps: List<CustomSceneStep>, enabled: Boolean) -> Unit = { _, _, _, _, _ -> },
+  onToggleSceneEnabled: (commandId: String, enabled: Boolean) -> Unit = { _, _ -> },
+  onResetAutomation: (scope: String) -> Unit = {},
+  pendingConfirmation: PendingAutomationConfirmation? = null,
+  onConfirmPendingAutomation: (pendingId: String, confirmed: Boolean) -> Unit = { _, _ -> },
+  offlineLockedDevices: List<String> = listOf("main_door", "alarm_siren"),
 ) {
-  var showCreateTimerDialog by remember { mutableStateOf(false) }
-  var showCreateScheduleDialog by remember { mutableStateOf(false) }
+  var showTimerDialog by remember { mutableStateOf(false) }
+  var editingTimer by remember { mutableStateOf<CountdownTimerItem?>(null) }
+
+  var showScheduleDialog by remember { mutableStateOf(false) }
+  var editingSchedule by remember { mutableStateOf<ClockScheduleItem?>(null) }
+
   var showCreateRuleDialog by remember { mutableStateOf(false) }
-  var showCreateSceneDialog by remember { mutableStateOf(false) }
+
+  var showCompoundDialog by remember { mutableStateOf(false) }
+  var editingCompound by remember { mutableStateOf<CompoundRuleItem?>(null) }
+
+  var showSceneDialog by remember { mutableStateOf(false) }
+  var editingScene by remember { mutableStateOf<CustomSceneItem?>(null) }
+
+  var showResetDialog by remember { mutableStateOf(false) }
 
   Column(
-    modifier = modifier.fillMaxWidth(),
+    modifier = modifier.fillMaxWidth().padding(bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     if (!isAuthenticated) {
@@ -130,7 +169,7 @@ fun DevicesScreenTab(
             onClick = onNavigateToAuth,
             colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.weight(1f).height(44.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 46.dp),
           ) {
             Text("Đăng nhập", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
           }
@@ -140,7 +179,7 @@ fun DevicesScreenTab(
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier
               .weight(1f)
-              .height(44.dp)
+              .heightIn(min = 46.dp)
               .border(1.dp, cardBorder, RoundedCornerShape(10.dp)),
           ) {
             Text("Quét mã QR", fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -150,7 +189,31 @@ fun DevicesScreenTab(
       return@Column
     }
 
-    // 1. Device list card with room filters
+    // Hộp thoại / Banner xác nhận 2 bước (KHÔNG tự confirm ngầm)
+    if (pendingConfirmation != null) {
+      PendingConfirmationBanner(
+        pending = pendingConfirmation,
+        accentCyan = accentCyan,
+        accentRed = accentRed,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        onConfirm = onConfirmPendingAutomation,
+      )
+    }
+
+    // Chế độ nhà HOME / AWAY
+    HouseModeCard(
+      houseMode = houseMode,
+      canEdit = selectedTier in 1..2,
+      accentCyan = accentCyan,
+      cardBg = cardBg,
+      cardBorder = cardBorder,
+      textPrimary = textPrimary,
+      textSecondary = textSecondary,
+      onSetHouseMode = onSetHouseMode,
+    )
+
+    // 1. Danh sách thiết bị theo phòng & GPIO
     val availableRooms = remember(devices) {
       listOf("Tất cả") + devices.map { it.pinInfo }.distinct()
     }
@@ -161,7 +224,7 @@ fun DevicesScreenTab(
         .background(cardBg)
         .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
         .padding(10.dp),
-      verticalArrangement = Arrangement.spacedBy(5.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       Row(
         modifier = Modifier
@@ -175,7 +238,6 @@ fun DevicesScreenTab(
             selected = selectedRoomFilter == room,
             activeColor = accentCyan,
             onClick = { onSelectRoomFilter(room) },
-            modifier = Modifier.padding(end = 2.dp),
           )
         }
       }
@@ -193,7 +255,7 @@ fun DevicesScreenTab(
             text = buildString {
               append("Mạch ESP8266 đang mất kết nối")
               if (boardLastSeenVi.isNotBlank()) append(" · Lần cuối: $boardLastSeenVi")
-              append(". Chuyển sang tab Giọng nói để điều khiển cơ bản ngoại tuyến qua mạng LAN.")
+              append(". Các thiết bị bảo mật được khóa an toàn.")
             },
             color = accentRed,
             fontSize = 11.sp,
@@ -210,7 +272,8 @@ fun DevicesScreenTab(
 
       filteredDevices.forEach { dev ->
         val isOn = deviceStates[dev.serverId] == true
-        val devOnline = boardOnline && (deviceBoardOnline[dev.serverId] != false)
+        val lockedOffline = !boardOnline && (dev.serverId in offlineLockedDevices)
+        val devOnline = boardOnline && (deviceBoardOnline[dev.serverId] != false) && !lockedOffline
         val devLastSeen = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
         DeviceRowCard(
           dev = dev,
@@ -227,7 +290,6 @@ fun DevicesScreenTab(
       }
     }
 
-    // Inline feedback banner for automation & RBAC errors
     if (automationStatusMessage.isNotBlank()) {
       Row(
         modifier = Modifier
@@ -258,370 +320,610 @@ fun DevicesScreenTab(
           modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .clickable { onClearAutomationStatus() }
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         )
       }
     }
 
     if (selectedTier in 1..2) {
-    // 2. Countdown Timers & Asia/Saigon Clock Schedules Card
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(cardBg)
-        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-        .padding(horizontal = 12.dp, vertical = 10.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+      // 2. Hẹn giờ đếm ngược & Lịch giờ (VN) - hỗ trợ weekly + Edit + Toggle
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(16.dp))
+          .background(cardBg)
+          .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+          .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text(
-          text = "Hẹn giờ & Lịch giờ (VN)",
-          color = textPrimary,
-          fontSize = 15.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Hẹn giờ & Lịch giờ (VN)",
+            color = textPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+          )
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           CompactActionChip(
             label = "+ Đếm ngược",
             textColor = accentCyan,
             borderColor = accentCyan,
             bgColor = Color(0xFFE6F3F2),
-            onClick = { showCreateTimerDialog = true },
+            modifier = Modifier.weight(1f),
+            onClick = {
+              editingTimer = null
+              showTimerDialog = true
+            },
           )
           CompactActionChip(
             label = "+ Đặt lịch",
             textColor = accentCyan,
             borderColor = accentCyan,
             bgColor = Color(0xFFE6F3F2),
-            onClick = { showCreateScheduleDialog = true },
+            modifier = Modifier.weight(1f),
+            onClick = {
+              editingSchedule = null
+              showScheduleDialog = true
+            },
           )
         }
-      }
 
-      if (activeTimers.isEmpty() && clockSchedules.isEmpty()) {
-        Text(
-          text = "Chưa có hẹn giờ đếm ngược hoặc lịch theo giờ.",
-          color = textSecondary,
-          fontSize = 12.sp,
-        )
-      } else {
-        activeTimers.forEach { t ->
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(bgDark)
-              .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-              .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
+        if (activeTimers.isEmpty() && clockSchedules.isEmpty()) {
+          Text(
+            text = "Chưa có hẹn giờ đếm ngược hoặc lịch theo giờ.",
+            color = textSecondary,
+            fontSize = 12.sp,
+          )
+        } else {
+          activeTimers.forEach { t ->
             Column(
-              modifier = Modifier.weight(1f).padding(end = 8.dp),
-              verticalArrangement = Arrangement.spacedBy(2.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(bgDark)
+                .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               Text(
                 text = formatDeviceActionLabel(t.deviceId, t.deviceName, t.action),
                 color = textPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
               )
               val sub = buildString {
-                append("Còn ")
-                append(t.remainingLabel.ifBlank { "${t.remainingSeconds} giây" })
-                if (t.targetVnTime.isNotBlank()) {
-                  append(" · Lúc ")
-                  append(t.targetVnTime)
-                }
-                if (t.repeat == "daily") {
-                  append(" · Hằng ngày")
-                }
+                append("Còn ${t.remainingLabel.ifBlank { "${t.remainingSeconds} giây" }}")
+                if (t.targetVnTime.isNotBlank()) append(" · Lúc ${t.targetVnTime}")
+                if (t.repeat == "daily") append(" · Hằng ngày")
               }
-              Text(
-                text = sub,
-                color = textSecondary,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-            CompactActionChip(
-              label = "Xóa",
-              textColor = accentRed,
-              borderColor = Color(0xFFF1C6C5),
-              bgColor = Color(0xFFFDF2F2),
-              onClick = { onDeleteTimer(t.id) },
-            )
-          }
-        }
-
-        clockSchedules.forEach { sc ->
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(bgDark)
-              .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-              .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Column(
-              modifier = Modifier.weight(1f).padding(end = 8.dp),
-              verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-              Text(
-                text = "${sc.timeHhmm} · ${sc.label.ifBlank { formatDeviceActionLabel(sc.deviceId, sc.deviceName, sc.action) }}",
-                color = if (sc.enabled) textPrimary else textSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              val modeText = when {
-                !sc.enabled -> "Đã chạy"
-                sc.scheduleType == "daily" -> "Hằng ngày"
-                else -> "Một lần"
-              }
-              val ownerSuffix = if (sc.ownerName.isNotBlank()) " · ${sc.ownerName}" else ""
-              Text(
-                text = "$modeText (${sc.timezone})$ownerSuffix",
-                color = textSecondary,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-            CompactActionChip(
-              label = "Xóa",
-              textColor = accentRed,
-              borderColor = Color(0xFFF1C6C5),
-              bgColor = Color(0xFFFDF2F2),
-              onClick = { onDeleteSchedule(sc.scheduleId) },
-            )
-          }
-        }
-      }
-    }
-
-    // 3. Linked Automation Rules Card
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(cardBg)
-        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-        .padding(horizontal = 12.dp, vertical = 10.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = "Luật liên kết",
-          color = textPrimary,
-          fontSize = 15.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-        CompactActionChip(
-          label = "+ Tạo luật",
-          textColor = accentCyan,
-          borderColor = accentCyan,
-          bgColor = Color(0xFFE6F3F2),
-          onClick = { showCreateRuleDialog = true },
-        )
-      }
-
-      if (automationRules.isEmpty()) {
-        Text(
-          text = "Chưa có luật liên kết (Khi thiết bị A bật/tắt thì điều khiển thiết bị B).",
-          color = textSecondary,
-          fontSize = 12.sp,
-        )
-      } else {
-        automationRules.forEach { rule ->
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(bgDark)
-              .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-              .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Column(
-              modifier = Modifier.weight(1f).padding(end = 8.dp),
-              verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-              val fallbackTitle =
-                "Khi ${rule.whenDeviceName} = ${rule.whenState} -> ${formatDeviceActionLabel(rule.thenDeviceId, rule.thenDeviceName, rule.thenAction)}"
-              Text(
-                text = rule.label.ifBlank { fallbackTitle },
-                color = textPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-              )
-              if (rule.ownerName.isNotBlank()) {
-                Text(
-                  text = "Tạo bởi ${rule.ownerName} (Tầng ${rule.ownerTier})",
-                  color = textSecondary,
-                  fontSize = 11.sp,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
+              Text(text = sub, color = textSecondary, fontSize = 11.sp)
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                CompactActionChip(
+                  label = "Sửa",
+                  textColor = accentCyan,
+                  borderColor = accentCyan,
+                  bgColor = Color(0xFFE6F3F2),
+                  modifier = Modifier.weight(1f),
+                  onClick = {
+                    editingTimer = t
+                    showTimerDialog = true
+                  },
+                )
+                CompactActionChip(
+                  label = "Xóa",
+                  textColor = accentRed,
+                  borderColor = Color(0xFFF1C6C5),
+                  bgColor = Color(0xFFFDF2F2),
+                  modifier = Modifier.weight(1f),
+                  onClick = { onDeleteTimer(t.id) },
                 )
               }
             }
-            CompactActionChip(
-              label = "Xóa",
-              textColor = accentRed,
-              borderColor = Color(0xFFF1C6C5),
-              bgColor = Color(0xFFFDF2F2),
-              onClick = { onDeleteRule(rule.ruleId) },
-            )
+          }
+
+          clockSchedules.forEach { sc ->
+            val modeText = when (sc.scheduleType) {
+              "daily" -> "Hằng ngày"
+              "weekly" -> sc.weekdaysLabel.ifBlank { formatWeekdaysVi(sc.weekdays).ifBlank { "Hằng tuần" } }
+              else -> "Một lần"
+            }
+            val ownerSuffix = if (sc.ownerName.isNotBlank()) " · ${sc.ownerName}" else ""
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(bgDark)
+                .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                  Text(
+                    text = "${sc.timeHhmm} · ${sc.label.ifBlank { formatDeviceActionLabel(sc.deviceId, sc.deviceName, sc.action) }}",
+                    color = if (sc.enabled) textPrimary else textSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = "$modeText (${sc.timezone})$ownerSuffix",
+                    color = textSecondary,
+                    fontSize = 11.sp,
+                  )
+                }
+                Switch(
+                  checked = sc.enabled,
+                  onCheckedChange = { onToggleScheduleEnabled(sc.scheduleId, it) },
+                  colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = accentCyan,
+                  ),
+                )
+              }
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                CompactActionChip(
+                  label = "Sửa",
+                  textColor = accentCyan,
+                  borderColor = accentCyan,
+                  bgColor = Color(0xFFE6F3F2),
+                  modifier = Modifier.weight(1f),
+                  onClick = {
+                    editingSchedule = sc
+                    showScheduleDialog = true
+                  },
+                )
+                CompactActionChip(
+                  label = "Xóa",
+                  textColor = accentRed,
+                  borderColor = Color(0xFFF1C6C5),
+                  bgColor = Color(0xFFFDF2F2),
+                  modifier = Modifier.weight(1f),
+                  onClick = { onDeleteSchedule(sc.scheduleId) },
+                )
+              }
+            }
           }
         }
       }
-    }
 
-    // 4. Custom Scenes / Multi-step Commands Card
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(cardBg)
-        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-        .padding(horizontal = 12.dp, vertical = 10.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+      // 3. Lệnh liên kết phức hợp (Compound Rules - /api/compound_rules)
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(16.dp))
+          .background(cardBg)
+          .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+          .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text(
-          text = "Ngữ cảnh nhiều bước",
-          color = textPrimary,
-          fontSize = 15.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-        CompactActionChip(
-          label = "+ Tạo ngữ cảnh",
-          textColor = accentCyan,
-          borderColor = accentCyan,
-          bgColor = Color(0xFFE6F3F2),
-          onClick = { showCreateSceneDialog = true },
-        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Lệnh liên kết phức hợp",
+            color = textPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+          )
+          CompactActionChip(
+            label = "+ Tạo mới",
+            textColor = accentCyan,
+            borderColor = accentCyan,
+            bgColor = Color(0xFFE6F3F2),
+            onClick = {
+              editingCompound = null
+              showCompoundDialog = true
+            },
+          )
+        }
+
+        if (compoundRules.isEmpty()) {
+          Text(
+            text = "Chưa có lệnh liên kết điều kiện cảm biến, khung giờ hoặc chế độ nhà.",
+            color = textSecondary,
+            fontSize = 12.sp,
+          )
+        } else {
+          compoundRules.forEach { cr ->
+            val condDesc = cr.conditions.joinToString(" ${cr.logic} ") { c ->
+              formatCompoundConditionShort(c, devices)
+            }
+            val actDesc = cr.actions.joinToString(", ") { a ->
+              val dName = devices.firstOrNull { it.serverId == a.deviceId }?.name ?: a.deviceId
+              formatDeviceActionLabel(a.deviceId, dName, a.action)
+            }
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(bgDark)
+                .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                  Text(
+                    text = cr.name.ifBlank { cr.label.ifBlank { "Luật ${cr.logic}" } },
+                    color = if (cr.enabled) textPrimary else textSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = "Nếu ($condDesc) -> $actDesc",
+                    color = textSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = "Cooldown: ${cr.cooldownSeconds.toInt()}s · Logic: ${cr.logic}",
+                    color = textSecondary,
+                    fontSize = 11.sp,
+                  )
+                }
+                Switch(
+                  checked = cr.enabled,
+                  onCheckedChange = { onToggleCompoundRuleEnabled(cr.ruleId, it) },
+                  colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = accentCyan,
+                  ),
+                )
+              }
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                CompactActionChip(
+                  label = "Sửa",
+                  textColor = accentCyan,
+                  borderColor = accentCyan,
+                  bgColor = Color(0xFFE6F3F2),
+                  modifier = Modifier.weight(1f),
+                  onClick = {
+                    editingCompound = cr
+                    showCompoundDialog = true
+                  },
+                )
+                CompactActionChip(
+                  label = "Xóa",
+                  textColor = accentRed,
+                  borderColor = Color(0xFFF1C6C5),
+                  bgColor = Color(0xFFFDF2F2),
+                  modifier = Modifier.weight(1f),
+                  onClick = { onDeleteCompoundRule(cr.ruleId) },
+                )
+              }
+            }
+          }
+        }
       }
 
-      if (customScenes.isEmpty()) {
-        Text(
-          text = "Chưa có ngữ cảnh tùy chỉnh (Ví dụ: Đi ngủ -> Tắt đèn, khóa cửa).",
-          color = textSecondary,
-          fontSize = 12.sp,
-        )
-      } else {
-        customScenes.forEach { scene ->
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(bgDark)
-              .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-              .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
+      // 4. Luật liên kết thiết bị cơ bản (Simple Rules)
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(16.dp))
+          .background(cardBg)
+          .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+          .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Luật liên kết thiết bị",
+            color = textPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+          )
+          CompactActionChip(
+            label = "+ Tạo luật",
+            textColor = accentCyan,
+            borderColor = accentCyan,
+            bgColor = Color(0xFFE6F3F2),
+            onClick = { showCreateRuleDialog = true },
+          )
+        }
+
+        if (automationRules.isEmpty()) {
+          Text(
+            text = "Chưa có luật liên kết (Khi thiết bị A bật/tắt thì điều khiển thiết bị B).",
+            color = textSecondary,
+            fontSize = 12.sp,
+          )
+        } else {
+          automationRules.forEach { rule ->
+            val fallbackTitle =
+              "Khi ${rule.whenDeviceName} = ${rule.whenState} -> ${formatDeviceActionLabel(rule.thenDeviceId, rule.thenDeviceName, rule.thenAction)}"
             Column(
-              modifier = Modifier.weight(1f).padding(end = 8.dp),
-              verticalArrangement = Arrangement.spacedBy(2.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(bgDark)
+                .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-              Text(
-                text = scene.phrase,
-                color = textPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              Text(
-                text = scene.stepsSummary.ifBlank { "${scene.steps.size} bước thiết bị" },
-                color = textSecondary,
-                fontSize = 11.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-              Button(
-                onClick = { onRunScene(scene) },
-                colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.height(30.dp),
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
               ) {
-                Text(
-                  text = "Chạy",
-                  color = Color.White,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Medium,
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                  Text(
+                    text = rule.label.ifBlank { fallbackTitle },
+                    color = if (rule.enabled) textPrimary else textSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  if (rule.ownerName.isNotBlank()) {
+                    Text(
+                      text = "Tạo bởi ${rule.ownerName} (Tầng ${rule.ownerTier})",
+                      color = textSecondary,
+                      fontSize = 11.sp,
+                    )
+                  }
+                }
+                Switch(
+                  checked = rule.enabled,
+                  onCheckedChange = { onToggleRuleEnabled(rule.ruleId, it) },
+                  colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = accentCyan,
+                  ),
                 )
               }
               CompactActionChip(
-                label = "Xóa",
+                label = "Xóa luật",
                 textColor = accentRed,
                 borderColor = Color(0xFFF1C6C5),
                 bgColor = Color(0xFFFDF2F2),
-                onClick = { onDeleteScene(scene.commandId) },
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onDeleteRule(rule.ruleId) },
               )
             }
           }
         }
       }
-    }
+
+      // 5. Ngữ cảnh nhiều bước (Scenes - hỗ trợ Chạy / Bật-Tắt / Sửa / Xóa)
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(16.dp))
+          .background(cardBg)
+          .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+          .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Ngữ cảnh nhiều bước",
+            color = textPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+          )
+          CompactActionChip(
+            label = "+ Tạo ngữ cảnh",
+            textColor = accentCyan,
+            borderColor = accentCyan,
+            bgColor = Color(0xFFE6F3F2),
+            onClick = {
+              editingScene = null
+              showSceneDialog = true
+            },
+          )
+        }
+
+        if (customScenes.isEmpty()) {
+          Text(
+            text = "Chưa có ngữ cảnh tùy chỉnh (Ví dụ: Đi ngủ -> Tắt đèn, khóa cửa).",
+            color = textSecondary,
+            fontSize = 12.sp,
+          )
+        } else {
+          customScenes.forEach { scene ->
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(bgDark)
+                .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
+                .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                  Text(
+                    text = scene.phrase,
+                    color = if (scene.enabled) textPrimary else textSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = scene.stepsSummary.ifBlank { "${scene.steps.size} bước thiết bị" },
+                    color = textSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+                Switch(
+                  checked = scene.enabled,
+                  onCheckedChange = { onToggleSceneEnabled(scene.commandId, it) },
+                  colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = accentCyan,
+                  ),
+                )
+              }
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Button(
+                  onClick = { onRunScene(scene) },
+                  enabled = scene.enabled,
+                  colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
+                  shape = RoundedCornerShape(8.dp),
+                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                  modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                ) {
+                  Text("Chạy", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                CompactActionChip(
+                  label = "Sửa",
+                  textColor = accentCyan,
+                  borderColor = accentCyan,
+                  bgColor = Color(0xFFE6F3F2),
+                  modifier = Modifier.weight(1f),
+                  onClick = {
+                    editingScene = scene
+                    showSceneDialog = true
+                  },
+                )
+                CompactActionChip(
+                  label = "Xóa",
+                  textColor = accentRed,
+                  borderColor = Color(0xFFF1C6C5),
+                  bgColor = Color(0xFFFDF2F2),
+                  modifier = Modifier.weight(1f),
+                  onClick = { onDeleteScene(scene.commandId) },
+                )
+              }
+            }
+          }
+        }
+      }
+
+      // 6. Reset tự động hóa có chọn phạm vi (Chỉ Chủ nhà Tier 1)
+      if (selectedTier == 1) {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(cardBg)
+            .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+            .padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text = "Khôi phục / Reset tự động hóa",
+            color = textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+          Text(
+            text = "Chọn phạm vi cần xóa sạch hẹn giờ, lịch, luật liên kết hoặc đặt lại toàn bộ cấu hình.",
+            color = textSecondary,
+            fontSize = 12.sp,
+          )
+          Button(
+            onClick = { showResetDialog = true },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFDF2F2), contentColor = accentRed),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 46.dp)
+              .border(1.dp, Color(0xFFF1C6C5), RoundedCornerShape(10.dp)),
+          ) {
+            Text("Reset tự động hóa có chọn phạm vi", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+          }
+        }
+      }
     }
   }
 
-  if (showCreateTimerDialog) {
-    CreateTimerDialog(
+  if (showTimerDialog) {
+    CreateOrEditTimerDialog(
       devices = devices,
+      initialTimer = editingTimer,
       accentCyan = accentCyan,
       cardBg = cardBg,
       cardBorder = cardBorder,
       textPrimary = textPrimary,
       textSecondary = textSecondary,
-      onDismiss = { showCreateTimerDialog = false },
+      onDismiss = { showTimerDialog = false },
       onConfirm = { devId, act, secs, rep ->
-        showCreateTimerDialog = false
-        onCreateTimer(devId, act, secs, rep)
+        showTimerDialog = false
+        val target = editingTimer
+        if (target == null) {
+          onCreateTimer(devId, act, secs, rep)
+        } else {
+          onUpdateTimer(target.id, devId, act, secs, rep)
+        }
       },
     )
   }
 
-  if (showCreateScheduleDialog) {
-    CreateClockScheduleDialog(
+  if (showScheduleDialog) {
+    CreateOrEditClockScheduleDialog(
       devices = devices,
+      initialSchedule = editingSchedule,
       accentCyan = accentCyan,
       accentRed = accentRed,
       cardBg = cardBg,
       cardBorder = cardBorder,
       textPrimary = textPrimary,
       textSecondary = textSecondary,
-      onDismiss = { showCreateScheduleDialog = false },
-      onConfirm = { devId, act, hhmm, type, lbl ->
-        showCreateScheduleDialog = false
-        onCreateSchedule(devId, act, hhmm, type, lbl)
+      onDismiss = { showScheduleDialog = false },
+      onConfirm = { devId, act, hhmm, type, weekdays, lbl ->
+        showScheduleDialog = false
+        val target = editingSchedule
+        if (target == null) {
+          onCreateSchedule(devId, act, hhmm, type, weekdays, lbl)
+        } else {
+          onUpdateSchedule(target.scheduleId, devId, act, hhmm, type, weekdays, target.enabled, lbl)
+        }
       },
     )
   }
@@ -643,21 +945,83 @@ fun DevicesScreenTab(
     )
   }
 
-  if (showCreateSceneDialog) {
-    CreateSceneDialog(
+  if (showCompoundDialog) {
+    CreateOrEditCompoundRuleDialog(
       devices = devices,
+      initialRule = editingCompound,
       accentCyan = accentCyan,
       accentRed = accentRed,
       cardBg = cardBg,
       cardBorder = cardBorder,
       textPrimary = textPrimary,
       textSecondary = textSecondary,
-      onDismiss = { showCreateSceneDialog = false },
-      onConfirm = { phrase, stepsText, steps ->
-        showCreateSceneDialog = false
-        onCreateScene(phrase, stepsText, steps)
+      onDismiss = { showCompoundDialog = false },
+      onConfirm = { name, logic, conds, acts, elseActs, cooldown ->
+        showCompoundDialog = false
+        val target = editingCompound
+        if (target == null) {
+          onCreateCompoundRule(name, logic, conds, acts, elseActs, cooldown, name)
+        } else {
+          onUpdateCompoundRule(target.ruleId, name, logic, conds, acts, elseActs, cooldown, target.enabled, name)
+        }
       },
     )
+  }
+
+  if (showSceneDialog) {
+    CreateOrEditSceneDialog(
+      devices = devices,
+      initialScene = editingScene,
+      accentCyan = accentCyan,
+      accentRed = accentRed,
+      cardBg = cardBg,
+      cardBorder = cardBorder,
+      textPrimary = textPrimary,
+      textSecondary = textSecondary,
+      onDismiss = { showSceneDialog = false },
+      onConfirm = { phrase, stepsText, steps ->
+        showSceneDialog = false
+        val target = editingScene
+        if (target == null) {
+          onCreateScene(phrase, stepsText, steps)
+        } else {
+          onUpdateScene(target.commandId, phrase, stepsText, steps, target.enabled)
+        }
+      },
+    )
+  }
+
+  if (showResetDialog) {
+    ResetAutomationScopeDialog(
+      accentCyan = accentCyan,
+      accentRed = accentRed,
+      cardBg = cardBg,
+      textPrimary = textPrimary,
+      textSecondary = textSecondary,
+      onDismiss = { showResetDialog = false },
+      onConfirmScope = { scopeKey ->
+        showResetDialog = false
+        onResetAutomation(scopeKey)
+      },
+    )
+  }
+}
+
+private fun formatCompoundConditionShort(
+  c: CompoundConditionItem,
+  devices: List<HardwareDevice>,
+): String {
+  return when (c.source) {
+    "temp_sensor" -> "Nhiệt độ ${c.operator} ${c.value}°C"
+    "humidity_sensor" -> "Độ ẩm ${c.operator} ${c.value}%"
+    "soil_sensor" -> "Độ ẩm đất ${c.operator} ${c.value}%"
+    "sound_sensor" -> "Âm thanh = ${c.value}"
+    "house_mode" -> "Chế độ = ${c.value}"
+    "time_window" -> "${c.startHhmm}-${c.endHhmm}"
+    else -> {
+      val name = devices.firstOrNull { it.serverId == c.source }?.name ?: c.source
+      "$name = ${c.value}"
+    }
   }
 }
 
@@ -668,15 +1032,16 @@ private fun CompactActionChip(
   borderColor: Color,
   bgColor: Color,
   onClick: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   Box(
-    modifier = Modifier
-      .height(30.dp)
+    modifier = modifier
+      .heightIn(min = 44.dp)
       .clip(RoundedCornerShape(8.dp))
       .background(bgColor)
       .border(1.dp, borderColor, RoundedCornerShape(8.dp))
       .clickable { onClick() }
-      .padding(horizontal = 10.dp),
+      .padding(horizontal = 10.dp, vertical = 6.dp),
     contentAlignment = Alignment.Center,
   ) {
     Text(
@@ -685,6 +1050,7 @@ private fun CompactActionChip(
       fontSize = 12.sp,
       fontWeight = FontWeight.Medium,
       maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
     )
   }
 }
@@ -714,8 +1080,9 @@ private fun DeviceSelectorRow(
 }
 
 @Composable
-private fun CreateTimerDialog(
+private fun CreateOrEditTimerDialog(
   devices: List<HardwareDevice>,
+  initialTimer: CountdownTimerItem?,
   accentCyan: Color,
   cardBg: Color,
   cardBorder: Color,
@@ -724,17 +1091,26 @@ private fun CreateTimerDialog(
   onDismiss: () -> Unit,
   onConfirm: (deviceId: String, action: String, seconds: Int, repeat: String) -> Unit,
 ) {
-  val defaultDev = devices.firstOrNull()?.serverId ?: "living_room_light"
+  val defaultDev = initialTimer?.deviceId ?: devices.firstOrNull()?.serverId ?: "living_room_light"
   var selectedDeviceId by remember { mutableStateOf(defaultDev) }
-  var turnOn by remember { mutableStateOf(true) }
-  var secondsInput by remember { mutableStateOf("10") }
-  var repeatType by remember { mutableStateOf("once") }
+  var turnOn by remember {
+    mutableStateOf(
+      initialTimer?.let { it.action == "turn_on" || it.action == "open" || it.targetStateOn } ?: true
+    )
+  }
+  var secondsInput by remember { mutableStateOf((initialTimer?.remainingSeconds ?: 10).coerceAtLeast(1).toString()) }
+  var repeatType by remember { mutableStateOf(initialTimer?.repeat?.ifBlank { "once" } ?: "once") }
 
   AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = cardBg,
     title = {
-      Text("Tạo hẹn giờ đếm ngược", color = textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+      Text(
+        text = if (initialTimer == null) "Tạo hẹn giờ đếm ngược" else "Sửa hẹn giờ đếm ngược",
+        color = textPrimary,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+      )
     },
     text = {
       Column(
@@ -789,12 +1165,13 @@ private fun CreateTimerDialog(
           onConfirm(selectedDeviceId, canonicalDeviceAction(selectedDeviceId, turnOn), secs, repeatType)
         },
         colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
+        modifier = Modifier.heightIn(min = 44.dp),
       ) {
-        Text("Tạo hẹn giờ", color = Color.White)
+        Text(if (initialTimer == null) "Tạo hẹn giờ" else "Lưu thay đổi", color = Color.White)
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
         Text("Hủy", color = textSecondary)
       }
     },
@@ -802,8 +1179,9 @@ private fun CreateTimerDialog(
 }
 
 @Composable
-private fun CreateClockScheduleDialog(
+private fun CreateOrEditClockScheduleDialog(
   devices: List<HardwareDevice>,
+  initialSchedule: ClockScheduleItem?,
   accentCyan: Color,
   accentRed: Color,
   cardBg: Color,
@@ -811,21 +1189,36 @@ private fun CreateClockScheduleDialog(
   textPrimary: Color,
   textSecondary: Color,
   onDismiss: () -> Unit,
-  onConfirm: (deviceId: String, action: String, timeHhmm: String, scheduleType: String, label: String) -> Unit,
+  onConfirm: (deviceId: String, action: String, timeHhmm: String, scheduleType: String, weekdays: List<Int>, label: String) -> Unit,
 ) {
-  val defaultDev = devices.firstOrNull()?.serverId ?: "living_room_light"
+  val defaultDev = initialSchedule?.deviceId ?: devices.firstOrNull()?.serverId ?: "living_room_light"
   var selectedDeviceId by remember { mutableStateOf(defaultDev) }
-  var turnOn by remember { mutableStateOf(false) }
-  var timeHhmm by remember { mutableStateOf("22:00") }
-  var scheduleType by remember { mutableStateOf("daily") }
-  var labelInput by remember { mutableStateOf("") }
+  var turnOn by remember {
+    mutableStateOf(
+      initialSchedule?.let { it.action == "turn_on" || it.action == "open" } ?: false
+    )
+  }
+  var timeHhmm by remember { mutableStateOf(initialSchedule?.timeHhmm?.ifBlank { "22:00" } ?: "22:00") }
+  var scheduleType by remember { mutableStateOf(initialSchedule?.scheduleType?.ifBlank { "daily" } ?: "daily") }
+  val selectedWeekdays = remember {
+    mutableStateListOf<Int>().apply {
+      val initDays = initialSchedule?.weekdays.orEmpty()
+      if (initDays.isNotEmpty()) addAll(initDays) else addAll(listOf(0, 1, 2, 3, 4))
+    }
+  }
+  var labelInput by remember { mutableStateOf(initialSchedule?.label ?: "") }
   var validationError by remember { mutableStateOf("") }
 
   AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = cardBg,
     title = {
-      Text("Đặt lịch theo giờ (Asia/Saigon)", color = textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+      Text(
+        text = if (initialSchedule == null) "Đặt lịch theo giờ (VN)" else "Sửa lịch theo giờ",
+        color = textPrimary,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+      )
     },
     text = {
       Column(
@@ -872,9 +1265,42 @@ private fun CreateClockScheduleDialog(
           modifier = Modifier.fillMaxWidth(),
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          TierChip("Một lần", scheduleType == "once", accentCyan, { scheduleType = "once" })
-          TierChip("Hằng ngày", scheduleType == "daily", accentCyan, { scheduleType = "daily" })
+        Text("Tần suất lặp", color = textSecondary, fontSize = 12.sp)
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          TierChip("Một lần", scheduleType == "once", accentCyan, { scheduleType = "once" }, Modifier.weight(1f))
+          TierChip("Hằng ngày", scheduleType == "daily", accentCyan, { scheduleType = "daily" }, Modifier.weight(1f))
+          TierChip("Hằng tuần", scheduleType == "weekly", accentCyan, { scheduleType = "weekly" }, Modifier.weight(1f))
+        }
+
+        if (scheduleType == "weekly") {
+          Text("Chọn các thứ trong tuần:", color = textSecondary, fontSize = 12.sp)
+          val days = listOf(0 to "T2", 1 to "T3", 2 to "T4", 3 to "T5", 4 to "T6", 5 to "T7", 6 to "CN")
+          days.chunked(4).forEach { rowDays ->
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              rowDays.forEach { (idx, lbl) ->
+                val isSel = idx in selectedWeekdays
+                TierChip(
+                  label = lbl,
+                  selected = isSel,
+                  activeColor = accentCyan,
+                  onClick = {
+                    if (isSel) selectedWeekdays.remove(idx) else selectedWeekdays.add(idx)
+                    validationError = ""
+                  },
+                  modifier = Modifier.weight(1f),
+                )
+              }
+              if (rowDays.size < 4) {
+                Spacer(modifier = Modifier.weight((4 - rowDays.size).toFloat()))
+              }
+            }
+          }
         }
 
         OutlinedTextField(
@@ -904,24 +1330,29 @@ private fun CreateClockScheduleDialog(
           val m = hhmmRegex.matchEntire(normalized)
           if (m == null) {
             validationError = "Vui lòng nhập giờ hợp lệ dạng HH:mm (ví dụ 22:00)."
+          } else if (scheduleType == "weekly" && selectedWeekdays.isEmpty()) {
+            validationError = "Vui lòng chọn ít nhất một thứ trong tuần."
           } else {
             val formatted = "${m.groupValues[1].padStart(2, '0')}:${m.groupValues[2]}"
+            val daysOut = if (scheduleType == "weekly") selectedWeekdays.distinct().sorted() else emptyList()
             onConfirm(
               selectedDeviceId,
               canonicalDeviceAction(selectedDeviceId, turnOn),
               formatted,
               scheduleType,
+              daysOut,
               labelInput.trim(),
             )
           }
         },
         colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
+        modifier = Modifier.heightIn(min = 44.dp),
       ) {
         Text("Lưu lịch", color = Color.White)
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
         Text("Hủy", color = textSecondary)
       }
     },
@@ -967,8 +1398,8 @@ private fun CreateAutomationRuleDialog(
         }, accentCyan)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          val onTxt = if (whenDeviceId == "main_door") "Đang mở (OPEN)" else "Đang bật (ON)"
-          val offTxt = if (whenDeviceId == "main_door") "Đang khóa (CLOSED)" else "Đang tắt (OFF)"
+          val onTxt = if (whenDeviceId == "main_door") "Mở (OPEN)" else "Bật (ON)"
+          val offTxt = if (whenDeviceId == "main_door") "Khóa (CLOSED)" else "Tắt (OFF)"
           TierChip(onTxt, whenActive, accentCyan, { whenActive = true })
           TierChip(offTxt, !whenActive, accentCyan, { whenActive = false })
         }
@@ -1021,12 +1452,13 @@ private fun CreateAutomationRuleDialog(
           }
         },
         colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
+        modifier = Modifier.heightIn(min = 44.dp),
       ) {
         Text("Tạo luật", color = Color.White)
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
         Text("Hủy", color = textSecondary)
       }
     },
@@ -1034,8 +1466,312 @@ private fun CreateAutomationRuleDialog(
 }
 
 @Composable
-private fun CreateSceneDialog(
+private fun CreateOrEditCompoundRuleDialog(
   devices: List<HardwareDevice>,
+  initialRule: CompoundRuleItem?,
+  accentCyan: Color,
+  accentRed: Color,
+  cardBg: Color,
+  cardBorder: Color,
+  textPrimary: Color,
+  textSecondary: Color,
+  onDismiss: () -> Unit,
+  onConfirm: (
+    name: String,
+    logic: String,
+    conditions: List<CompoundConditionItem>,
+    actions: List<CompoundActionItem>,
+    elseActions: List<CompoundActionItem>,
+    cooldownSeconds: Double,
+  ) -> Unit,
+) {
+  var nameInput by remember { mutableStateOf(initialRule?.name?.ifBlank { initialRule.label } ?: "") }
+  var logic by remember { mutableStateOf(initialRule?.logic?.ifBlank { "AND" } ?: "AND") }
+  var cooldownInput by remember { mutableStateOf((initialRule?.cooldownSeconds ?: 10.0).toInt().toString()) }
+
+  val conditions = remember {
+    mutableStateListOf<CompoundConditionItem>().apply {
+      if (initialRule != null && initialRule.conditions.isNotEmpty()) {
+        addAll(initialRule.conditions)
+      } else {
+        add(CompoundConditionItem(source = "temp_sensor", operator = ">=", value = "32"))
+      }
+    }
+  }
+  val actions = remember {
+    mutableStateListOf<CompoundActionItem>().apply {
+      if (initialRule != null && initialRule.actions.isNotEmpty()) {
+        addAll(initialRule.actions)
+      } else {
+        val d = devices.firstOrNull()?.serverId ?: "living_room_light"
+        add(CompoundActionItem(deviceId = d, action = canonicalDeviceAction(d, true)))
+      }
+    }
+  }
+  val elseActions = remember {
+    mutableStateListOf<CompoundActionItem>().apply {
+      if (initialRule != null) addAll(initialRule.elseActions)
+    }
+  }
+
+  // Condition builder state
+  var condSource by remember { mutableStateOf("temp_sensor") }
+  var condOp by remember { mutableStateOf(">=") }
+  var condValue by remember { mutableStateOf("32") }
+  var condStart by remember { mutableStateOf("18:00") }
+  var condEnd by remember { mutableStateOf("22:00") }
+
+  // Action builder state
+  var actDeviceId by remember { mutableStateOf(devices.firstOrNull()?.serverId ?: "living_room_light") }
+  var actTurnOn by remember { mutableStateOf(true) }
+  var validationError by remember { mutableStateOf("") }
+
+  val sources = listOf(
+    "temp_sensor" to "Nhiệt độ",
+    "humidity_sensor" to "Độ ẩm",
+    "soil_sensor" to "Độ ẩm đất",
+    "sound_sensor" to "Âm thanh",
+    "house_mode" to "Chế độ nhà",
+    "time_window" to "Khung giờ",
+  ) + devices.map { it.serverId to it.name }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = cardBg,
+    title = {
+      Text(
+        text = if (initialRule == null) "Tạo lệnh liên kết phức hợp" else "Sửa lệnh liên kết phức hợp",
+        color = textPrimary,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+      )
+    },
+    text = {
+      Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedTextField(
+          value = nameInput,
+          onValueChange = { nameInput = it },
+          label = { Text("Tên lệnh liên kết", fontSize = 12.sp) },
+          placeholder = { Text("VD: Nóng quá tự bật đèn", fontSize = 12.sp) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+
+        Text("Logic kết hợp điều kiện", color = textSecondary, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          TierChip("AND (Tất cả)", logic == "AND", accentCyan, { logic = "AND" }, Modifier.weight(1f))
+          TierChip("OR (Bất kỳ)", logic == "OR", accentCyan, { logic = "OR" }, Modifier.weight(1f))
+        }
+
+        Text("Thêm điều kiện:", color = textSecondary, fontSize = 12.sp)
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          sources.forEach { (srcKey, srcLabel) ->
+            TierChip(
+              label = srcLabel,
+              selected = condSource == srcKey,
+              activeColor = accentCyan,
+              onClick = {
+                condSource = srcKey
+                condValue = when (srcKey) {
+                  "temp_sensor" -> "32"
+                  "humidity_sensor" -> "80"
+                  "soil_sensor" -> "30"
+                  "sound_sensor" -> "DETECTED"
+                  "house_mode" -> "AWAY"
+                  "main_door" -> "OPEN"
+                  else -> "ON"
+                }
+              },
+            )
+          }
+        }
+
+        when (condSource) {
+          "temp_sensor", "humidity_sensor", "soil_sensor" -> {
+            Row(
+              modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              listOf(">", ">=", "<", "<=", "==").forEach { op ->
+                TierChip(op, condOp == op, accentCyan, { condOp = op })
+              }
+            }
+            OutlinedTextField(
+              value = condValue,
+              onValueChange = { condValue = it },
+              label = { Text("Ngưỡng giá trị", fontSize = 12.sp) },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+              modifier = Modifier.fillMaxWidth(),
+            )
+          }
+          "time_window" -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              OutlinedTextField(
+                value = condStart,
+                onValueChange = { condStart = it.take(5) },
+                label = { Text("Từ (HH:mm)", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+              )
+              OutlinedTextField(
+                value = condEnd,
+                onValueChange = { condEnd = it.take(5) },
+                label = { Text("Đến (HH:mm)", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+              )
+            }
+          }
+          "house_mode" -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              TierChip("HOME", condValue == "HOME", accentCyan, { condValue = "HOME" }, Modifier.weight(1f))
+              TierChip("AWAY", condValue == "AWAY", accentCyan, { condValue = "AWAY" }, Modifier.weight(1f))
+            }
+          }
+          "sound_sensor" -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              TierChip("Có tiếng động", condValue == "DETECTED", accentCyan, { condValue = "DETECTED" }, Modifier.weight(1f))
+              TierChip("Yên tĩnh", condValue == "QUIET", accentCyan, { condValue = "QUIET" }, Modifier.weight(1f))
+            }
+          }
+          else -> {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              val onLbl = if (condSource == "main_door") "OPEN" else "ON"
+              val offLbl = if (condSource == "main_door") "CLOSED" else "OFF"
+              TierChip(onLbl, condValue == onLbl, accentCyan, { condValue = onLbl }, Modifier.weight(1f))
+              TierChip(offLbl, condValue == offLbl, accentCyan, { condValue = offLbl }, Modifier.weight(1f))
+            }
+          }
+        }
+
+        CompactActionChip(
+          label = "+ Thêm điều kiện",
+          textColor = accentCyan,
+          borderColor = accentCyan,
+          bgColor = Color(0xFFE6F3F2),
+          modifier = Modifier.fillMaxWidth(),
+          onClick = {
+            val item = if (condSource == "time_window") {
+              CompoundConditionItem(source = "time_window", operator = "between", value = "", startHhmm = condStart.trim(), endHhmm = condEnd.trim())
+            } else {
+              val op = if (condSource in listOf("temp_sensor", "humidity_sensor", "soil_sensor")) condOp else "=="
+              CompoundConditionItem(source = condSource, operator = op, value = condValue.trim())
+            }
+            conditions.add(item)
+            validationError = ""
+          },
+        )
+
+        if (conditions.isNotEmpty()) {
+          Text("Danh sách điều kiện (${conditions.size}):", color = textSecondary, fontSize = 11.sp)
+          conditions.forEachIndexed { idx, c ->
+            CompactActionChip(
+              label = "${formatCompoundConditionShort(c, devices)} (Xóa)",
+              textColor = textPrimary,
+              borderColor = cardBorder,
+              bgColor = Color(0xFFF5F7F7),
+              modifier = Modifier.fillMaxWidth(),
+              onClick = { conditions.removeAt(idx) },
+            )
+          }
+        }
+
+        Text("Thêm hành động thực thi:", color = textSecondary, fontSize = 12.sp)
+        DeviceSelectorRow(devices, actDeviceId, { actDeviceId = it }, accentCyan)
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          val onTxt = if (actDeviceId == "main_door") "Mở" else "Bật"
+          val offTxt = if (actDeviceId == "main_door") "Khóa" else "Tắt"
+          TierChip(onTxt, actTurnOn, accentCyan, { actTurnOn = true })
+          TierChip(offTxt, !actTurnOn, accentCyan, { actTurnOn = false })
+          CompactActionChip(
+            label = "+ Hành động",
+            textColor = accentCyan,
+            borderColor = accentCyan,
+            bgColor = Color(0xFFE6F3F2),
+            modifier = Modifier.weight(1f),
+            onClick = {
+              actions.add(CompoundActionItem(actDeviceId, canonicalDeviceAction(actDeviceId, actTurnOn)))
+              validationError = ""
+            },
+          )
+        }
+
+        if (actions.isNotEmpty()) {
+          actions.forEachIndexed { idx, act ->
+            val dName = devices.firstOrNull { it.serverId == act.deviceId }?.name ?: act.deviceId
+            CompactActionChip(
+              label = "${formatDeviceActionLabel(act.deviceId, dName, act.action)} (Xóa)",
+              textColor = textPrimary,
+              borderColor = cardBorder,
+              bgColor = Color(0xFFF5F7F7),
+              modifier = Modifier.fillMaxWidth(),
+              onClick = { actions.removeAt(idx) },
+            )
+          }
+        }
+
+        OutlinedTextField(
+          value = cooldownInput,
+          onValueChange = { raw -> cooldownInput = raw.filter { it.isDigit() }.take(4) },
+          label = { Text("Thời gian nghỉ (cooldown giây)", fontSize = 12.sp) },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (validationError.isNotBlank()) {
+          Text(validationError, color = accentRed, fontSize = 12.sp)
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = {
+          if (conditions.isEmpty()) {
+            validationError = "Vui lòng giữ ít nhất 1 điều kiện."
+          } else if (actions.isEmpty()) {
+            validationError = "Vui lòng giữ ít nhất 1 hành động."
+          } else {
+            val cd = cooldownInput.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 10.0
+            onConfirm(
+              nameInput.trim(),
+              logic,
+              conditions.toList(),
+              actions.toList(),
+              elseActions.toList(),
+              cd,
+            )
+          }
+        },
+        colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
+        modifier = Modifier.heightIn(min = 44.dp),
+      ) {
+        Text(if (initialRule == null) "Tạo lệnh" else "Lưu thay đổi", color = Color.White)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
+        Text("Hủy", color = textSecondary)
+      }
+    },
+  )
+}
+
+@Composable
+private fun CreateOrEditSceneDialog(
+  devices: List<HardwareDevice>,
+  initialScene: CustomSceneItem?,
   accentCyan: Color,
   accentRed: Color,
   cardBg: Color,
@@ -1045,18 +1781,27 @@ private fun CreateSceneDialog(
   onDismiss: () -> Unit,
   onConfirm: (phrase: String, stepsText: String, steps: List<CustomSceneStep>) -> Unit,
 ) {
-  var phraseInput by remember { mutableStateOf("") }
-  var stepsTextInput by remember { mutableStateOf("") }
+  var phraseInput by remember { mutableStateOf(initialScene?.phrase ?: "") }
+  var stepsTextInput by remember { mutableStateOf(initialScene?.stepsSummary ?: "") }
   var pickerDeviceId by remember { mutableStateOf(devices.firstOrNull()?.serverId ?: "living_room_light") }
   var pickerTurnOn by remember { mutableStateOf(false) }
-  val selectedSteps = remember { mutableStateListOf<CustomSceneStep>() }
+  val selectedSteps = remember {
+    mutableStateListOf<CustomSceneStep>().apply {
+      if (initialScene != null) addAll(initialScene.steps)
+    }
+  }
   var validationError by remember { mutableStateOf("") }
 
   AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = cardBg,
     title = {
-      Text("Tạo ngữ cảnh nhiều bước", color = textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+      Text(
+        text = if (initialScene == null) "Tạo ngữ cảnh nhiều bước" else "Sửa ngữ cảnh nhiều bước",
+        color = textPrimary,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+      )
     },
     text = {
       Column(
@@ -1085,20 +1830,19 @@ private fun CreateSceneDialog(
         DeviceSelectorRow(devices, pickerDeviceId, { pickerDeviceId = it }, accentCyan)
         Row(
           modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val onTxt = if (pickerDeviceId == "main_door") "Mở" else "Bật"
-            val offTxt = if (pickerDeviceId == "main_door") "Khóa" else "Tắt"
-            TierChip(onTxt, pickerTurnOn, accentCyan, { pickerTurnOn = true })
-            TierChip(offTxt, !pickerTurnOn, accentCyan, { pickerTurnOn = false })
-          }
+          val onTxt = if (pickerDeviceId == "main_door") "Mở" else "Bật"
+          val offTxt = if (pickerDeviceId == "main_door") "Khóa" else "Tắt"
+          TierChip(onTxt, pickerTurnOn, accentCyan, { pickerTurnOn = true })
+          TierChip(offTxt, !pickerTurnOn, accentCyan, { pickerTurnOn = false })
           CompactActionChip(
             label = "+ Thêm",
             textColor = accentCyan,
             borderColor = accentCyan,
             bgColor = Color(0xFFE6F3F2),
+            modifier = Modifier.weight(1f),
             onClick = {
               val step = CustomSceneStep(pickerDeviceId, canonicalDeviceAction(pickerDeviceId, pickerTurnOn))
               if (selectedSteps.none { it.deviceId == step.deviceId && it.action == step.action }) {
@@ -1165,12 +1909,74 @@ private fun CreateSceneDialog(
           }
         },
         colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
+        modifier = Modifier.heightIn(min = 44.dp),
       ) {
         Text("Lưu ngữ cảnh", color = Color.White)
       }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) {
+      TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
+        Text("Hủy", color = textSecondary)
+      }
+    },
+  )
+}
+
+@Composable
+private fun ResetAutomationScopeDialog(
+  accentCyan: Color,
+  accentRed: Color,
+  cardBg: Color,
+  textPrimary: Color,
+  textSecondary: Color,
+  onDismiss: () -> Unit,
+  onConfirmScope: (String) -> Unit,
+) {
+  var selectedScope by remember { mutableStateOf("timers") }
+  val scopes = listOf(
+    "timers" to "Hẹn giờ đếm ngược",
+    "schedules" to "Lịch theo giờ",
+    "rules" to "Luật liên kết & phức hợp",
+    "custom_commands" to "Ngữ cảnh nhiều bước",
+    "devices" to "Tắt/Khóa toàn bộ thiết bị",
+    "all" to "Tất cả tự động hóa",
+  )
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = cardBg,
+    title = {
+      Text("Chọn phạm vi Reset", color = textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          text = "Chọn mục bạn muốn đặt lại về trạng thái mặc định:",
+          color = textSecondary,
+          fontSize = 12.sp,
+        )
+        scopes.forEach { (key, label) ->
+          TierChip(
+            label = label,
+            selected = selectedScope == key,
+            activeColor = if (key == "all" || key == "devices") accentRed else accentCyan,
+            onClick = { selectedScope = key },
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = { onConfirmScope(selectedScope) },
+        colors = ButtonDefaults.buttonColors(containerColor = accentRed),
+        modifier = Modifier.heightIn(min = 44.dp),
+      ) {
+        Text("Thực hiện Reset", color = Color.White)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
         Text("Hủy", color = textSecondary)
       }
     },

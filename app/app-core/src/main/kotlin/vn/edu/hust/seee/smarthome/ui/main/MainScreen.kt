@@ -1,25 +1,9 @@
 package vn.edu.hust.seee.smarthome.ui.main
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioRecord
-import android.media.AudioTrack
-import android.media.MediaRecorder
-import android.media.audiofx.AcousticEchoCanceler
-import android.media.audiofx.AutomaticGainControl
-import android.media.audiofx.NoiseSuppressor
 import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.util.Base64
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,20 +18,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -65,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.navigation3.runtime.NavKey
 import java.io.BufferedReader
@@ -73,140 +62,46 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
+import vn.edu.hust.seee.smarthome.data.DeviceSyncReconciler
+import vn.edu.hust.seee.smarthome.data.HttpApiResult
+import vn.edu.hust.seee.smarthome.data.ReconciledDeviceInput
+import vn.edu.hust.seee.smarthome.data.ServerHttpClient
+import vn.edu.hust.seee.smarthome.data.SnapshotParser
+import vn.edu.hust.seee.smarthome.data.VoiceAudioEngine
 import vn.edu.hust.seee.smarthome.ui.main.components.BottomTabItem
-import vn.edu.hust.seee.smarthome.ui.main.models.AuthTestCaseItem
+import vn.edu.hust.seee.smarthome.ui.main.models.AuditLogEntry
 import vn.edu.hust.seee.smarthome.ui.main.models.AutomationRuleItem
-import vn.edu.hust.seee.smarthome.ui.main.models.CapturedVoiceSample
+import vn.edu.hust.seee.smarthome.ui.main.models.BoardHealthState
 import vn.edu.hust.seee.smarthome.ui.main.models.ClockScheduleItem
+import vn.edu.hust.seee.smarthome.ui.main.models.CompoundActionItem
+import vn.edu.hust.seee.smarthome.ui.main.models.CompoundConditionItem
+import vn.edu.hust.seee.smarthome.ui.main.models.CompoundRuleItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CountdownTimerItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CustomSceneItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CustomSceneStep
-import vn.edu.hust.seee.smarthome.ui.main.models.EnrolledVoiceProfile
-import vn.edu.hust.seee.smarthome.ui.main.models.HardwareDevice
-import vn.edu.hust.seee.smarthome.ui.main.models.formatDeviceActionLabel
+import vn.edu.hust.seee.smarthome.ui.main.models.FamilyMemberEntry
+import vn.edu.hust.seee.smarthome.ui.main.models.GuestInviteItem
+import vn.edu.hust.seee.smarthome.ui.main.models.KnowledgeBaseEntry
+import vn.edu.hust.seee.smarthome.ui.main.models.OtpRequestResult
+import vn.edu.hust.seee.smarthome.ui.main.models.PendingAutomationConfirmation
+import vn.edu.hust.seee.smarthome.ui.main.models.VoiceLatencyTelemetry
 import vn.edu.hust.seee.smarthome.ui.main.tabs.AccountScreenTab
 import vn.edu.hust.seee.smarthome.ui.main.tabs.DevicesScreenTab
 import vn.edu.hust.seee.smarthome.ui.main.tabs.HomeScreenTab
 import vn.edu.hust.seee.smarthome.ui.main.tabs.VoiceScreenTab
-
-private fun pushPhoneNotification(
-  context: Context,
-  title: String,
-  body: String,
-  notificationId: Int = (System.currentTimeMillis() % 10000).toInt(),
-) {
-  try {
-    val channelId = "smarthome_high_alerts"
-    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val channel = NotificationChannel(
-        channelId,
-        "Cảnh báo & Hẹn giờ Nhà Thông Minh",
-        NotificationManager.IMPORTANCE_HIGH,
-      ).apply {
-        description = "Thông báo trạng thái thiết bị, cảnh báo an ninh và nhắc hẹn giờ"
-        enableVibration(true)
-      }
-      manager.createNotificationChannel(channel)
-    }
-    val builder = NotificationCompat.Builder(context, channelId)
-      .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-      .setContentTitle(title)
-      .setContentText(body)
-      .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-      .setPriority(NotificationCompat.PRIORITY_HIGH)
-      .setDefaults(NotificationCompat.DEFAULT_ALL)
-      .setAutoCancel(true)
-    manager.notify(notificationId, builder.build())
-  } catch (_: Exception) {}
-}
-
-private const val ANDROID_ECHO_TAIL_HOLD_MS = 400L
-@Volatile
-private var androidAiPlaybackUntilMs: Long = 0L
-
-private fun captureMicPcmAndPitch(durationMs: Int = 1100): CapturedVoiceSample {
-  return try {
-    val nowMs = System.currentTimeMillis()
-    if (nowMs < androidAiPlaybackUntilMs + ANDROID_ECHO_TAIL_HOLD_MS) {
-      return CapturedVoiceSample(126.0, "")
-    }
-    val sampleRate = 16000
-    val minBuf = AudioRecord.getMinBufferSize(
-      sampleRate,
-      AudioFormat.CHANNEL_IN_MONO,
-      AudioFormat.ENCODING_PCM_16BIT,
-    )
-    if (minBuf <= 0) return CapturedVoiceSample(126.0, "")
-    val recorder = AudioRecord(
-      MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-      sampleRate,
-      AudioFormat.CHANNEL_IN_MONO,
-      AudioFormat.ENCODING_PCM_16BIT,
-      minBuf * 2,
-    )
-    if (recorder.state != AudioRecord.STATE_INITIALIZED) return CapturedVoiceSample(126.0, "")
-    var aec: AcousticEchoCanceler? = null
-    var ns: NoiseSuppressor? = null
-    var agc: AutomaticGainControl? = null
-    try {
-      val sessionId = recorder.audioSessionId
-      if (AcousticEchoCanceler.isAvailable()) {
-        aec = AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
-      }
-      if (NoiseSuppressor.isAvailable()) {
-        ns = NoiseSuppressor.create(sessionId)?.apply { enabled = true }
-      }
-      if (AutomaticGainControl.isAvailable()) {
-        agc = AutomaticGainControl.create(sessionId)?.apply { enabled = false }
-      }
-    } catch (_: Exception) {}
-    val totalSamples = (sampleRate * durationMs) / 1000
-    val buffer = ShortArray(totalSamples)
-    recorder.startRecording()
-    var readTotal = 0
-    while (readTotal < totalSamples) {
-      val r = recorder.read(buffer, readTotal, totalSamples - readTotal)
-      if (r <= 0) break
-      readTotal += r
-    }
-    recorder.stop()
-    try { aec?.release() } catch (_: Exception) {}
-    try { ns?.release() } catch (_: Exception) {}
-    try { agc?.release() } catch (_: Exception) {}
-    recorder.release()
-    if (readTotal < 1600) return CapturedVoiceSample(126.0, "")
-    var zeroCrossings = 0
-    for (i in 1 until readTotal) {
-      if ((buffer[i - 1] >= 0 && buffer[i] < 0) || (buffer[i - 1] < 0 && buffer[i] >= 0)) {
-        zeroCrossings++
-      }
-    }
-    val rawZeroRate = (zeroCrossings * sampleRate.toDouble()) / (2.0 * readTotal)
-    val f0 = rawZeroRate.coerceIn(95.0, 260.0)
-    val byteBuf = ByteBuffer.allocate(readTotal * 2).order(ByteOrder.LITTLE_ENDIAN)
-    for (i in 0 until readTotal) {
-      byteBuf.putShort(buffer[i])
-    }
-    val b64 = Base64.encodeToString(byteBuf.array(), Base64.NO_WRAP)
-    CapturedVoiceSample(f0, b64)
-  } catch (_: Exception) {
-    CapturedVoiceSample(126.0, "")
-  }
-}
 
 @Composable
 fun MainScreen(
@@ -226,19 +121,54 @@ fun MainScreen(
   val textPrimary = Color(0xFF172B31)
   val textSecondary = Color(0xFF687A80)
 
-  var currentTab by remember { mutableIntStateOf(0) }
+  val offlinePrefs = remember { context.getSharedPreferences("smarthome_prefs", Context.MODE_PRIVATE) }
+
+  var serverBaseUrl by remember {
+    mutableStateOf(
+      ServerHttpClient.normalizeServerBaseUrl(
+        offlinePrefs.getString("server_base_url", ServerHttpClient.DEFAULT_PRIMARY_BASE).orEmpty()
+      ).ifBlank { ServerHttpClient.DEFAULT_PRIMARY_BASE }
+    )
+  }
+  var serverUrlInput by remember { mutableStateOf(serverBaseUrl) }
+  var activeWorkingBaseState by remember { mutableStateOf("") }
+
+  var activeSessionToken by remember {
+    mutableStateOf(offlinePrefs.getString("active_session_token", "").orEmpty())
+  }
+  var selectedTier by remember {
+    mutableIntStateOf(offlinePrefs.getInt("selected_tier", 0))
+  }
+  var activeSpeakerName by remember {
+    mutableStateOf(offlinePrefs.getString("active_speaker_name", "Chưa đăng nhập").orEmpty().ifBlank { "Chưa đăng nhập" })
+  }
+  var authEmail by remember {
+    mutableStateOf(offlinePrefs.getString("auth_email", "").orEmpty())
+  }
+  var guestSessionExpiresAtEpochSec by remember {
+    val raw = offlinePrefs.getFloat("guest_expires_at", -1f)
+    mutableStateOf(if (raw > 0f) raw.toDouble() else null)
+  }
+  var guestSessionDurationLabel by remember {
+    mutableStateOf(offlinePrefs.getString("guest_duration_label", "").orEmpty())
+  }
+  var guestSessionName by remember {
+    mutableStateOf(offlinePrefs.getString("guest_name", "").orEmpty())
+  }
+
+  val isAuthenticated = activeSessionToken.isNotBlank()
+  var currentTab by remember { mutableIntStateOf(if (isAuthenticated) 0 else 3) }
+  var accountSubScreen by remember { mutableStateOf(if (isAuthenticated) "menu" else "auth") }
   var showVoiceSheet by remember { mutableStateOf(false) }
 
   var isOnlineMode by remember { mutableStateOf(true) }
   var serverSynced by remember { mutableStateOf(false) }
   var lastSyncTime by remember { mutableStateOf("--:--:--") }
-  var boardOnline by remember { mutableStateOf(true) }
-  var boardStatusVi by remember { mutableStateOf("Đang kết nối") }
-  var boardLastSeenVi by remember { mutableStateOf("") }
-  var boardOfflineResyncCount by remember { mutableIntStateOf(0) }
+  var boardHealth by remember { mutableStateOf(BoardHealthState()) }
+  var houseMode by remember { mutableStateOf("HOME") }
+  val offlineLockedDevices = remember { mutableStateListOf("main_door", "alarm_siren") }
   val deviceBoardOnline = remember { mutableStateMapOf<String, Boolean>() }
   val deviceLastSeenVi = remember { mutableStateMapOf<String, String>() }
-  val offlinePrefs = remember { context.getSharedPreferences("smarthome_prefs", Context.MODE_PRIVATE) }
   var boardLanHost by remember {
     mutableStateOf(
       offlinePrefs.getString("board_lan_host", "smarthome-esp8266.local")
@@ -255,17 +185,17 @@ fun MainScreen(
     )
   }
   var isListeningMic by remember { mutableStateOf(false) }
-  var isUploadingVoiceToServer by remember { mutableStateOf(false) }
+  var micErrorState by remember { mutableStateOf(false) }
+  var micRmsLevel by remember { mutableFloatStateOf(0f) }
+  var echoGuardActive by remember { mutableStateOf(false) }
   var ttsEnabled by remember { mutableStateOf(true) }
+  var voiceTelemetry by remember { mutableStateOf(VoiceLatencyTelemetry()) }
 
-  var selectedTier by remember { mutableIntStateOf(0) }
-  var activeSpeakerName by remember { mutableStateOf("Chưa đăng nhập") }
-  var lastDetectedF0 by remember { mutableDoubleStateOf(126.0) }
-  var lastCosineScore by remember { mutableDoubleStateOf(0.92) }
-
-  var authEmail by remember { mutableStateOf("") }
   var authPassword by remember { mutableStateOf("") }
+  var authConfirmPassword by remember { mutableStateOf("") }
   var authOtpInput by remember { mutableStateOf("") }
+  var authOtpRequired by remember { mutableStateOf(false) }
+  var authOtpResendCountdownSec by remember { mutableIntStateOf(0) }
   var authStepDone by remember { mutableIntStateOf(0) }
   var authStatusMessage by remember {
     mutableStateOf("Nhập email và mật khẩu để đăng nhập hoặc quét mã QR mời khách.")
@@ -275,43 +205,56 @@ fun MainScreen(
   var voiceInput by remember { mutableStateOf("") }
   var lastSpokenText by remember { mutableStateOf("") }
   var hasVoiceCommandResult by remember { mutableStateOf(false) }
-  var micErrorState by remember { mutableStateOf(false) }
   var selectedRoomFilter by remember { mutableStateOf("Tất cả") }
-  var accountSubScreen by remember { mutableStateOf("menu") }
   var showTechLogs by remember { mutableStateOf(false) }
-  var newMemberName by remember { mutableStateOf("Thành viên Minh") }
-  var newMemberTier by remember { mutableIntStateOf(2) }
+  var newMemberName by remember { mutableStateOf("Khách mời") }
 
   var allowlistTargetEmail by remember { mutableStateOf("") }
   var allowlistTargetTier by remember { mutableIntStateOf(2) }
   var allowlistStatusMessage by remember { mutableStateOf("") }
   var allowlistStatusColor by remember { mutableStateOf(accentCyan) }
+  val familyMembers = remember { mutableStateListOf<FamilyMemberEntry>() }
+
+  var ownerPinIsSet by remember { mutableStateOf<Boolean?>(null) }
+  var ownerPinStatusMessage by remember { mutableStateOf("") }
+  var ownerPinIsError by remember { mutableStateOf(false) }
+
   var guestQrDuration by remember { mutableStateOf("1d") }
-  var guestQrCountdown by remember { mutableIntStateOf(10) }
+  var guestInviteTier by remember { mutableIntStateOf(3) }
   var guestPinInput by remember { mutableStateOf("") }
   var guestPinConfirmInput by remember { mutableStateOf("") }
   var guestNeedsPinSetup by remember { mutableStateOf(false) }
   var guestInviteToken by remember { mutableStateOf("") }
   var guestInviteUrl by remember { mutableStateOf("") }
+  var guestInviteExpiresAtEpochSec by remember { mutableStateOf<Double?>(null) }
   var guestInviteStatus by remember { mutableStateOf("") }
   var guestInviteIsError by remember { mutableStateOf(false) }
+  val guestInvitesList = remember { mutableStateListOf<GuestInviteItem>() }
 
   var speakerReply by remember { mutableStateOf("Chưa có lệnh") }
   val voiceConversation = remember { mutableStateListOf<Pair<String, String>>() }
-  var metricBadge by remember { mutableStateOf("Chưa đăng nhập") }
-  var lastStatusColor by remember { mutableStateOf(accentGreen) }
 
-  var temperature by remember { mutableDoubleStateOf(28.5) }
-  var humidity by remember { mutableIntStateOf(65) }
-  var soilMoisture by remember { mutableIntStateOf(62) }
+  // Sensors start null until real server telemetry arrives (no fake hardcoded defaults)
+  var temperature by remember { mutableStateOf<Double?>(null) }
+  var humidity by remember { mutableStateOf<Int?>(null) }
+  var soilMoisture by remember { mutableStateOf<Int?>(null) }
   var soundDetected by remember { mutableStateOf(false) }
   var soundEventCount by remember { mutableIntStateOf(0) }
 
   val activeTimers = remember { mutableStateListOf<CountdownTimerItem>() }
   val clockSchedules = remember { mutableStateListOf<ClockScheduleItem>() }
   val automationRules = remember { mutableStateListOf<AutomationRuleItem>() }
+  val compoundRules = remember { mutableStateListOf<CompoundRuleItem>() }
   val customScenes = remember { mutableStateListOf<CustomSceneItem>() }
-  val historyLogs = remember { mutableStateListOf("Ứng dụng đã sẵn sàng.") }
+  var pendingConfirmation by remember { mutableStateOf<PendingAutomationConfirmation?>(null) }
+
+  val auditLogs = remember { mutableStateListOf<AuditLogEntry>() }
+  val knowledgeBaseItems = remember { mutableStateListOf<KnowledgeBaseEntry>() }
+  var logsLoading by remember { mutableStateOf(false) }
+  var logsErrorMessage by remember { mutableStateOf("") }
+  var logsCategoryFilter by remember { mutableStateOf("") }
+  var logsSearchQuery by remember { mutableStateOf("") }
+
   val snackbarHostState = remember { SnackbarHostState() }
   var automationStatusMessage by remember { mutableStateOf("") }
   var automationStatusIsError by remember { mutableStateOf(false) }
@@ -327,16 +270,152 @@ fun MainScreen(
     )
   }
   val allowedDeviceIds = remember { mutableStateListOf<String>() }
+  val devices = remember { SnapshotParser.canonicalHardwareDevices() }
 
-  val devices = remember {
-    listOf(
-      HardwareDevice("living_room_light", "Đèn phòng khách", "Phòng khách", "lamp", "Đang bật", "Đang tắt"),
-      HardwareDevice("bedroom_light", "Đèn phòng ngủ", "Phòng ngủ", "lamp", "Đang bật", "Đang tắt"),
-      HardwareDevice("speaker_amp", "Nguồn mạch loa PAM8403", "Phòng khách", "speaker", "Đang bật", "Đang tắt"),
-      HardwareDevice("main_door", "Cửa chính", "Lối vào", "door", "Đang mở", "Đang khóa"),
-      HardwareDevice("alarm_siren", "Còi báo động", "Lối vào", "bell", "Đang bật", "Đang tắt"),
-      HardwareDevice("garden_pump", "Máy bơm tưới cây", "Sân vườn", "drop", "Đang bật", "Đang tắt"),
-    )
+  val reconciler = remember {
+    val savedClientId = offlinePrefs.getString("android_client_id", "").orEmpty()
+    if (savedClientId.isNotBlank()) {
+      DeviceSyncReconciler(savedClientId)
+    } else {
+      DeviceSyncReconciler().also {
+        offlinePrefs.edit().putString("android_client_id", it.clientId).apply()
+      }
+    }
+  }
+  val initialServerBaseUrl = serverBaseUrl
+  val initialSessionToken = activeSessionToken
+  val httpClient = remember {
+    ServerHttpClient(allowLocalDebugFallback = true).apply {
+      customServerBase = initialServerBaseUrl
+      activeSessionToken = initialSessionToken
+    }
+  }
+  val voiceAudioEngine = remember { VoiceAudioEngine() }
+
+  var activeWebSocket by remember { mutableStateOf<WebSocket?>(null) }
+  var wsConnected by remember { mutableStateOf(false) }
+  var wsGeminiConnected by remember { mutableStateOf(false) }
+  var activeVoiceTurnStartMs by remember { mutableLongStateOf(0L) }
+  var activeVoiceFirstAudioRecorded by remember { mutableStateOf(false) }
+
+  DisposableEffect(Unit) {
+    onDispose {
+      try { activeWebSocket?.close(1000, "dispose") } catch (_: Exception) {}
+      voiceAudioEngine.release()
+    }
+  }
+
+  fun persistSessionPrefs(
+    token: String,
+    tier: Int,
+    speakerName: String,
+    email: String,
+    guestExp: Double? = guestSessionExpiresAtEpochSec,
+    guestDur: String = guestSessionDurationLabel,
+    guestNm: String = guestSessionName,
+  ) {
+    offlinePrefs.edit().apply {
+      putString("active_session_token", token)
+      putInt("selected_tier", tier)
+      putString("active_speaker_name", speakerName)
+      putString("auth_email", email)
+      if (guestExp != null && guestExp > 0.0) {
+        putFloat("guest_expires_at", guestExp.toFloat())
+      } else {
+        remove("guest_expires_at")
+      }
+      putString("guest_duration_label", guestDur)
+      putString("guest_name", guestNm)
+    }.apply()
+  }
+
+  fun performCleanLogout(statusMsg: String, isError: Boolean = false) {
+    try { activeWebSocket?.close(1000, "logout") } catch (_: Exception) {}
+    activeWebSocket = null
+    wsConnected = false
+    wsGeminiConnected = false
+    voiceAudioEngine.stopMicCapture()
+    voiceAudioEngine.stopPlaybackImmediately()
+    isListeningMic = false
+    httpClient.clearSession()
+    reconciler.reset()
+
+    activeSessionToken = ""
+    selectedTier = 0
+    activeSpeakerName = "Chưa đăng nhập"
+    serverSynced = false
+    houseMode = "HOME"
+    allowedDeviceIds.clear()
+    for (k in deviceStates.keys.toList()) {
+      deviceStates[k] = false
+    }
+    temperature = null
+    humidity = null
+    soilMoisture = null
+    soundDetected = false
+    soundEventCount = 0
+    activeTimers.clear()
+    clockSchedules.clear()
+    automationRules.clear()
+    compoundRules.clear()
+    customScenes.clear()
+    pendingConfirmation = null
+    familyMembers.clear()
+    guestInvitesList.clear()
+    auditLogs.clear()
+    knowledgeBaseItems.clear()
+    automationStatusMessage = ""
+    automationStatusIsError = false
+    authPassword = ""
+    authConfirmPassword = ""
+    authOtpInput = ""
+    authOtpRequired = false
+    authOtpResendCountdownSec = 0
+    authStepDone = 0
+    guestPinInput = ""
+    guestPinConfirmInput = ""
+    guestNeedsPinSetup = false
+    guestInviteToken = ""
+    guestInviteUrl = ""
+    guestInviteExpiresAtEpochSec = null
+    guestInviteStatus = ""
+    guestInviteIsError = false
+    guestSessionExpiresAtEpochSec = null
+    guestSessionDurationLabel = ""
+    guestSessionName = ""
+    voiceConversation.clear()
+    hasVoiceCommandResult = false
+    lastSpokenText = ""
+    speakerReply = "Chưa có lệnh"
+    authStatusColor = if (isError) accentRed else accentCyan
+    authStatusMessage = statusMsg
+    currentTab = 3
+    accountSubScreen = "auth"
+    persistSessionPrefs("", 0, "Chưa đăng nhập", "", null, "", "")
+  }
+
+  LaunchedEffect(httpClient) {
+    httpClient.onSyncSuccess = { nowStr ->
+      scope.launch(Dispatchers.Main) {
+        serverSynced = true
+        lastSyncTime = nowStr
+        activeWorkingBaseState = httpClient.activeWorkingBase
+      }
+    }
+    httpClient.onUnauthorized = {
+      scope.launch(Dispatchers.Main) {
+        if (activeSessionToken.isNotBlank()) {
+          performCleanLogout("Phiên đăng nhập đã hết hạn hoặc bị thu hồi (HTTP 401). Vui lòng đăng nhập lại.", isError = true)
+        }
+      }
+    }
+  }
+
+  LaunchedEffect(authOtpResendCountdownSec) {
+    if (authOtpResendCountdownSec > 0) {
+      delay(1000L)
+      authOtpResendCountdownSec -= 1
+    }
   }
 
   fun extractServerSpokenReply(res: JSONObject?): String {
@@ -347,156 +426,9 @@ fun MainScreen(
     if (exact.isNotEmpty()) return exact
     val rep = res.optString("reply", "").trim()
     if (rep.isNotEmpty()) return rep
+    val repText = res.optString("reply_text", "").trim()
+    if (repText.isNotEmpty()) return repText
     return ""
-  }
-
-  fun addHistoryLog(entry: String) {
-    val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-    historyLogs.add(0, "[$timeStr] $entry")
-    if (historyLogs.size > 20) {
-      historyLogs.removeAt(historyLogs.lastIndex)
-    }
-  }
-
-  val micPermissionLauncher = rememberLauncherForActivityResult(
-    ActivityResultContracts.RequestPermission()
-  ) { granted ->
-    micPermissionGranted = granted
-    if (granted) micErrorState = false
-  }
-
-  LaunchedEffect(currentTab, showVoiceSheet) {
-    if (currentTab == 2 || showVoiceSheet) {
-      val granted = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.RECORD_AUDIO,
-      ) == PackageManager.PERMISSION_GRANTED
-      micPermissionGranted = granted
-      if (!granted) {
-        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-      }
-    }
-  }
-
-  var activeSessionToken by remember { mutableStateOf("") }
-  val isAuthenticated = activeSessionToken.isNotBlank()
-  val sessionCookies = remember { ConcurrentHashMap<String, String>() }
-
-  val visibleDevices = remember(isAuthenticated, selectedTier, allowedDeviceIds.toList()) {
-    if (!isAuthenticated) {
-      emptyList()
-    } else {
-      val tierAllowed = when (selectedTier) {
-        1 -> setOf("living_room_light", "bedroom_light", "speaker_amp", "main_door", "alarm_siren", "garden_pump")
-        2 -> setOf("living_room_light", "bedroom_light", "garden_pump", "speaker_amp")
-        3 -> setOf("living_room_light", "bedroom_light")
-        else -> emptySet()
-      }
-      if (allowedDeviceIds.isNotEmpty()) {
-        devices.filter { it.serverId in allowedDeviceIds && it.serverId in tierAllowed }
-      } else {
-        devices.filter { it.serverId in tierAllowed }
-      }
-    }
-  }
-
-  val allowLocalDebugFallback = true
-
-  fun captureCookiesFromResponse(conn: HttpURLConnection) {
-    val headerEntries = conn.headerFields ?: return
-    for ((key, values) in headerEntries) {
-      if (key != null && key.equals("Set-Cookie", ignoreCase = true) && values != null) {
-        for (rawCookie in values) {
-          val pair = rawCookie.substringBefore(";").trim()
-          val eqIdx = pair.indexOf('=')
-          if (eqIdx > 0) {
-            val cName = pair.substring(0, eqIdx).trim()
-            val cVal = pair.substring(eqIdx + 1).trim()
-            if (cVal.isBlank() || rawCookie.contains("Max-Age=0", ignoreCase = true)) {
-              sessionCookies.remove(cName)
-            } else {
-              sessionCookies[cName] = cVal
-            }
-          }
-        }
-      }
-    }
-  }
-
-  fun buildCookieHeader(): String {
-    val merged = LinkedHashMap<String, String>()
-    merged.putAll(sessionCookies)
-    if (activeSessionToken.isNotBlank()) {
-      merged.putIfAbsent("sh_session_token", activeSessionToken)
-      merged.putIfAbsent("session_token", activeSessionToken)
-    }
-    if (merged.isEmpty()) return ""
-    return merged.entries.joinToString("; ") { "${it.key}=${it.value}" }
-  }
-
-  suspend fun callServerHttp(
-    endpoint: String,
-    method: String = "GET",
-    jsonBody: String? = null,
-  ): String? {
-    return withContext(Dispatchers.IO) {
-      val primaryBase = "https://desktop-iavbgcd.tail3020d6.ts.net"
-      val fallbackBase = "https://do-an-tot-nghiep-smart-home-voice-a.vercel.app"
-      val candidates = if (allowLocalDebugFallback) {
-        listOf("http://127.0.0.1:8088", primaryBase, fallbackBase, "http://10.0.2.2:8088")
-      } else {
-        listOf(primaryBase, fallbackBase)
-      }
-      for (base in candidates) {
-        var conn: HttpURLConnection? = null
-        try {
-          val url = URL("$base$endpoint")
-          conn = url.openConnection() as HttpURLConnection
-          conn.requestMethod = method
-          if (base.startsWith("https://")) {
-            conn.connectTimeout = 8000
-            conn.readTimeout = 15000
-          } else {
-            conn.connectTimeout = 900
-            conn.readTimeout = 15000
-          }
-          conn.setRequestProperty("Accept", "application/json")
-          if (activeSessionToken.isNotBlank()) {
-            conn.setRequestProperty("X-Session-Token", activeSessionToken)
-            conn.setRequestProperty("Authorization", "Bearer $activeSessionToken")
-          }
-          val cookieHeader = buildCookieHeader()
-          if (cookieHeader.isNotBlank()) {
-            conn.setRequestProperty("Cookie", cookieHeader)
-          }
-          if (jsonBody != null) {
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json")
-            OutputStreamWriter(conn.outputStream).use { it.write(jsonBody); it.flush() }
-          }
-          val code = conn.responseCode
-          captureCookiesFromResponse(conn)
-          if (code in 200..299) {
-            val response = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-            serverSynced = true
-            lastSyncTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-            return@withContext response
-          }
-          if (code in 400..499 || code == 503) {
-            val errBody = conn.errorStream?.let { stream ->
-              BufferedReader(InputStreamReader(stream)).use { it.readText() }
-            }?.takeIf { it.isNotBlank() } ?: "{\"ok\":false,\"error\":\"Yêu cầu bị từ chối (HTTP $code).\"}"
-            serverSynced = true
-            lastSyncTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-            return@withContext errBody
-          }
-        } catch (_: Exception) {
-        } finally {
-          try { conn?.disconnect() } catch (_: Exception) {}
-        }
-      }
-      null
-    }
   }
 
   fun resolveBundledAoedeWavAsset(text: String): String? {
@@ -508,89 +440,19 @@ fun MainScreen(
     }
   }
 
-  fun playRawPcm24kBytes(pcmBytes: ByteArray, text: String, sourceTag: String) {
-    if (pcmBytes.isEmpty()) return
-    val minBuf = AudioTrack.getMinBufferSize(
-      24000,
-      AudioFormat.CHANNEL_OUT_MONO,
-      AudioFormat.ENCODING_PCM_16BIT,
-    ).coerceAtLeast(4800)
-    val track = AudioTrack.Builder()
-      .setAudioAttributes(
-        AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_MEDIA)
-          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-          .build()
-      )
-      .setAudioFormat(
-        AudioFormat.Builder()
-          .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-          .setSampleRate(24000)
-          .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-          .build()
-      )
-      .setBufferSizeInBytes(maxOf(minBuf, pcmBytes.size))
-      .setTransferMode(AudioTrack.MODE_STATIC)
-      .build()
-    track.write(pcmBytes, 0, pcmBytes.size)
-    val durationMs = (pcmBytes.size.toLong() * 1000L / 48000L).coerceIn(300L, 12000L)
-    androidAiPlaybackUntilMs = maxOf(androidAiPlaybackUntilMs, System.currentTimeMillis() + durationMs)
-    track.play()
-    Log.i("SmartHomeTTS", "AudioTrack played Aoede ($sourceTag, ${pcmBytes.size} bytes): $text")
-    scope.launch(Dispatchers.IO) {
-      delay(durationMs + 250L)
-      try {
-        track.stop()
-        track.release()
-      } catch (_: Exception) {}
-    }
-  }
-
-  fun stripWavHeaderToPcm24k(wavBytes: ByteArray): ByteArray {
-    if (wavBytes.size <= 44) return ByteArray(0)
-    var pos = 12
-    while (pos + 8 <= wavBytes.size) {
-      val id = String(wavBytes, pos, 4, Charsets.US_ASCII)
-      val chunkSize = (wavBytes[pos + 4].toInt() and 0xFF) or
-        ((wavBytes[pos + 5].toInt() and 0xFF) shl 8) or
-        ((wavBytes[pos + 6].toInt() and 0xFF) shl 16) or
-        ((wavBytes[pos + 7].toInt() and 0xFF) shl 24)
-      if (id == "data" && chunkSize > 0 && pos + 8 + chunkSize <= wavBytes.size) {
-        return wavBytes.copyOfRange(pos + 8, pos + 8 + chunkSize)
-      }
-      pos += 8 + maxOf(0, chunkSize) + (chunkSize and 1)
-    }
-    return wavBytes.copyOfRange(44, wavBytes.size)
-  }
-
   fun playBundledAoedeWavAsset(text: String) {
     val assetPath = resolveBundledAoedeWavAsset(text) ?: return
     scope.launch(Dispatchers.IO) {
       try {
         context.assets.open(assetPath).use { input ->
           val wavBytes = input.readBytes()
-          val pcmBytes = stripWavHeaderToPcm24k(wavBytes)
+          val pcmBytes = VoiceAudioEngine.stripWavHeaderToPcm24k(wavBytes)
           if (pcmBytes.isNotEmpty()) {
-            playRawPcm24kBytes(pcmBytes, text, assetPath)
+            voiceAudioEngine.writeStreamPcm24kChunk(pcmBytes, assetPath)
           }
         }
       } catch (e: Exception) {
         Log.w("SmartHomeTTS", "Bundled Aoede WAV playback failed ($assetPath): ${e.message}")
-      }
-    }
-  }
-
-  fun playPcm24kBase64(pcm24kB64: String, text: String) {
-    scope.launch(Dispatchers.IO) {
-      try {
-        val pcmBytes = Base64.decode(pcm24kB64, Base64.DEFAULT)
-        if (pcmBytes.isEmpty()) {
-          Log.w("SmartHomeTTS", "Empty Aoede pcm24k_b64; staying silent to avoid non-Aoede voice.")
-          return@launch
-        }
-        playRawPcm24kBytes(pcmBytes, text, "pcm24k_b64")
-      } catch (e: Exception) {
-        Log.w("SmartHomeTTS", "AudioTrack pcm24k playback failed: ${e.message}")
       }
     }
   }
@@ -602,271 +464,148 @@ fun MainScreen(
       return
     }
     if (pcm24kB64.isNotBlank()) {
-      playPcm24kBase64(pcm24kB64, text)
+      scope.launch(Dispatchers.IO) {
+        voiceAudioEngine.writeStreamPcm24kBase64(pcm24kB64, "inline_pcm24k")
+      }
       return
     }
     val cleanPhrase = text.trim()
     if (cleanPhrase.isBlank()) return
     scope.launch(Dispatchers.IO) {
+      val reqStart = System.currentTimeMillis()
+      var firstChunkAt: Long? = null
+      var streamedChunks = 0
+      var lastSource = ""
       try {
         val reqBody = JSONObject().apply {
           put("phrase", cleanPhrase)
           if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
         }.toString()
-        val respStr = callServerHttp("/api/voice/aoede_phrase", "POST", reqBody)
-        if (!respStr.isNullOrBlank()) {
-          val respJson = JSONObject(respStr)
-          val respVoice = respJson.optString("audio_voice", respJson.optString("voice_name", "Aoede"))
-          val respPcm = respJson.optString("pcm24k_b64", "")
-          if (respPcm.isNotBlank() && (respVoice.isBlank() || respVoice.equals("Aoede", ignoreCase = true))) {
-            playPcm24kBase64(respPcm, cleanPhrase)
-            return@launch
+        val streamRes = httpClient.streamNdjsonPost("/api/voice/aoede_stream", reqBody) { line ->
+          val ev = try { JSONObject(line) } catch (_: Exception) { null } ?: return@streamNdjsonPost
+          if (ev.optString("type") == "audio_chunk") {
+            val b64 = ev.optString("pcm24k_b64", "")
+            val av = ev.optString("audio_voice", ev.optString("voice_name", "Aoede"))
+            if (b64.isNotBlank() && (av.isBlank() || av.equals("Aoede", ignoreCase = true))) {
+              if (firstChunkAt == null) firstChunkAt = System.currentTimeMillis()
+              streamedChunks += 1
+              lastSource = ev.optString("audio_source", "aoede_stream")
+              voiceAudioEngine.writeStreamPcm24kBase64(b64, lastSource)
+            }
           }
         }
+        if (streamRes != null && streamRes.isSuccess && streamedChunks > 0) {
+          val ttfa = firstChunkAt?.minus(reqStart)
+          withContext(Dispatchers.Main) {
+            voiceTelemetry = voiceTelemetry.copy(
+              transport = "AOEDE_STREAM",
+              ttfaMs = ttfa,
+              audioSource = lastSource,
+            )
+          }
+          return@launch
+        }
       } catch (e: Exception) {
-        Log.w("SmartHomeTTS", "Server Aoede phrase fetch failed: ${e.message}")
+        Log.w("SmartHomeTTS", "Server Aoede stream failed: ${e.message}")
       }
       playBundledAoedeWavAsset(cleanPhrase)
     }
   }
 
-  suspend fun applyServerSnapshotJson(resStr: String) {
+  suspend fun applyServerSnapshotJson(resStr: String, forceBoardResync: Boolean = false) {
+    val parsed = SnapshotParser.parseServerSnapshot(resStr) ?: return
     withContext(Dispatchers.Main) {
-      try {
-        val raw = JSONObject(resStr)
-        val root = raw.optJSONObject("snapshot") ?: raw
-        if (root.has("authenticated") && !root.optBoolean("authenticated", true)) {
-          return@withContext
+      if (parsed.authenticated == false) {
+        return@withContext
+      }
+      if (parsed.currentTier != null && activeSessionToken.isNotBlank()) {
+        selectedTier = parsed.currentTier
+        if (!parsed.currentUserName.isNullOrBlank()) {
+          activeSpeakerName = parsed.currentUserName
         }
-        val curTier = root.optInt("current_tier", 0)
-        if (curTier in 1..3 && activeSessionToken.isNotBlank()) {
-          if (selectedTier !in 1..3 || curTier >= selectedTier) {
-            selectedTier = curTier
+        if (!parsed.currentUserEmail.isNullOrBlank()) {
+          authEmail = parsed.currentUserEmail
+        }
+        persistSessionPrefs(activeSessionToken, selectedTier, activeSpeakerName, authEmail)
+      }
+      if (!parsed.houseMode.isNullOrBlank()) {
+        houseMode = parsed.houseMode
+      }
+      var resyncTriggered = forceBoardResync
+      parsed.boardHealth?.let { nextBh ->
+        val prevOnline = boardHealth.online
+        if ((!prevOnline && nextBh.online) || nextBh.offlineResyncCount > boardHealth.offlineResyncCount) {
+          resyncTriggered = true
+          if (automationStatusIsError && automationStatusMessage.contains("mất kết nối", ignoreCase = true)) {
+            automationStatusMessage = ""
+            automationStatusIsError = false
           }
         }
-        val boardHealthObj = root.optJSONObject("board_health")
-        if (boardHealthObj != null) {
-          val prevBoardOnline = boardOnline
-          val nextBoardOnline = boardHealthObj.optBoolean("online", true)
-          boardOnline = nextBoardOnline
-          boardStatusVi = boardHealthObj.optString("status_vi").ifBlank {
-            if (nextBoardOnline) "Đang kết nối" else "Mất kết nối"
-          }
-          val lsVi = boardHealthObj.optString("last_seen_vi", "").trim()
-          if (lsVi.isNotEmpty()) {
-            boardLastSeenVi = lsVi
-          }
-          val resyncCnt = boardHealthObj.optInt("offline_resync_count", boardOfflineResyncCount)
-          if ((!prevBoardOnline && nextBoardOnline) || resyncCnt > boardOfflineResyncCount) {
-            boardOfflineResyncCount = resyncCnt
-            if (automationStatusIsError && automationStatusMessage.contains("mất kết nối", ignoreCase = true)) {
-              automationStatusMessage = ""
-              automationStatusIsError = false
-            }
-            addHistoryLog("Mạch đã kết nối lại và tự động đồng bộ trạng thái thực tế.")
+        boardHealth = nextBh
+      }
+      if (parsed.offlineLockedDevices.isNotEmpty()) {
+        offlineLockedDevices.clear()
+        offlineLockedDevices.addAll(parsed.offlineLockedDevices)
+      }
+      if (parsed.devices.isNotEmpty() && activeSessionToken.isNotBlank()) {
+        val reconciled = reconciler.reconcileSnapshot(
+          revisionSeq = parsed.revisionSeq,
+          devices = parsed.devices,
+          forceBoardResync = resyncTriggered,
+        )
+        for ((id, isOn) in reconciled) {
+          if (deviceStates.containsKey(id)) {
+            deviceStates[id] = isOn
           }
         }
-        val devArr = root.optJSONArray("devices")
-        if (devArr != null && activeSessionToken.isNotBlank()) {
-          val seenIds = mutableSetOf<String>()
-          for (i in 0 until devArr.length()) {
-            val obj = devArr.optJSONObject(i) ?: continue
-            val id = obj.optString("id")
-            val st = obj.optString("state")
-            if (id.isNotBlank() && deviceStates.containsKey(id)) {
-              seenIds.add(id)
-              deviceStates[id] = (st == "ON" || st == "OPEN")
-              if (obj.has("board_online")) {
-                deviceBoardOnline[id] = obj.optBoolean("board_online", boardOnline)
-              } else {
-                deviceBoardOnline[id] = boardOnline
-              }
-              val devLs = obj.optString("last_seen_vi", "").trim()
-              if (devLs.isNotEmpty()) {
-                deviceLastSeenVi[id] = devLs
-              }
-            }
-          }
-          if (seenIds.isNotEmpty()) {
-            allowedDeviceIds.clear()
-            allowedDeviceIds.addAll(seenIds)
-            for (k in deviceStates.keys.toList()) {
-              if (k !in seenIds) {
-                deviceStates[k] = false
-              }
-            }
-          }
+        for (d in parsed.devices) {
+          deviceBoardOnline[d.id] = parsed.deviceBoardOnline[d.id] ?: boardHealth.online
         }
-        val mqttObj = root.optJSONObject("mqtt")
-        val dhtObj = mqttObj?.optJSONObject("dht11_telemetry")
-        if (dhtObj != null) {
-          temperature = dhtObj.optDouble("temp_c", temperature)
-          humidity = dhtObj.optDouble("humidity_pct", humidity.toDouble()).toInt()
+        for ((id, ls) in parsed.deviceLastSeenVi) {
+          deviceLastSeenVi[id] = ls
         }
-        val soilObj = mqttObj?.optJSONObject("soil_moisture_telemetry")
-        if (soilObj != null) {
-          soilMoisture = soilObj.optDouble("soil_moisture_pct", soilMoisture.toDouble()).toInt()
+        val seenIds = parsed.allowedDeviceIds.ifEmpty { parsed.devices.map { it.id } }.toSet()
+        if (seenIds.isNotEmpty()) {
+          allowedDeviceIds.clear()
+          allowedDeviceIds.addAll(seenIds)
         }
-        val soundObj = mqttObj?.optJSONObject("sound_telemetry")
-        if (soundObj != null) {
-          soundDetected = soundObj.optBoolean("sound_detected", soundDetected)
-          soundEventCount = soundObj.optInt("event_count", soundEventCount)
-        }
+      }
+      if (parsed.temperature != null) temperature = parsed.temperature
+      if (parsed.humidity != null) humidity = parsed.humidity
+      if (parsed.soilMoisture != null) soilMoisture = parsed.soilMoisture
+      if (parsed.soundDetected != null) soundDetected = parsed.soundDetected
+      if (parsed.soundEventCount != null) soundEventCount = parsed.soundEventCount
 
-        val timersArr = root.optJSONArray("timers")
-        if (timersArr != null) {
-          val parsedTimers = mutableListOf<CountdownTimerItem>()
-          for (i in 0 until timersArr.length()) {
-            val obj = timersArr.optJSONObject(i) ?: continue
-            val id = obj.optString("id").ifBlank { obj.optString("timer_id") }
-            val devId = obj.optString("device_id")
-            if (id.isBlank() && devId.isBlank()) continue
-            val devName = obj.optString("device_name").ifBlank { devId }
-            val act = obj.optString("action", "turn_on").lowercase(Locale.ROOT)
-            val targetOn = act == "turn_on" || act == "open"
-            val remSec = obj.optDouble("remaining_seconds", 0.0).toInt().coerceAtLeast(0)
-            parsedTimers.add(
-              CountdownTimerItem(
-                id = id.ifBlank { "${devId}_$i" },
-                deviceId = devId,
-                deviceName = devName,
-                targetStateOn = targetOn,
-                remainingSeconds = remSec,
-                action = act,
-                actionVi = obj.optString("action_vi").ifBlank { if (targetOn) "Bật" else "Tắt" },
-                remainingLabel = obj.optString("remaining_label"),
-                repeat = obj.optString("repeat", "once"),
-                targetVnTime = obj.optString("target_vn_time"),
-                reason = obj.optString("reason"),
-                label = obj.optString("label"),
-                ownerId = obj.optString("owner_id"),
-                ownerName = obj.optString("owner_name"),
-                ownerTier = obj.optInt("owner_tier", 1),
-              )
-            )
-          }
-          activeTimers.clear()
-          activeTimers.addAll(parsedTimers)
-        }
-
-        val schedulesArr = root.optJSONArray("schedules")
-        if (schedulesArr != null) {
-          val parsedSchedules = mutableListOf<ClockScheduleItem>()
-          for (i in 0 until schedulesArr.length()) {
-            val obj = schedulesArr.optJSONObject(i) ?: continue
-            val sid = obj.optString("schedule_id").ifBlank { obj.optString("id") }
-            if (sid.isBlank()) continue
-            val devId = obj.optString("device_id")
-            val devName = obj.optString("device_name").ifBlank { devId }
-            val act = obj.optString("action", "turn_on").lowercase(Locale.ROOT)
-            parsedSchedules.add(
-              ClockScheduleItem(
-                id = obj.optString("id").ifBlank { sid },
-                scheduleId = sid,
-                deviceId = devId,
-                deviceName = devName,
-                action = act,
-                actionVi = obj.optString("action_vi"),
-                timeHhmm = obj.optString("time_hhmm"),
-                scheduleType = obj.optString("schedule_type", obj.optString("repeat", "once")),
-                runDateVn = obj.optString("run_date_vn"),
-                timezone = obj.optString("timezone", "Asia/Saigon"),
-                enabled = obj.optBoolean("enabled", true),
-                lastFiredDateVn = obj.optString("last_fired_date_vn"),
-                label = obj.optString("label"),
-                ownerUserId = obj.optString("owner_user_id"),
-                ownerName = obj.optString("owner_name"),
-                ownerTier = obj.optInt("owner_tier", 1),
-              )
-            )
-          }
-          clockSchedules.clear()
-          clockSchedules.addAll(parsedSchedules)
-        }
-
-        val rulesArr = root.optJSONArray("automation_rules")
-        if (rulesArr != null) {
-          val parsedRules = mutableListOf<AutomationRuleItem>()
-          for (i in 0 until rulesArr.length()) {
-            val obj = rulesArr.optJSONObject(i) ?: continue
-            val rid = obj.optString("rule_id").ifBlank { obj.optString("id") }
-            if (rid.isBlank()) continue
-            val wDev = obj.optString("when_device_id")
-            val tDev = obj.optString("then_device_id")
-            val eDev = obj.optString("else_device_id")
-            parsedRules.add(
-              AutomationRuleItem(
-                id = obj.optString("id").ifBlank { rid },
-                ruleId = rid,
-                whenDeviceId = wDev,
-                whenDeviceName = obj.optString("when_device_name").ifBlank { wDev },
-                whenState = obj.optString("when_state", "ON"),
-                thenDeviceId = tDev,
-                thenDeviceName = obj.optString("then_device_name").ifBlank { tDev },
-                thenAction = obj.optString("then_action", "turn_on"),
-                elseDeviceId = eDev,
-                elseDeviceName = obj.optString("else_device_name").ifBlank { eDev },
-                elseAction = obj.optString("else_action"),
-                delaySeconds = obj.optDouble("delay_seconds", 0.0),
-                enabled = obj.optBoolean("enabled", true),
-                label = obj.optString("label"),
-                ownerUserId = obj.optString("owner_user_id"),
-                ownerName = obj.optString("owner_name"),
-                ownerTier = obj.optInt("owner_tier", 1),
-              )
-            )
-          }
-          automationRules.clear()
-          automationRules.addAll(parsedRules)
-        }
-
-        val scenesArr = root.optJSONArray("scenes") ?: root.optJSONArray("custom_commands")
-        if (scenesArr != null) {
-          val parsedScenes = mutableListOf<CustomSceneItem>()
-          for (i in 0 until scenesArr.length()) {
-            val obj = scenesArr.optJSONObject(i) ?: continue
-            val cid = obj.optString("command_id").ifBlank { obj.optString("id") }
-            if (cid.isBlank()) continue
-            val stepsArr = obj.optJSONArray("steps")
-            val steps = mutableListOf<CustomSceneStep>()
-            if (stepsArr != null) {
-              for (j in 0 until stepsArr.length()) {
-                val st = stepsArr.optJSONObject(j) ?: continue
-                val sDev = st.optString("device_id")
-                val sAct = st.optString("action")
-                if (sDev.isNotBlank() && sAct.isNotBlank()) {
-                  steps.add(CustomSceneStep(deviceId = sDev, action = sAct))
-                }
-              }
-            }
-            parsedScenes.add(
-              CustomSceneItem(
-                id = obj.optString("id").ifBlank { cid },
-                commandId = cid,
-                phrase = obj.optString("phrase"),
-                phraseNorm = obj.optString("phrase_norm"),
-                steps = steps,
-                stepsSummary = obj.optString("steps_summary"),
-                enabled = obj.optBoolean("enabled", true),
-                ownerUserId = obj.optString("owner_user_id"),
-                ownerName = obj.optString("owner_name"),
-                ownerTier = obj.optInt("owner_tier", 1),
-              )
-            )
-          }
-          customScenes.clear()
-          customScenes.addAll(parsedScenes)
-        }
-
-        serverSynced = true
-        lastSyncTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-      } catch (_: Exception) {}
+      parsed.timers?.let { list ->
+        activeTimers.clear()
+        activeTimers.addAll(list)
+      }
+      parsed.schedules?.let { list ->
+        clockSchedules.clear()
+        clockSchedules.addAll(list)
+      }
+      parsed.automationRules?.let { list ->
+        automationRules.clear()
+        automationRules.addAll(list)
+      }
+      parsed.compoundRules?.let { list ->
+        compoundRules.clear()
+        compoundRules.addAll(list)
+      }
+      parsed.customScenes?.let { list ->
+        customScenes.clear()
+        customScenes.addAll(list)
+      }
+      serverSynced = true
+      lastSyncTime = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
     }
   }
 
   suspend fun syncServerState() {
-    val resStr = callServerHttp("/api/state", "GET") ?: return
-    applyServerSnapshotJson(resStr)
+    val res = httpClient.request("/api/state", "GET") ?: return
+    if (res.isSuccess) {
+      applyServerSnapshotJson(res.body)
+    }
   }
 
   fun showAutomationFeedback(
@@ -878,7 +617,6 @@ fun MainScreen(
   ) {
     automationStatusMessage = message
     automationStatusIsError = isError
-    addHistoryLog(message)
     if (speakMessage.isNotBlank() || isError) {
       speakerReply = speakMessage.ifBlank { message }
     }
@@ -893,6 +631,95 @@ fun MainScreen(
     }
   }
 
+  fun handleResponseWithConfirmation(
+    res: HttpApiResult?,
+    defaultSuccessMessage: String,
+    defaultErrorMessage: String,
+    speakOnResult: Boolean = false,
+  ) {
+    if (res == null) {
+      showAutomationFeedback("Không thể kết nối máy chủ.", isError = true)
+      return
+    }
+    val json = res.jsonOrNull()
+    if (json == null) {
+      showAutomationFeedback(defaultErrorMessage, isError = true)
+      return
+    }
+    val ok = json.optBoolean("ok", false)
+    val rbacBlocked = json.optBoolean("rbac_blocked", false)
+    val needsConfirm = json.optBoolean("requires_confirmation", false)
+    val pendingId = json.optString("pending_id").ifBlank { json.optString("confirm_token") }
+
+    if (needsConfirm && pendingId.isNotBlank()) {
+      val promptQ = json.optString("prompt_question")
+        .ifBlank { extractServerSpokenReply(json) }
+        .ifBlank { json.optString("summary") }
+        .ifBlank { "Bạn có chắc chắn muốn thực hiện thao tác này?" }
+      val summary = json.optString("summary").ifBlank { promptQ }
+      val expiresSec = json.optInt("expires_in", 20).coerceIn(5, 120)
+      pendingConfirmation = PendingAutomationConfirmation(
+        pendingId = pendingId,
+        summary = summary,
+        promptQuestion = promptQ,
+        actionKind = json.optString("action_kind", ""),
+        expiresAtMs = System.currentTimeMillis() + expiresSec * 1000L,
+      )
+      showAutomationFeedback(
+        promptQ,
+        isError = false,
+        speakMessage = if (speakOnResult) promptQ else "",
+        pcm24kB64 = json.optString("pcm24k_b64", ""),
+        audioVoice = json.optString("audio_voice", "Aoede"),
+      )
+      return
+    }
+
+    if (!ok || rbacBlocked) {
+      val errMsg = json.optString("error")
+        .ifBlank { json.optString("message") }
+        .ifBlank { extractServerSpokenReply(json) }
+        .ifBlank { defaultErrorMessage }
+      val speech = if (speakOnResult) extractServerSpokenReply(json) else ""
+      showAutomationFeedback(
+        errMsg,
+        isError = true,
+        speakMessage = speech,
+        pcm24kB64 = json.optString("pcm24k_b64", ""),
+        audioVoice = json.optString("audio_voice", json.optString("voice_name", "Aoede")),
+      )
+      return
+    }
+
+    scope.launch {
+      if (
+        json.has("snapshot") ||
+        json.has("timers") ||
+        json.has("schedules") ||
+        json.has("automation_rules") ||
+        json.has("compound_rules") ||
+        json.has("scenes") ||
+        json.has("custom_commands")
+      ) {
+        applyServerSnapshotJson(res.body)
+      } else {
+        syncServerState()
+      }
+      val replyMsg = extractServerSpokenReply(json)
+        .ifBlank { json.optString("message") }
+        .ifBlank { defaultSuccessMessage }
+      withContext(Dispatchers.Main) {
+        showAutomationFeedback(
+          replyMsg,
+          isError = false,
+          speakMessage = if (speakOnResult) replyMsg else "",
+          pcm24kB64 = json.optString("pcm24k_b64", ""),
+          audioVoice = json.optString("audio_voice", json.optString("voice_name", "Aoede")),
+        )
+      }
+    }
+  }
+
   fun executeAutomationRequest(
     endpoint: String,
     method: String,
@@ -902,88 +729,43 @@ fun MainScreen(
     speakOnResult: Boolean = false,
   ) {
     scope.launch(Dispatchers.IO) {
-      val resStr = callServerHttp(endpoint, method, payload?.toString())
-      if (resStr == null) {
-        withContext(Dispatchers.Main) {
-          showAutomationFeedback("Không thể kết nối máy chủ.", isError = true)
-        }
-        return@launch
-      }
-      val res = try {
-        JSONObject(resStr)
-      } catch (_: Exception) {
-        null
-      }
-      if (res == null) {
-        withContext(Dispatchers.Main) {
-          showAutomationFeedback(defaultErrorMessage, isError = true)
-        }
-        return@launch
-      }
-      val ok = res.optBoolean("ok", false)
-      val rbacBlocked = res.optBoolean("rbac_blocked", false)
-      if (!ok || rbacBlocked) {
-        val errMsg = res.optString("error")
-          .ifBlank { res.optString("message") }
-          .ifBlank { extractServerSpokenReply(res) }
-          .ifBlank { defaultErrorMessage }
-        val speech = if (speakOnResult) extractServerSpokenReply(res) else ""
-        val pcmB64 = res.optString("pcm24k_b64", "")
-        val av = res.optString("audio_voice", res.optString("voice_name", "Aoede"))
-        withContext(Dispatchers.Main) {
-          showAutomationFeedback(errMsg, isError = true, speakMessage = speech, pcm24kB64 = pcmB64, audioVoice = av)
-        }
-        return@launch
-      }
-
-      var finalResStr = resStr
-      var finalRes = res
-      val needsConfirm = finalRes.optBoolean("requires_confirmation", false)
-      val pendingId = finalRes.optString("pending_id").ifBlank { finalRes.optString("confirm_token") }
-      if (needsConfirm && pendingId.isNotBlank()) {
-        val confirmPayload = JSONObject().apply {
-          put("pending_id", pendingId)
-          put("confirm_token", pendingId)
-          put("confirmed", true)
-          if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
-        }.toString()
-        val confStr = callServerHttp("/api/automation/confirm", "POST", confirmPayload)
-        if (confStr != null) {
-          val confJson = try { JSONObject(confStr) } catch (_: Exception) { null }
-          if (confJson != null) {
-            finalResStr = confStr
-            finalRes = confJson
-            if (!finalRes.optBoolean("ok", false) || finalRes.optBoolean("rbac_blocked", false)) {
-              val cErr = finalRes.optString("error")
-                .ifBlank { finalRes.optString("message") }
-                .ifBlank { extractServerSpokenReply(finalRes) }
-                .ifBlank { defaultErrorMessage }
-              withContext(Dispatchers.Main) {
-                showAutomationFeedback(cErr, isError = true)
-              }
-              return@launch
-            }
-          }
-        }
-      }
-
-      if (finalRes.has("snapshot") || finalRes.has("timers") || finalRes.has("schedules") || finalRes.has("automation_rules") || finalRes.has("scenes") || finalRes.has("custom_commands")) {
-        applyServerSnapshotJson(finalResStr)
-      } else {
-        syncServerState()
-      }
-      val replyMsg = extractServerSpokenReply(finalRes)
-        .ifBlank { finalRes.optString("message") }
-        .ifBlank { defaultSuccessMessage }
-      val pcmB64 = finalRes.optString("pcm24k_b64", "")
-      val av = finalRes.optString("audio_voice", finalRes.optString("voice_name", "Aoede"))
+      val res = httpClient.request(endpoint, method, payload?.toString())
       withContext(Dispatchers.Main) {
-        showAutomationFeedback(
-          replyMsg,
-          isError = false,
-          speakMessage = if (speakOnResult) replyMsg else "",
-          pcm24kB64 = pcmB64,
-          audioVoice = av,
+        handleResponseWithConfirmation(res, defaultSuccessMessage, defaultErrorMessage, speakOnResult)
+      }
+    }
+  }
+
+  fun confirmPendingAutomation(pendingId: String, confirmed: Boolean) {
+    pendingConfirmation = null
+    val payload = JSONObject().apply {
+      put("pending_id", pendingId)
+      put("confirm_token", pendingId)
+      put("confirmed", confirmed)
+      put("decision", if (confirmed) "confirm" else "cancel")
+      if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
+    }
+    scope.launch(Dispatchers.IO) {
+      val res = httpClient.request("/api/automation/confirm", "POST", payload.toString())
+      withContext(Dispatchers.Main) {
+        if (res == null) {
+          showAutomationFeedback("Không thể kết nối máy chủ để xác nhận.", isError = true)
+          return@withContext
+        }
+        val json = res.jsonOrNull()
+        if (!confirmed) {
+          val cancelMsg = extractServerSpokenReply(json).ifBlank { "Đã hủy thao tác." }
+          showAutomationFeedback(cancelMsg, isError = false, speakMessage = cancelMsg)
+          if (json?.has("snapshot") == true) {
+            scope.launch { applyServerSnapshotJson(res.body) }
+          }
+          return@withContext
+        }
+        handleResponseWithConfirmation(
+          res = res,
+          defaultSuccessMessage = "Đã xác nhận và thực thi thao tác.",
+          defaultErrorMessage = "Không thể xác nhận thao tác.",
+          speakOnResult = true,
         )
       }
     }
@@ -1002,12 +784,12 @@ fun MainScreen(
     } else {
       if (turnOn) "bật" else "tắt"
     }
-    val delay = when {
+    val delayTxt = when {
       seconds % 3600 == 0 -> "${seconds / 3600} giờ"
       seconds % 60 == 0 -> "${seconds / 60} phút"
       else -> "$seconds giây"
     }
-    return "$delay nữa sẽ $verb $deviceName."
+    return "$delayTxt nữa sẽ $verb $deviceName."
   }
 
   fun createCountdownTimer(deviceId: String, action: String, seconds: Int, repeat: String = "once") {
@@ -1018,7 +800,6 @@ fun MainScreen(
       put("minutes", 0)
       put("hours", 0)
       put("repeat", repeat)
-      if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
     }
     executeAutomationRequest(
       endpoint = "/api/timers",
@@ -1029,12 +810,29 @@ fun MainScreen(
     )
   }
 
+  fun updateCountdownTimer(timerId: String, deviceId: String, action: String, seconds: Int, repeat: String) {
+    val payload = JSONObject().apply {
+      put("device_id", deviceId)
+      put("action", action)
+      put("seconds", seconds)
+      put("minutes", 0)
+      put("hours", 0)
+      put("repeat", repeat)
+    }
+    executeAutomationRequest(
+      endpoint = "/api/timers/${Uri.encode(timerId)}",
+      method = "PATCH",
+      payload = payload,
+      defaultSuccessMessage = "Đã cập nhật hẹn giờ đếm ngược.",
+      defaultErrorMessage = "Không thể cập nhật hẹn giờ.",
+    )
+  }
+
   fun createMobileScheduleTimer(deviceId: String, action: String, seconds: Int) {
     val payload = JSONObject().apply {
       put("device_id", deviceId)
       put("action", action)
       put("seconds", seconds)
-      if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
     }
     executeAutomationRequest(
       endpoint = "/api/mobile/schedule",
@@ -1059,6 +857,7 @@ fun MainScreen(
     action: String,
     timeHhmm: String,
     scheduleType: String = "once",
+    weekdays: List<Int> = emptyList(),
     label: String = "",
   ) {
     val payload = JSONObject().apply {
@@ -1066,8 +865,10 @@ fun MainScreen(
       put("action", action)
       put("time_hhmm", timeHhmm)
       put("schedule_type", scheduleType)
+      if (weekdays.isNotEmpty()) {
+        put("weekdays", JSONArray(weekdays.distinct().sorted()))
+      }
       if (label.isNotBlank()) put("label", label)
-      if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
     }
     executeAutomationRequest(
       endpoint = "/api/schedules",
@@ -1075,6 +876,34 @@ fun MainScreen(
       payload = payload,
       defaultSuccessMessage = "Đã lưu lịch lúc $timeHhmm.",
       defaultErrorMessage = "Không thể tạo lịch theo giờ.",
+    )
+  }
+
+  fun updateClockSchedule(
+    scheduleId: String,
+    deviceId: String? = null,
+    action: String? = null,
+    timeHhmm: String? = null,
+    scheduleType: String? = null,
+    weekdays: List<Int>? = null,
+    enabled: Boolean? = null,
+    label: String? = null,
+  ) {
+    val payload = JSONObject().apply {
+      if (deviceId != null) put("device_id", deviceId)
+      if (action != null) put("action", action)
+      if (timeHhmm != null) put("time_hhmm", timeHhmm)
+      if (scheduleType != null) put("schedule_type", scheduleType)
+      if (weekdays != null) put("weekdays", JSONArray(weekdays.distinct().sorted()))
+      if (enabled != null) put("enabled", enabled)
+      if (label != null) put("label", label)
+    }
+    executeAutomationRequest(
+      endpoint = "/api/schedules/${Uri.encode(scheduleId)}",
+      method = "PATCH",
+      payload = payload,
+      defaultSuccessMessage = "Đã cập nhật lịch hẹn giờ.",
+      defaultErrorMessage = "Không thể cập nhật lịch hẹn giờ.",
     )
   }
 
@@ -1100,7 +929,6 @@ fun MainScreen(
       put("then_device_id", thenDeviceId)
       put("then_action", thenAction)
       if (label.isNotBlank()) put("label", label)
-      if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
     }
     executeAutomationRequest(
       endpoint = "/api/rules",
@@ -1111,12 +939,162 @@ fun MainScreen(
     )
   }
 
+  fun toggleAutomationRuleEnabled(ruleId: String, enabled: Boolean) {
+    val payload = JSONObject().apply { put("enabled", enabled) }
+    executeAutomationRequest(
+      endpoint = "/api/rules/${Uri.encode(ruleId)}",
+      method = "PATCH",
+      payload = payload,
+      defaultSuccessMessage = if (enabled) "Đã bật luật liên kết." else "Đã tắt luật liên kết.",
+      defaultErrorMessage = "Không thể cập nhật trạng thái luật.",
+    )
+  }
+
   fun deleteAutomationRule(ruleId: String) {
     executeAutomationRequest(
       endpoint = "/api/rules/${Uri.encode(ruleId)}",
       method = "DELETE",
       defaultSuccessMessage = "Đã xóa luật liên kết.",
       defaultErrorMessage = "Không thể xóa luật liên kết.",
+    )
+  }
+
+  fun createCompoundRule(
+    name: String,
+    logic: String,
+    conditions: List<CompoundConditionItem>,
+    actions: List<CompoundActionItem>,
+    elseActions: List<CompoundActionItem>,
+    cooldownSeconds: Double,
+    label: String,
+  ) {
+    val condArr = JSONArray().apply {
+      conditions.forEach { c ->
+        put(JSONObject().apply {
+          put("source", c.source)
+          if (c.source == "time_window") {
+            put("start", c.startHhmm)
+            put("end", c.endHhmm)
+          } else {
+            put("op", c.operator)
+            val num = c.value.toDoubleOrNull()
+            if (num != null) put("value", num) else put("value", c.value)
+          }
+        })
+      }
+    }
+    val actArr = JSONArray().apply {
+      actions.forEach { a ->
+        put(JSONObject().apply {
+          put("device_id", a.deviceId)
+          put("action", a.action)
+        })
+      }
+    }
+    val elseArr = JSONArray().apply {
+      elseActions.forEach { a ->
+        put(JSONObject().apply {
+          put("device_id", a.deviceId)
+          put("action", a.action)
+        })
+      }
+    }
+    val payload = JSONObject().apply {
+      if (name.isNotBlank()) put("name", name)
+      put("logic", logic)
+      put("conditions", condArr)
+      put("actions", actArr)
+      put("else_actions", elseArr)
+      put("cooldown_seconds", cooldownSeconds)
+      if (label.isNotBlank()) put("label", label)
+    }
+    executeAutomationRequest(
+      endpoint = "/api/compound_rules",
+      method = "POST",
+      payload = payload,
+      defaultSuccessMessage = "Đã tạo luật điều kiện phức hợp.",
+      defaultErrorMessage = "Không thể tạo luật điều kiện phức hợp.",
+    )
+  }
+
+  fun updateCompoundRule(
+    ruleId: String,
+    name: String,
+    logic: String,
+    conditions: List<CompoundConditionItem>,
+    actions: List<CompoundActionItem>,
+    elseActions: List<CompoundActionItem>,
+    cooldownSeconds: Double,
+    enabled: Boolean,
+    label: String,
+  ) {
+    val condArr = JSONArray().apply {
+      conditions.forEach { c ->
+        put(JSONObject().apply {
+          put("source", c.source)
+          if (c.source == "time_window") {
+            put("start", c.startHhmm)
+            put("end", c.endHhmm)
+          } else {
+            put("op", c.operator)
+            val num = c.value.toDoubleOrNull()
+            if (num != null) put("value", num) else put("value", c.value)
+          }
+        })
+      }
+    }
+    val actArr = JSONArray().apply {
+      actions.forEach { a ->
+        put(JSONObject().apply {
+          put("device_id", a.deviceId)
+          put("action", a.action)
+        })
+      }
+    }
+    val elseArr = JSONArray().apply {
+      elseActions.forEach { a ->
+        put(JSONObject().apply {
+          put("device_id", a.deviceId)
+          put("action", a.action)
+        })
+      }
+    }
+    val payload = JSONObject().apply {
+      if (name.isNotBlank()) put("name", name)
+      put("logic", logic)
+      put("conditions", condArr)
+      put("actions", actArr)
+      put("else_actions", elseArr)
+      put("cooldown_seconds", cooldownSeconds)
+      put("enabled", enabled)
+      if (label.isNotBlank()) put("label", label)
+    }
+    executeAutomationRequest(
+      endpoint = "/api/compound_rules/${Uri.encode(ruleId)}",
+      method = "PATCH",
+      payload = payload,
+      defaultSuccessMessage = "Đã cập nhật luật điều kiện phức hợp.",
+      defaultErrorMessage = "Không thể cập nhật luật điều kiện phức hợp.",
+    )
+  }
+
+  fun toggleCompoundRuleEnabled(ruleId: String, enabled: Boolean) {
+    val payload = JSONObject().apply { put("enabled", enabled) }
+    executeAutomationRequest(
+      endpoint = "/api/compound_rules/${Uri.encode(ruleId)}",
+      method = "PATCH",
+      payload = payload,
+      defaultSuccessMessage = if (enabled) "Đã bật luật tự động." else "Đã tạm tắt luật tự động.",
+      defaultErrorMessage = "Không thể đổi trạng thái luật.",
+    )
+  }
+
+  fun deleteCompoundRule(ruleId: String) {
+    executeAutomationRequest(
+      endpoint = "/api/compound_rules/${Uri.encode(ruleId)}",
+      method = "DELETE",
+      defaultSuccessMessage = "Đã xóa luật tự động.",
+      defaultErrorMessage = "Không thể xóa luật tự động.",
     )
   }
 
@@ -1136,7 +1114,6 @@ fun MainScreen(
       if (stepsText.isNotBlank()) {
         put("steps_text", stepsText)
       }
-      if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
     }
     executeAutomationRequest(
       endpoint = "/api/scenes",
@@ -1144,6 +1121,48 @@ fun MainScreen(
       payload = payload,
       defaultSuccessMessage = "Đã lưu ngữ cảnh '$phrase'.",
       defaultErrorMessage = "Không thể tạo ngữ cảnh.",
+    )
+  }
+
+  fun updateCustomScene(
+    commandId: String,
+    phrase: String,
+    stepsText: String,
+    steps: List<CustomSceneStep>,
+    enabled: Boolean,
+  ) {
+    val payload = JSONObject().apply {
+      put("phrase", phrase)
+      if (steps.isNotEmpty()) {
+        val arr = JSONArray()
+        steps.forEach { st ->
+          arr.put(JSONObject().apply {
+            put("device_id", st.deviceId)
+            put("action", st.action)
+          })
+        }
+        put("steps", arr)
+      }
+      if (stepsText.isNotBlank()) put("steps_text", stepsText)
+      put("enabled", enabled)
+    }
+    executeAutomationRequest(
+      endpoint = "/api/scenes/${Uri.encode(commandId)}",
+      method = "PUT",
+      payload = payload,
+      defaultSuccessMessage = "Đã cập nhật ngữ cảnh '$phrase'.",
+      defaultErrorMessage = "Không thể cập nhật ngữ cảnh.",
+    )
+  }
+
+  fun toggleCustomSceneEnabled(commandId: String, enabled: Boolean) {
+    val payload = JSONObject().apply { put("enabled", enabled) }
+    executeAutomationRequest(
+      endpoint = "/api/scenes/${Uri.encode(commandId)}",
+      method = "PATCH",
+      payload = payload,
+      defaultSuccessMessage = if (enabled) "Đã bật ngữ cảnh." else "Đã tạm tắt ngữ cảnh.",
+      defaultErrorMessage = "Không thể cập nhật ngữ cảnh.",
     )
   }
 
@@ -1157,19 +1176,265 @@ fun MainScreen(
   }
 
   fun runCustomScene(scene: CustomSceneItem) {
-    val payload = JSONObject().apply {
-      if (activeSessionToken.isNotBlank()) put("session_token", activeSessionToken)
-    }
     executeAutomationRequest(
       endpoint = "/api/scenes/${Uri.encode(scene.commandId)}/run",
       method = "POST",
-      payload = payload,
+      payload = JSONObject(),
       defaultSuccessMessage = "Đã chạy ngữ cảnh '${scene.phrase}'.",
       defaultErrorMessage = "Không thể chạy ngữ cảnh '${scene.phrase}'.",
       speakOnResult = true,
     )
   }
 
+  fun setHouseMode(targetMode: String) {
+    val norm = targetMode.trim().uppercase(Locale.ROOT)
+    val prevMode = houseMode
+    houseMode = norm
+    scope.launch(Dispatchers.IO) {
+      val res = httpClient.request(
+        "/api/house_mode",
+        "POST",
+        JSONObject().apply { put("mode", norm) }.toString(),
+      )
+      withContext(Dispatchers.Main) {
+        if (res != null && res.isSuccess) {
+          val json = res.jsonOrNull()
+          val m = json?.optString("house_mode", norm)?.uppercase(Locale.ROOT) ?: norm
+          houseMode = m
+          val label = if (m == "AWAY") "Vắng nhà (AWAY)" else "Ở nhà (HOME)"
+          showAutomationFeedback("Đã chuyển chế độ nhà: $label", isError = false)
+          if (json?.has("snapshot") == true) {
+            scope.launch { applyServerSnapshotJson(res.body) }
+          }
+        } else {
+          houseMode = prevMode
+          val err = res?.jsonOrNull()?.optString("error").orEmpty()
+            .ifBlank { "Không thể đổi chế độ nhà." }
+          showAutomationFeedback(err, isError = true)
+        }
+      }
+    }
+  }
+
+  fun resetAutomation(scopeName: String) {
+    val payload = JSONObject().apply { put("scope", scopeName) }
+    executeAutomationRequest(
+      endpoint = "/api/automation/reset",
+      method = "POST",
+      payload = payload,
+      defaultSuccessMessage = "Đã đặt lại dữ liệu tự động hóa ($scopeName).",
+      defaultErrorMessage = "Không thể đặt lại tự động hóa.",
+      speakOnResult = true,
+    )
+  }
+
+  fun refreshAuthOverview() {
+    if (!isAuthenticated || selectedTier != 1) return
+    scope.launch(Dispatchers.IO) {
+      val res = httpClient.request("/api/auth3/overview", "GET") ?: return@launch
+      if (res.isSuccess) {
+        val parsed = SnapshotParser.parseAuthOverviewMembers(res.body)
+        withContext(Dispatchers.Main) {
+          familyMembers.clear()
+          familyMembers.addAll(parsed)
+        }
+      }
+    }
+  }
+
+  fun refreshOwnerPinStatus() {
+    if (!isAuthenticated || selectedTier != 1) return
+    scope.launch(Dispatchers.IO) {
+      val res = httpClient.request("/api/auth3/owner_pin/status", "GET") ?: return@launch
+      val json = res.jsonOrNull() ?: return@launch
+      withContext(Dispatchers.Main) {
+        val pinSet = json.optBoolean("pin_set", false)
+        ownerPinIsSet = pinSet
+        guestNeedsPinSetup = !pinSet
+      }
+    }
+  }
+
+  suspend fun sendOwnerPinResetOtp(): OtpRequestResult {
+    val res = httpClient.request("/api/auth3/owner_pin/forgot", "POST", "{}")
+      ?: return OtpRequestResult(false, "Không thể kết nối máy chủ để gửi OTP đặt lại PIN.")
+    val json = res.jsonOrNull() ?: JSONObject()
+    val ok = json.optBoolean("ok", false)
+    val msg = if (ok) {
+      json.optString("message").ifBlank { "Đã gửi mã OTP đặt lại PIN về Gmail Chủ nhà." }
+    } else {
+      json.optString("error").ifBlank { json.optString("message", "Không thể gửi OTP đặt lại PIN.") }
+    }
+    return OtpRequestResult(ok, msg, res.retryAfterSeconds)
+  }
+
+  suspend fun confirmOwnerPinReset(otp: String, newPin: String, confirmPin: String): Pair<Boolean, String> {
+    val payload = JSONObject().apply {
+      put("otp_code", otp.trim())
+      put("pin", newPin.trim())
+      put("pin_confirm", confirmPin.trim())
+    }.toString()
+    val res = httpClient.request("/api/auth3/owner_pin/reset", "POST", payload)
+      ?: return false to "Không thể kết nối máy chủ để đặt lại PIN."
+    val json = res.jsonOrNull() ?: JSONObject()
+    val ok = json.optBoolean("ok", false)
+    val msg = if (ok) {
+      json.optString("message").ifBlank { "Đã đặt lại mã PIN Chủ nhà thành công." }
+    } else {
+      json.optString("error").ifBlank { json.optString("message", "Không thể đặt lại mã PIN.") }
+    }
+    withContext(Dispatchers.Main) {
+      ownerPinIsError = !ok
+      ownerPinStatusMessage = msg
+      if (ok) {
+        ownerPinIsSet = true
+        guestNeedsPinSetup = false
+      }
+    }
+    return ok to msg
+  }
+
+  fun refreshGuestInvites() {
+    if (!isAuthenticated || selectedTier != 1) return
+    scope.launch(Dispatchers.IO) {
+      val res = httpClient.request("/api/auth3/guest_invites", "GET") ?: return@launch
+      if (res.isSuccess) {
+        val parsed = SnapshotParser.parseGuestInvitesList(res.body)
+        withContext(Dispatchers.Main) {
+          guestInvitesList.clear()
+          guestInvitesList.addAll(parsed)
+        }
+      }
+    }
+  }
+
+  fun revokeGuestInvite(inviteId: String) {
+    if (!isAuthenticated || selectedTier != 1) return
+    scope.launch(Dispatchers.IO) {
+      val res = httpClient.request("/api/auth3/guest_invites/${Uri.encode(inviteId)}/revoke", "POST", "{}")
+      withContext(Dispatchers.Main) {
+        val json = res?.jsonOrNull()
+        if (res != null && res.isSuccess && (json?.optBoolean("ok", true) == true)) {
+          guestInviteIsError = false
+          guestInviteStatus = "Đã thu hồi mã mời thành công."
+          refreshGuestInvites()
+        } else {
+          guestInviteIsError = true
+          guestInviteStatus = json?.optString("error").orEmpty().ifBlank { "Không thể thu hồi mã mời." }
+        }
+      }
+    }
+  }
+
+  fun refreshLogsDashboard() {
+    if (!isAuthenticated || selectedTier != 1) return
+    logsLoading = true
+    logsErrorMessage = ""
+    scope.launch(Dispatchers.IO) {
+      val catEnc = Uri.encode(logsCategoryFilter)
+      val qEnc = Uri.encode(logsSearchQuery.trim())
+      val res = httpClient.request("/api/logs/dashboard?category=$catEnc&q=$qEnc", "GET")
+      withContext(Dispatchers.Main) {
+        logsLoading = false
+        if (res == null) {
+          logsErrorMessage = "Không thể kết nối máy chủ để tải nhật ký."
+          return@withContext
+        }
+        val parsed = SnapshotParser.parseLogsDashboard(res.body)
+        if (parsed == null || !res.isSuccess) {
+          logsErrorMessage = res.jsonOrNull()?.optString("error").orEmpty()
+            .ifBlank { "Không thể tải nhật ký (HTTP ${res.statusCode})." }
+          return@withContext
+        }
+        auditLogs.clear()
+        auditLogs.addAll(parsed.auditLogs)
+        knowledgeBaseItems.clear()
+        knowledgeBaseItems.addAll(parsed.knowledgeBase)
+      }
+    }
+  }
+
+  fun addKnowledgeEntry(topic: String, keywords: String, content: String, minTier: Int) {
+    if (topic.isBlank() || content.isBlank()) {
+      logsErrorMessage = "Vui lòng nhập đầy đủ chủ đề và nội dung hướng dẫn."
+      return
+    }
+    scope.launch(Dispatchers.IO) {
+      val payload = JSONObject().apply {
+        put("topic", topic.trim())
+        put("keywords", keywords.trim())
+        put("content", content.trim())
+        put("min_tier", minTier)
+      }.toString()
+      val res = httpClient.request("/api/logs/knowledge/add", "POST", payload)
+      withContext(Dispatchers.Main) {
+        val json = res?.jsonOrNull()
+        if (res != null && res.isSuccess && (json?.optBoolean("ok", false) == true)) {
+          logsErrorMessage = ""
+          showAutomationFeedback("Đã lưu mục cấu hình trợ lý.", isError = false)
+          refreshLogsDashboard()
+        } else {
+          logsErrorMessage = json?.optString("error").orEmpty().ifBlank { "Không thể lưu cấu hình trợ lý." }
+        }
+      }
+    }
+  }
+
+  val micPermissionLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.RequestPermission()
+  ) { granted ->
+    micPermissionGranted = granted
+    if (granted) micErrorState = false
+  }
+
+  LaunchedEffect(currentTab, showVoiceSheet) {
+    if (currentTab == 2 || showVoiceSheet) {
+      val granted = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.RECORD_AUDIO,
+      ) == PackageManager.PERMISSION_GRANTED
+      micPermissionGranted = granted
+      if (!granted) {
+        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+      }
+    }
+  }
+
+  // Startup session verification via GET /api/session/role
+  LaunchedEffect(Unit) {
+    val savedToken = activeSessionToken
+    if (savedToken.isNotBlank()) {
+      httpClient.activeSessionToken = savedToken
+      val roleRes = httpClient.request("/api/session/role", "GET")
+      if (roleRes == null) {
+        // Offline / server temporarily unreachable: keep token for retry or LAN mode
+        serverSynced = false
+      } else if (roleRes.isUnauthorized) {
+        performCleanLogout("Phiên trước đã hết hạn. Vui lòng đăng nhập lại.", isError = true)
+      } else if (roleRes.isSuccess) {
+        val obj = roleRes.jsonOrNull()
+        if (obj != null && obj.optBoolean("authenticated", false)) {
+          val t = obj.optInt("tier", selectedTier).takeIf { it in 1..3 } ?: selectedTier
+          val nm = obj.optString("display_name").ifBlank { activeSpeakerName }
+          val em = obj.optString("email").ifBlank { authEmail }
+          selectedTier = t
+          activeSpeakerName = nm
+          authEmail = em
+          persistSessionPrefs(savedToken, t, nm, em)
+          syncServerState()
+          if (t == 1) {
+            refreshOwnerPinStatus()
+            refreshAuthOverview()
+            refreshGuestInvites()
+          }
+        } else {
+          performCleanLogout("Phiên không còn hợp lệ. Vui lòng đăng nhập lại.", isError = true)
+        }
+      }
+    }
+  }
+
+  // Countdown tick for local timers
   LaunchedEffect(activeTimers.isNotEmpty(), isOnlineMode) {
     while (activeTimers.isNotEmpty()) {
       delay(1000L)
@@ -1192,74 +1457,239 @@ fun MainScreen(
     }
   }
 
-  LaunchedEffect(isOnlineMode, activeSessionToken) {
-    if (!isOnlineMode) return@LaunchedEffect
-    if (activeSessionToken.isBlank()) {
-      serverSynced = false
+  // Realtime WebSocket /ws?ticket=... with SSE /api/events fallback
+  LaunchedEffect(isOnlineMode, activeSessionToken, serverBaseUrl) {
+    httpClient.activeSessionToken = activeSessionToken
+    if (!isOnlineMode || activeSessionToken.isBlank()) {
+      try { activeWebSocket?.close(1000, "inactive") } catch (_: Exception) {}
+      activeWebSocket = null
+      wsConnected = false
+      wsGeminiConnected = false
+      if (activeSessionToken.isBlank()) serverSynced = false
       return@LaunchedEffect
     }
+
     syncServerState()
-    val sseBases = if (allowLocalDebugFallback) {
-      listOf(
-        "http://127.0.0.1:8088",
-        "https://desktop-iavbgcd.tail3020d6.ts.net",
-        "https://do-an-tot-nghiep-smart-home-voice-a.vercel.app",
-      )
-    } else {
-      listOf(
-        "https://desktop-iavbgcd.tail3020d6.ts.net",
-        "https://do-an-tot-nghiep-smart-home-voice-a.vercel.app",
-      )
-    }
-    while (isOnlineMode && activeSessionToken.isNotBlank()) {
-      var streamed = false
-      for (base in sseBases) {
-        var conn: HttpURLConnection? = null
-        try {
-          val url = URL("$base/api/events")
-          conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 5000
-            readTimeout = 35000
-            setRequestProperty("Accept", "text/event-stream")
-            setRequestProperty("X-Session-Token", activeSessionToken)
-            setRequestProperty("Authorization", "Bearer $activeSessionToken")
-            val cookieHeader = buildCookieHeader()
-            if (cookieHeader.isNotBlank()) {
-              setRequestProperty("Cookie", cookieHeader)
+
+    while (isActive && isOnlineMode && activeSessionToken.isNotBlank()) {
+      val ticketRes = httpClient.request("/api/auth/ws_ticket", "POST", "{}")
+      if (ticketRes?.isUnauthorized == true) {
+        break
+      }
+      val ticket = ticketRes?.jsonOrNull()?.optString("ticket", "").orEmpty()
+      val baseForWs = ticketRes?.baseUrl?.takeIf { it.isNotBlank() }
+        ?: httpClient.activeWorkingBase.takeIf { it.isNotBlank() }
+        ?: serverBaseUrl
+
+      var wsEnded = false
+      if (ticket.isNotBlank() && !baseForWs.contains("vercel.app", ignoreCase = true)) {
+        val wsClosedSignal = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val ws = httpClient.openWebSocket(
+          baseHttpUrl = baseForWs,
+          ticket = ticket,
+          listener = object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+              scope.launch(Dispatchers.Main) {
+                wsConnected = true
+                serverSynced = true
+              }
             }
-          }
-          if (conn.responseCode == 200) {
-            streamed = true
-            BufferedReader(InputStreamReader(conn.inputStream)).use { reader ->
-              var line: String?
-              while (isOnlineMode) {
-                line = reader.readLine() ?: break
-                val trimmed = line.trim()
-                if (trimmed.startsWith("data:")) {
-                  val payloadJson = trimmed.removePrefix("data:").trim()
-                  if (payloadJson.startsWith("{")) {
-                    applyServerSnapshotJson(payloadJson)
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+              val msg = try { JSONObject(text) } catch (_: Exception) { null } ?: return
+              when (msg.optString("type")) {
+                "gemini_status" -> {
+                  val connOk = msg.optBoolean("connected", false) && msg.optString("model").isNotBlank()
+                  scope.launch(Dispatchers.Main) { wsGeminiConnected = connOk }
+                }
+                "state_snapshot" -> {
+                  scope.launch { applyServerSnapshotJson(text) }
+                }
+                "device_updated" -> {
+                  val devId = msg.optString("device_id", "").trim()
+                  val newState = msg.optString("new_state", "").trim()
+                  val revSeq = msg.optLong("revision_seq", 0L)
+                  val devVer = msg.optLong("version", 0L)
+                  val cSeq = msg.optLong("last_client_seq", 0L)
+                  val cId = msg.optString("last_client_id", "").trim()
+                  if (devId.isNotEmpty() && newState.isNotEmpty()) {
+                    scope.launch(Dispatchers.Main) {
+                      val rec = reconciler.reconcileSnapshot(
+                        revisionSeq = revSeq,
+                        devices = listOf(ReconciledDeviceInput(devId, newState, devVer, cSeq, cId)),
+                      )
+                      rec[devId]?.let { if (deviceStates.containsKey(devId)) deviceStates[devId] = it }
+                    }
+                  }
+                }
+                "house_mode_changed" -> {
+                  val nextMode = msg.optString("house_mode", "").uppercase(Locale.ROOT)
+                  if (nextMode == "HOME" || nextMode == "AWAY") {
+                    scope.launch(Dispatchers.Main) { houseMode = nextMode }
+                  }
+                }
+                "input_transcription" -> {
+                  val full = msg.optString("full_text").ifBlank { msg.optString("text") }.trim()
+                  if (full.isNotEmpty()) {
+                    scope.launch(Dispatchers.Main) {
+                      lastSpokenText = full
+                      hasVoiceCommandResult = true
+                    }
+                  }
+                }
+                "output_transcription" -> {
+                  val full = msg.optString("full_text").ifBlank { msg.optString("text") }.trim()
+                  if (full.isNotEmpty()) {
+                    scope.launch(Dispatchers.Main) {
+                      speakerReply = full
+                    }
+                  }
+                }
+                "audio_chunk" -> {
+                  val b64 = msg.optString("pcm24k_b64", "")
+                  val av = msg.optString("audio_voice", msg.optString("voice", "Aoede"))
+                  if (ttsEnabled && b64.isNotBlank() && (av.isBlank() || av.equals("Aoede", ignoreCase = true))) {
+                    if (!activeVoiceFirstAudioRecorded && activeVoiceTurnStartMs > 0L) {
+                      activeVoiceFirstAudioRecorded = true
+                      val ttfa = System.currentTimeMillis() - activeVoiceTurnStartMs
+                      val src = msg.optString("audio_source", "gemini_live_aoede")
+                      scope.launch(Dispatchers.Main) {
+                        voiceTelemetry = voiceTelemetry.copy(
+                          transport = "WS_LIVE",
+                          ttfaMs = ttfa,
+                          audioSource = src,
+                        )
+                      }
+                    }
+                    voiceAudioEngine.writeStreamPcm24kBase64(b64, "ws_audio_chunk")
+                  }
+                }
+                "first_audio_metrics" -> {
+                  val audioMs = if (msg.has("audio_ms") && !msg.isNull("audio_ms")) msg.optLong("audio_ms") else null
+                  val toolMs = if (msg.has("tool_ms") && !msg.isNull("tool_ms")) msg.optLong("tool_ms") else null
+                  scope.launch(Dispatchers.Main) {
+                    voiceTelemetry = voiceTelemetry.copy(
+                      transport = "WS_LIVE",
+                      sttOrTurnMs = toolMs ?: voiceTelemetry.sttOrTurnMs,
+                      ttfaMs = audioMs ?: voiceTelemetry.ttfaMs,
+                    )
+                  }
+                }
+                "turn_complete" -> {
+                  val heard = msg.optString("heard").trim()
+                  val said = msg.optString("said").trim()
+                  val toolMs = if (msg.has("tool_ms") && !msg.isNull("tool_ms")) msg.optLong("tool_ms") else null
+                  val audioMs = if (msg.has("audio_ms") && !msg.isNull("audio_ms")) msg.optLong("audio_ms") else null
+                  scope.launch(Dispatchers.Main) {
+                    if (heard.isNotEmpty()) {
+                      lastSpokenText = heard
+                      hasVoiceCommandResult = true
+                    }
+                    if (said.isNotEmpty()) {
+                      speakerReply = said
+                    }
+                    if (heard.isNotEmpty() && said.isNotEmpty()) {
+                      voiceConversation.add(0, heard to said)
+                      if (voiceConversation.size > 12) voiceConversation.removeAt(voiceConversation.lastIndex)
+                    }
+                    voiceTelemetry = voiceTelemetry.copy(
+                      transport = "WS_LIVE",
+                      sttOrTurnMs = toolMs ?: voiceTelemetry.sttOrTurnMs,
+                      ttfaMs = audioMs ?: voiceTelemetry.ttfaMs,
+                    )
+                  }
+                }
+                "interrupted" -> {
+                  voiceAudioEngine.stopPlaybackImmediately()
+                }
+                "rbac_blocked" -> {
+                  val reason = msg.optString("reason").ifBlank { msg.optString("message") }.trim()
+                  if (reason.isNotEmpty()) {
+                    scope.launch(Dispatchers.Main) {
+                      showAutomationFeedback(reason, isError = true)
+                    }
+                  }
+                }
+                "session_revoked" -> {
+                  scope.launch(Dispatchers.Main) {
+                    performCleanLogout("Phiên đăng nhập đã bị thu hồi.", isError = true)
                   }
                 }
               }
             }
-          }
-        } catch (_: Exception) {
-        } finally {
-          try { conn?.disconnect() } catch (_: Exception) {}
-        }
-        if (streamed) break
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+              webSocket.close(1000, null)
+              scope.launch(Dispatchers.Main) {
+                wsConnected = false
+                wsGeminiConnected = false
+                if (code == 4401) {
+                  performCleanLogout("Phiên đã hết hạn (WS 4401). Vui lòng đăng nhập lại.", isError = true)
+                }
+              }
+              wsClosedSignal.complete(true)
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+              scope.launch(Dispatchers.Main) {
+                wsConnected = false
+                wsGeminiConnected = false
+                if (response?.code == 401) {
+                  performCleanLogout("Phiên đã hết hạn (HTTP 401). Vui lòng đăng nhập lại.", isError = true)
+                }
+              }
+              wsClosedSignal.complete(false)
+            }
+          },
+        )
+        activeWebSocket = ws
+        wsEnded = wsClosedSignal.await()
+        activeWebSocket = null
+        wsConnected = false
+        wsGeminiConnected = false
       }
+
+      if (!isActive || !isOnlineMode || activeSessionToken.isBlank()) break
+
+      // Fallback SSE /api/events across all candidate bases (including 10.0.2.2)
+      var sseHandled = false
+      for (base in httpClient.candidateBases()) {
+        val sseTicketRes = httpClient.request("/api/auth/ws_ticket", "POST", "{}")
+        if (sseTicketRes?.isUnauthorized == true) {
+          sseHandled = true
+          break
+        }
+        val sseTicket = sseTicketRes?.jsonOrNull()?.optString("ticket", "").orEmpty()
+        val code = httpClient.runSseOnce(
+          base = base,
+          ticket = sseTicket,
+          isStillActive = { isActive && isOnlineMode && activeSessionToken.isNotBlank() },
+          onJsonEvent = { payloadJson -> applyServerSnapshotJson(payloadJson) },
+        )
+        if (code == 401) {
+          sseHandled = true
+          break
+        }
+        if (code == 200) {
+          sseHandled = true
+          break
+        }
+      }
+      if (!isActive || !isOnlineMode || activeSessionToken.isBlank()) break
       syncServerState()
-      delay(if (streamed) 250L else 3000L)
+      delay(if (wsEnded || sseHandled) 500L else 2500L)
     }
   }
 
   fun performRegisterAccount() {
-    if (authEmail.isBlank() || authPassword.isBlank()) {
+    if (authEmail.isBlank() || authPassword.isBlank() || authConfirmPassword.isBlank()) {
       authStatusColor = accentRed
-      authStatusMessage = "Vui lòng nhập đầy đủ email và mật khẩu."
+      authStatusMessage = "Vui lòng nhập đầy đủ email, mật khẩu và xác nhận mật khẩu."
+      return
+    }
+    if (authPassword != authConfirmPassword) {
+      authStatusColor = accentRed
+      authStatusMessage = "Mật khẩu xác nhận không khớp."
       return
     }
     val cleanEmail = authEmail.trim()
@@ -1270,24 +1700,27 @@ fun MainScreen(
       val payload = JSONObject().apply {
         put("email", cleanEmail)
         put("password", authPassword)
-        put("confirm_password", authPassword)
+        put("confirm_password", authConfirmPassword)
         put("display_name", displayName)
-        put("target_tier", selectedTier)
         put("source", "Android_Compose_3Layer")
       }.toString()
-      val resStr = callServerHttp("/api/auth3/register_or_set_password", "POST", payload)
+      val res = httpClient.request("/api/auth3/register_or_set_password", "POST", payload, triggerUnauthorizedLogout = false)
       withContext(Dispatchers.Main) {
-        if (resStr != null) {
-          val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-          if (res.optBoolean("ok")) {
+        if (res != null) {
+          val json = res.jsonOrNull() ?: JSONObject()
+          if (json.optBoolean("ok")) {
             authStepDone = maxOf(authStepDone, 1)
+            val permActive = json.optBoolean("permission_active", false)
+            if (permActive) {
+              activeSpeakerName = displayName
+            }
             authStatusColor = accentGreen
-            activeSpeakerName = displayName
-            authStatusMessage = "Đã đăng ký tài khoản: $cleanEmail"
-            addHistoryLog("Đăng ký tài khoản: $cleanEmail")
+            authStatusMessage = json.optString("message").ifBlank {
+              "Đã đăng ký tài khoản: $cleanEmail. Chờ Chủ nhà duyệt quyền trước khi đăng nhập."
+            }
           } else {
             authStatusColor = accentRed
-            authStatusMessage = res.optString("error", res.optString("message", "Đăng ký tài khoản thất bại!"))
+            authStatusMessage = json.optString("error", json.optString("message", "Đăng ký tài khoản thất bại!"))
           }
         } else {
           authStatusColor = accentRed
@@ -1315,42 +1748,62 @@ fun MainScreen(
         put("source", "Android_Compose_3Layer")
         put("send_gmail", !cleanEmail.endsWith("@example.com"))
       }.toString()
-      val resStr = callServerHttp("/api/auth3/layer1_login", "POST", payload)
+      val res = httpClient.request("/api/auth3/layer1_login", "POST", payload, triggerUnauthorizedLogout = false)
       withContext(Dispatchers.Main) {
-        if (resStr != null) {
-          val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-          if (res.optBoolean("ok")) {
+        if (res != null) {
+          val json = res.jsonOrNull() ?: JSONObject()
+          if (res.isRateLimited) {
+            val waitSec = maxOf(1, res.retryAfterSeconds)
+            authOtpResendCountdownSec = maxOf(authOtpResendCountdownSec, waitSec)
+            authStatusColor = accentRed
+            authStatusMessage = json.optString("error")
+              .ifBlank { "Quá nhiều lần thử. Vui lòng chờ $waitSec giây." }
+            return@withContext
+          }
+          if (json.optBoolean("ok")) {
             authStepDone = maxOf(authStepDone, 1)
-            activeSpeakerName = res.optJSONObject("account")?.optString("display_name")
+            val accName = json.optJSONObject("account")?.optString("display_name")
               ?.ifBlank { displayName } ?: displayName
-            val returnedToken = res.optString("session_token", "")
-              .ifBlank { sessionCookies["sh_session_token"] ?: sessionCookies["session_token"] ?: "" }
-            val otpRequired = res.optBoolean("otp_required", false)
-            if (returnedToken.isNotBlank()) {
+            val returnedToken = json.optString("session_token", "")
+              .ifBlank { httpClient.sessionCookies["sh_session_token"] ?: httpClient.sessionCookies["session_token"] ?: "" }
+            val otpRequired = json.optBoolean("otp_required", false)
+            if (returnedToken.isNotBlank() && !otpRequired) {
+              httpClient.activeSessionToken = returnedToken
               activeSessionToken = returnedToken
-              val serverTier = res.optInt("tier", 0).let {
-                if (it in 1..3) it else res.optJSONObject("account")?.optInt("tier", 0) ?: 0
+              activeSpeakerName = accName
+              authOtpRequired = false
+              val serverTier = json.optInt("tier", 0).let {
+                if (it in 1..3) it else json.optJSONObject("account")?.optInt("tier", 0) ?: 0
               }
-              if (serverTier in 1..3) {
-                selectedTier = serverTier
-              }
+              if (serverTier in 1..3) selectedTier = serverTier
+              persistSessionPrefs(returnedToken, selectedTier, accName, cleanEmail, null, "", "")
               authStatusColor = accentGreen
               authStatusMessage = "Đăng nhập thành công: $cleanEmail"
-              addHistoryLog("Đăng nhập thành công: $cleanEmail")
-              scope.launch { syncServerState() }
+              currentTab = 0
+              accountSubScreen = "menu"
+              scope.launch {
+                syncServerState()
+                if (selectedTier == 1) {
+                  refreshOwnerPinStatus()
+                  refreshAuthOverview()
+                  refreshGuestInvites()
+                }
+              }
             } else if (otpRequired) {
+              authOtpRequired = true
+              authOtpResendCountdownSec = maxOf(60, res.retryAfterSeconds)
+              authOtpInput = ""
               authStatusColor = accentAmber
-              authStatusMessage = res.optString("message").ifBlank {
+              authStatusMessage = json.optString("message").ifBlank {
                 "Đã xác thực mật khẩu. Vui lòng nhập mã OTP 6 số gửi qua Gmail."
               }
-              addHistoryLog("Yêu cầu OTP Lớp 2 cho: $cleanEmail")
             } else {
               authStatusColor = accentRed
-              authStatusMessage = res.optString("error", "Chưa nhận được phiên đăng nhập từ máy chủ.")
+              authStatusMessage = json.optString("error", "Chưa nhận được phiên đăng nhập từ máy chủ.")
             }
           } else {
             authStatusColor = accentRed
-            authStatusMessage = res.optString("error", res.optString("message", "Đăng nhập Lớp 1 thất bại!"))
+            authStatusMessage = json.optString("error", json.optString("message", "Đăng nhập Lớp 1 thất bại!"))
           }
         } else {
           authStatusColor = accentRed
@@ -1360,36 +1813,106 @@ fun MainScreen(
     }
   }
 
-  fun performLayer2OtpVerify(overrideOtp: String? = null) {
-    val code = overrideOtp ?: authOtpInput
-    authStatusMessage = "Đang kiểm tra mã OTP..."
+  fun resendLayer2Otp() {
+    val cleanEmail = authEmail.trim()
+    if (cleanEmail.isBlank()) {
+      authStatusColor = accentRed
+      authStatusMessage = "Vui lòng nhập email trước khi gửi lại OTP."
+      return
+    }
+    if (authOtpResendCountdownSec > 0) return
+    authStatusColor = accentCyan
+    authStatusMessage = "Đang gửi lại mã OTP Lớp 2..."
     scope.launch(Dispatchers.IO) {
       val payload = JSONObject().apply {
-        put("email", authEmail)
-        put("otp", code)
+        put("email", cleanEmail)
+        put("source", "Android_Compose_3Layer")
       }.toString()
-      val resStr = callServerHttp("/api/auth3/layer2_verify_otp", "POST", payload)
+      val res = httpClient.request("/api/auth3/layer2_send_otp", "POST", payload, triggerUnauthorizedLogout = false)
       withContext(Dispatchers.Main) {
-        if (resStr != null) {
-          val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-          if (res.optBoolean("ok")) {
+        if (res == null) {
+          authStatusColor = accentRed
+          authStatusMessage = "Không thể kết nối máy chủ để gửi lại OTP."
+          return@withContext
+        }
+        val json = res.jsonOrNull() ?: JSONObject()
+        if (res.isRateLimited) {
+          val waitSec = maxOf(1, res.retryAfterSeconds)
+          authOtpResendCountdownSec = waitSec
+          authStatusColor = accentRed
+          authStatusMessage = json.optString("error").ifBlank { "Vui lòng chờ $waitSec giây trước khi gửi lại OTP." }
+        } else if (json.optBoolean("ok")) {
+          authOtpResendCountdownSec = maxOf(60, res.retryAfterSeconds)
+          authStatusColor = accentGreen
+          authStatusMessage = json.optString("message").ifBlank { "Đã gửi lại mã OTP 6 số tới Gmail." }
+        } else {
+          authStatusColor = accentRed
+          authStatusMessage = json.optString("error", "Không thể gửi lại mã OTP.")
+        }
+      }
+    }
+  }
+
+  fun performLayer2OtpVerify(overrideOtp: String? = null) {
+    val code = (overrideOtp ?: authOtpInput).trim()
+    if (code.length < 4) {
+      authStatusColor = accentRed
+      authStatusMessage = "Vui lòng nhập mã OTP hợp lệ."
+      return
+    }
+    authStatusMessage = "Đang kiểm tra mã OTP..."
+    authStatusColor = accentCyan
+    scope.launch(Dispatchers.IO) {
+      val payload = JSONObject().apply {
+        put("email", authEmail.trim())
+        put("otp_code", code)
+        put("otp", code)
+        put("purpose", "layer2_login")
+        put("source", "Android_Compose_3Layer")
+      }.toString()
+      val res = httpClient.request("/api/auth3/layer2_verify_otp", "POST", payload, triggerUnauthorizedLogout = false)
+      withContext(Dispatchers.Main) {
+        if (res != null) {
+          val json = res.jsonOrNull() ?: JSONObject()
+          if (res.isRateLimited) {
+            val waitSec = maxOf(1, res.retryAfterSeconds)
+            authOtpResendCountdownSec = maxOf(authOtpResendCountdownSec, waitSec)
+            authStatusColor = accentRed
+            authStatusMessage = json.optString("error").ifBlank { "Quá nhiều lần thử OTP. Chờ $waitSec giây." }
+            return@withContext
+          }
+          if (json.optBoolean("ok")) {
             authStepDone = maxOf(authStepDone, 2)
+            authOtpRequired = false
+            authOtpResendCountdownSec = 0
             authStatusColor = accentGreen
-            val returnedToken = res.optString("session_token", "")
-              .ifBlank { sessionCookies["sh_session_token"] ?: sessionCookies["session_token"] ?: "" }
+            val returnedToken = json.optString("session_token", "")
+              .ifBlank { httpClient.sessionCookies["sh_session_token"] ?: httpClient.sessionCookies["session_token"] ?: "" }
+            val serverTier = json.optInt("tier", 0)
+            if (serverTier in 1..3) selectedTier = serverTier
+            val accName = json.optJSONObject("session")?.optString("display_name")
+              ?.ifBlank { authEmail.substringBefore("@") }
+              ?: authEmail.substringBefore("@").ifBlank { "Chủ nhà" }
+            activeSpeakerName = accName
             if (returnedToken.isNotBlank()) {
+              httpClient.activeSessionToken = returnedToken
               activeSessionToken = returnedToken
-            }
-            val serverTier = res.optInt("tier", 0)
-            if (serverTier in 1..3) {
-              selectedTier = serverTier
+              persistSessionPrefs(returnedToken, selectedTier, accName, authEmail.trim(), null, "", "")
             }
             authStatusMessage = "Xác thực OTP thành công! Đã đăng nhập."
-            addHistoryLog("Xác thực OTP thành công.")
-            scope.launch { syncServerState() }
+            currentTab = 0
+            accountSubScreen = "menu"
+            scope.launch {
+              syncServerState()
+              if (selectedTier == 1) {
+                refreshOwnerPinStatus()
+                refreshAuthOverview()
+                refreshGuestInvites()
+              }
+            }
           } else {
             authStatusColor = accentRed
-            authStatusMessage = res.optString("error", res.optString("message", "Mã OTP không đúng hoặc hết hạn!"))
+            authStatusMessage = json.optString("error", json.optString("message", "Mã OTP không đúng hoặc hết hạn!"))
           }
         } else {
           authStatusColor = accentRed
@@ -1427,81 +1950,92 @@ fun MainScreen(
     authStatusColor = accentCyan
     authStatusMessage = "Đang xác thực mã mời QR với máy chủ..."
     scope.launch(Dispatchers.IO) {
-      val payload = JSONObject().apply {
-        put("token", token)
-      }.toString()
-      val resStr = callServerHttp("/api/guest/redeem", "POST", payload)
+      val payload = JSONObject().apply { put("token", token) }.toString()
+      val res = httpClient.request("/api/guest/redeem", "POST", payload, triggerUnauthorizedLogout = false)
       withContext(Dispatchers.Main) {
-        if (resStr == null) {
+        if (res == null) {
           authStatusColor = accentRed
           authStatusMessage = "Không thể kết nối máy chủ để đổi mã QR mời."
           showAutomationFeedback(authStatusMessage, isError = true)
           return@withContext
         }
-        val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-        if (res.optBoolean("ok")) {
-          val returnedToken = res.optString("session_token", "")
-            .ifBlank { sessionCookies["sh_session_token"] ?: sessionCookies["session_token"] ?: "" }
-          val tierVal = res.optInt("tier", 3).coerceIn(1, 3)
-          if (returnedToken.isNotBlank()) {
-            activeSessionToken = returnedToken
+        val json = res.jsonOrNull() ?: JSONObject()
+        if (json.optBoolean("ok")) {
+          val returnedToken = json.optString("session_token", "")
+            .ifBlank { httpClient.sessionCookies["sh_session_token"] ?: httpClient.sessionCookies["session_token"] ?: "" }
+          val tierVal = json.optInt("tier", 3).coerceIn(1, 3)
+          val gName = json.optString("guest_name", "").trim()
+          val durLabel = json.optString("duration_label", "").trim()
+          val expAt = if (json.has("expires_at") && !json.isNull("expires_at")) {
+            json.optDouble("expires_at", 0.0).takeIf { it > 0.0 }
+          } else null
+          val dispName = json.optString("display_name").ifBlank {
+            gName.ifBlank { if (tierVal == 2) "Gia đình (QR)" else "Khách mời (QR)" }
           }
           selectedTier = tierVal
-          activeSpeakerName = res.optString("display_name").ifBlank {
-            if (tierVal == 2) "Gia đình (QR)" else "Khách mời (QR)"
+          activeSpeakerName = dispName
+          guestSessionExpiresAtEpochSec = expAt
+          guestSessionDurationLabel = durLabel
+          guestSessionName = gName
+          if (returnedToken.isNotBlank()) {
+            httpClient.activeSessionToken = returnedToken
+            activeSessionToken = returnedToken
+            persistSessionPrefs(returnedToken, tierVal, dispName, "", expAt, durLabel, gName)
           }
           authStepDone = 2
           authStatusColor = accentGreen
-          authStatusMessage = "Đã kích hoạt phiên truy cập bằng mã QR (Cấp $tierVal)."
-          addHistoryLog("Đổi mã QR mời thành công (Cấp $tierVal)")
+          val durSuffix = if (durLabel.isNotBlank()) " · Thời hạn $durLabel" else ""
+          authStatusMessage = "Đã kích hoạt phiên truy cập bằng mã QR (Cấp $tierVal$durSuffix)."
+          currentTab = 0
           accountSubScreen = "menu"
           showAutomationFeedback(authStatusMessage, isError = false)
           scope.launch { syncServerState() }
         } else {
-          val errMsg = res.optString("error", res.optString("message", "Mã mời không hợp lệ hoặc đã hết hạn."))
+          val errMsg = json.optString("error", json.optString("message", "Mã mời không hợp lệ hoặc đã hết hạn."))
           authStatusColor = accentRed
           authStatusMessage = errMsg
-          addHistoryLog("Đổi mã QR thất bại: $errMsg")
           showAutomationFeedback(errMsg, isError = true)
         }
       }
     }
   }
 
-  suspend fun sendForgotPasswordOtp(email: String): Pair<Boolean, String> {
+  suspend fun sendForgotPasswordOtpDetailed(email: String): OtpRequestResult {
     val cleanEmail = email.trim()
     val payload = JSONObject().apply {
       put("email", cleanEmail)
       put("send_gmail", !cleanEmail.endsWith("@example.com"))
       put("source", "Android_ForgotPassword")
     }.toString()
-    val resStr = callServerHttp("/api/auth3/forgot_password_send_otp", "POST", payload)
-      ?: return false to "Không thể kết nối máy chủ để gửi mã OTP."
-    val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-    val ok = res.optBoolean("ok", false)
+    val res = httpClient.request("/api/auth3/forgot_password_send_otp", "POST", payload, triggerUnauthorizedLogout = false)
+      ?: return OtpRequestResult(false, "Không thể kết nối máy chủ để gửi mã OTP.", 0)
+    val json = res.jsonOrNull() ?: JSONObject()
+    val ok = json.optBoolean("ok", false)
     val msg = if (ok) {
-      res.optString("message").ifBlank { "Đã gửi mã OTP 6 số về Gmail." }
+      json.optString("message").ifBlank { "Đã gửi mã OTP 6 số về Gmail." }
     } else {
-      res.optString("error").ifBlank { res.optString("message", "Không thể gửi mã OTP.") }
+      json.optString("error").ifBlank { json.optString("message", "Không thể gửi mã OTP.") }
     }
-    return ok to msg
+    val retry = if (res.isRateLimited) maxOf(1, res.retryAfterSeconds) else if (ok) 60 else 0
+    return OtpRequestResult(ok, msg, retry)
   }
 
   suspend fun verifyForgotPasswordOtp(email: String, otp: String): Pair<Boolean, String> {
     val payload = JSONObject().apply {
       put("email", email.trim())
+      put("otp_code", otp.trim())
       put("otp", otp.trim())
       put("purpose", "forgot_password")
       put("source", "Android_ForgotPassword")
     }.toString()
-    val resStr = callServerHttp("/api/auth3/layer2_verify_otp", "POST", payload)
+    val res = httpClient.request("/api/auth3/layer2_verify_otp", "POST", payload, triggerUnauthorizedLogout = false)
       ?: return false to "Không thể kết nối máy chủ để xác thực mã OTP."
-    val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-    val ok = res.optBoolean("ok", false)
+    val json = res.jsonOrNull() ?: JSONObject()
+    val ok = json.optBoolean("ok", false)
     val msg = if (ok) {
-      res.optString("message").ifBlank { "Xác thực mã OTP thành công." }
+      json.optString("message").ifBlank { "Xác thực mã OTP thành công." }
     } else {
-      res.optString("error").ifBlank { res.optString("message", "Mã OTP không đúng hoặc đã hết hạn.") }
+      json.optString("error").ifBlank { json.optString("message", "Mã OTP không đúng hoặc đã hết hạn.") }
     }
     return ok to msg
   }
@@ -1519,14 +2053,14 @@ fun MainScreen(
       put("confirm_password", confirmPassword)
       put("source", "Android_ForgotPassword")
     }.toString()
-    val resStr = callServerHttp("/api/auth3/forgot_password_reset", "POST", payload)
+    val res = httpClient.request("/api/auth3/forgot_password_reset", "POST", payload, triggerUnauthorizedLogout = false)
       ?: return false to "Không thể kết nối máy chủ để đặt lại mật khẩu."
-    val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-    val ok = res.optBoolean("ok", false)
+    val json = res.jsonOrNull() ?: JSONObject()
+    val ok = json.optBoolean("ok", false)
     val msg = if (ok) {
-      res.optString("message").ifBlank { "Đặt lại mật khẩu thành công!" }
+      json.optString("message").ifBlank { "Đặt lại mật khẩu thành công!" }
     } else {
-      res.optString("error").ifBlank { res.optString("message", "Không thể đặt lại mật khẩu.") }
+      json.optString("error").ifBlank { json.optString("message", "Không thể đặt lại mật khẩu.") }
     }
     return ok to msg
   }
@@ -1537,9 +2071,9 @@ fun MainScreen(
       guestInviteStatus = "Chỉ Chủ nhà Cấp 1 mới có quyền tạo lời mời khách."
       return
     }
-    if (guestPinInput.length != 4) {
+    if (guestPinInput.length !in 4..6) {
       guestInviteIsError = true
-      guestInviteStatus = "Vui lòng nhập mã PIN Chủ nhà gồm 4 chữ số."
+      guestInviteStatus = "Vui lòng nhập mã PIN Chủ nhà (4-6 chữ số)."
       return
     }
     if (guestNeedsPinSetup && guestPinConfirmInput != guestPinInput) {
@@ -1548,78 +2082,132 @@ fun MainScreen(
       return
     }
     guestInviteIsError = false
-    guestInviteStatus = "Đang tạo lời mời khách..."
+    guestInviteStatus = "Đang tạo lời mời QR..."
     scope.launch(Dispatchers.IO) {
+      val targetTier = if (guestInviteTier == 2) 2 else 3
       val payload = JSONObject().apply {
-        put("tier", 3)
+        put("tier", targetTier)
         put("duration_code", guestQrDuration)
-        put("guest_name", newMemberName.trim().ifBlank { "Khách mời" })
+        put("guest_name", newMemberName.trim().ifBlank { if (targetTier == 2) "Thành viên gia đình" else "Khách mời" })
         put("pin", guestPinInput)
         if (guestNeedsPinSetup && guestPinConfirmInput.isNotBlank()) {
           put("pin_confirm", guestPinConfirmInput)
         }
-        put("session_token", activeSessionToken)
       }.toString()
-      val resStr = callServerHttp("/api/auth3/guest_invites", "POST", payload)
+      val res = httpClient.request("/api/auth3/guest_invites", "POST", payload)
       withContext(Dispatchers.Main) {
-        if (resStr == null) {
+        if (res == null) {
           guestInviteIsError = true
           guestInviteStatus = "Không thể kết nối máy chủ để tạo lời mời."
           return@withContext
         }
-        val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-        if (res.optBoolean("ok", false)) {
-          val tok = res.optString("token", "")
-          val url = res.optString("url", "")
+        val json = res.jsonOrNull() ?: JSONObject()
+        if (json.optBoolean("ok", false)) {
+          val tok = json.optString("token", "")
+          val url = json.optString("url", "")
+          val expAt = if (json.has("expires_at") && !json.isNull("expires_at")) {
+            json.optDouble("expires_at", 0.0).takeIf { it > 0.0 }
+          } else null
           guestNeedsPinSetup = false
+          ownerPinIsSet = true
           guestPinConfirmInput = ""
           guestInviteToken = tok
           guestInviteUrl = url
+          guestInviteExpiresAtEpochSec = expAt
           guestInviteIsError = false
-          guestInviteStatus = "Đã tạo lời mời khách thành công (${res.optString("duration_label", guestQrDuration)})."
-          addHistoryLog("Tạo lời mời khách: ${newMemberName.trim().ifBlank { "Khách mời" }}")
+          guestInviteStatus = "Đã tạo mã mời Cấp $targetTier (${json.optString("duration_label", guestQrDuration)})."
+          refreshGuestInvites()
         } else {
-          if (res.optBoolean("needs_pin_setup", false)) {
+          if (json.optBoolean("needs_pin_setup", false)) {
             guestNeedsPinSetup = true
+          } else if (res.statusCode == 409) {
+            guestNeedsPinSetup = false
+            ownerPinIsSet = true
+            refreshOwnerPinStatus()
           }
           guestInviteIsError = true
-          guestInviteStatus = res.optString("error", res.optString("message", "Không thể tạo lời mời khách."))
+          guestInviteStatus = json.optString("error", json.optString("message", "Không thể tạo lời mời khách."))
         }
       }
     }
   }
 
   fun submitAddFamilyEmail() {
-    if (allowlistTargetEmail.isBlank()) return
-    if (!isAuthenticated) {
+    val cleanTarget = allowlistTargetEmail.trim()
+    if (cleanTarget.isBlank()) return
+    if (!isAuthenticated || selectedTier != 1) {
       allowlistStatusColor = accentRed
       allowlistStatusMessage = "Vui lòng đăng nhập tài khoản Chủ nhà trước."
       return
     }
     scope.launch(Dispatchers.IO) {
+      val targetTier = if (allowlistTargetTier == 3) 3 else 2
       val payload = JSONObject().apply {
-        put("target_email", allowlistTargetEmail.trim())
-        put("target_tier", allowlistTargetTier)
-        if (authEmail.isNotBlank()) {
-          put("actor_email", authEmail.trim())
-        }
+        put("target_email", cleanTarget)
+        put("target_tier", targetTier)
+        if (authEmail.isNotBlank()) put("actor_email", authEmail.trim())
       }.toString()
-      val resStr = callServerHttp("/api/auth3/add_family_email", "POST", payload)
+      val res = httpClient.request("/api/auth3/family_allowlist/add", "POST", payload)
       withContext(Dispatchers.Main) {
-        if (resStr != null) {
-          val res = try { JSONObject(resStr) } catch (_: Exception) { JSONObject() }
-          if (res.optBoolean("ok")) {
-            allowlistStatusColor = accentGreen
-            allowlistStatusMessage = "Đã thêm thành viên: $allowlistTargetEmail"
-            addHistoryLog("Thêm email thành viên: $allowlistTargetEmail")
-            allowlistTargetEmail = ""
-          } else {
-            allowlistStatusColor = accentRed
-            allowlistStatusMessage = res.optString("error", res.optString("message", "Không thể thêm email!"))
+        val json = res?.jsonOrNull()
+        if (res != null && json != null && json.optBoolean("ok")) {
+          allowlistStatusColor = accentGreen
+          allowlistStatusMessage = json.optString("message").ifBlank {
+            "Đã cấp quyền Cấp $targetTier cho: $cleanTarget"
           }
+          allowlistTargetEmail = ""
+          refreshAuthOverview()
         } else {
           allowlistStatusColor = accentRed
-          allowlistStatusMessage = "Không thể kết nối máy chủ. Chưa thêm được email thành viên."
+          allowlistStatusMessage = json?.optString("error", json.optString("message", "Không thể cấp quyền email!"))
+            ?: "Không thể kết nối máy chủ."
+        }
+      }
+    }
+  }
+
+  fun revokeMemberPermission(targetIdentifier: String) {
+    val cleanTarget = targetIdentifier.trim()
+    if (cleanTarget.isBlank() || !isAuthenticated || selectedTier != 1) return
+    scope.launch(Dispatchers.IO) {
+      val payload = JSONObject().apply {
+        put("target_name", cleanTarget)
+        put("email", cleanTarget)
+      }.toString()
+      val res = httpClient.request("/api/users/revoke", "POST", payload)
+      withContext(Dispatchers.Main) {
+        val json = res?.jsonOrNull()
+        if (res != null && res.isSuccess && (json?.optBoolean("ok", true) == true)) {
+          allowlistStatusColor = accentGreen
+          allowlistStatusMessage = json?.optString("message").orEmpty().ifBlank { "Đã thu hồi quyền của $cleanTarget." }
+          refreshAuthOverview()
+        } else {
+          allowlistStatusColor = accentRed
+          allowlistStatusMessage = json?.optString("error").orEmpty().ifBlank { "Không thể thu hồi quyền." }
+        }
+      }
+    }
+  }
+
+  fun sendVoicePermissionCommand(commandText: String) {
+    val cleanCmd = commandText.trim()
+    if (cleanCmd.isBlank() || !isAuthenticated || selectedTier != 1) return
+    scope.launch(Dispatchers.IO) {
+      val payload = JSONObject().apply {
+        put("spoken_text", cleanCmd)
+        put("source_device", "Android App")
+      }.toString()
+      val res = httpClient.request("/api/auth3/voice_permission_command", "POST", payload)
+      withContext(Dispatchers.Main) {
+        val json = res?.jsonOrNull()
+        if (res != null && json != null && json.optBoolean("ok")) {
+          allowlistStatusColor = accentGreen
+          allowlistStatusMessage = json.optString("message").ifBlank { "Đã thực thi khẩu lệnh phân quyền." }
+          refreshAuthOverview()
+        } else {
+          allowlistStatusColor = accentRed
+          allowlistStatusMessage = json?.optString("error", json.optString("message", "Không nhận diện được khẩu lệnh phân quyền."))
+            ?: "Không thể kết nối máy chủ."
         }
       }
     }
@@ -1662,15 +2250,12 @@ fun MainScreen(
     }
     speakerReply = "Đang gửi lệnh ngoại tuyến tới mạch ($cleanHost)..."
     scope.launch(Dispatchers.IO) {
-      val payload = JSONObject().apply {
-        put("text", cleanCmd)
-      }.toString()
+      val payload = JSONObject().apply { put("text", cleanCmd) }.toString()
       var responseBody: String? = null
       for (targetUrl in lanUrls) {
         var conn: HttpURLConnection? = null
         try {
-          val url = URL(targetUrl)
-          conn = (url.openConnection() as HttpURLConnection).apply {
+          conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 2500
             readTimeout = 2500
@@ -1687,9 +2272,7 @@ fun MainScreen(
           if (stream != null) {
             responseBody = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
           }
-          if (code in 200..299 || code == 400 || code == 403) {
-            break
-          }
+          if (code in 200..299 || code == 400 || code == 403) break
         } catch (_: Exception) {
         } finally {
           try { conn?.disconnect() } catch (_: Exception) {}
@@ -1697,17 +2280,15 @@ fun MainScreen(
       }
       withContext(Dispatchers.Main) {
         if (responseBody.isNullOrBlank()) {
-          if (doorOpenAttempt) {
+          val errMsg = if (doorOpenAttempt) {
             deviceStates["main_door"] = false
-            speakerReply = doorRefusal
-            speakOutLoud(doorRefusal)
-            showAutomationFeedback(doorRefusal, isError = true)
+            doorRefusal
           } else {
-            val errMsg = "Không thể kết nối máy chủ hoặc mạch ESP8266 qua mạng LAN ($cleanHost)."
-            speakerReply = errMsg
-            speakOutLoud(errMsg)
-            showAutomationFeedback(errMsg, isError = true)
+            "Không thể kết nối máy chủ hoặc mạch ESP8266 qua mạng LAN ($cleanHost)."
           }
+          speakerReply = errMsg
+          speakOutLoud(errMsg)
+          showAutomationFeedback(errMsg, isError = true)
           return@withContext
         }
         try {
@@ -1720,7 +2301,6 @@ fun MainScreen(
               if (deviceStates.containsKey(devKey)) {
                 val st = devicesObj.optString(devKey, "OFF").uppercase(Locale.ROOT)
                 val isOnState = st == "ON" || st == "OPEN"
-                // Addendum A3: Tuyệt đối không mở cửa chính ở chế độ ngoại tuyến
                 deviceStates[devKey] = if (devKey == "main_door") false else isOnState
               }
             }
@@ -1735,11 +2315,9 @@ fun MainScreen(
               else "Lệnh không được hỗ trợ ở chế độ ngoại tuyến."
             }
           speakerReply = replyVi
+          voiceTelemetry = voiceTelemetry.copy(transport = "OFFLINE_LAN")
           speakOutLoud(replyVi)
-          addHistoryLog("Ngoại tuyến LAN: $cleanCmd -> $replyVi")
-          if (!ok || refused) {
-            showAutomationFeedback(replyVi, isError = true)
-          }
+          if (!ok || refused) showAutomationFeedback(replyVi, isError = true)
         } catch (_: Exception) {
           val fallbackErr = if (doorOpenAttempt) doorRefusal else "Phản hồi ngoại tuyến từ mạch không hợp lệ."
           speakerReply = fallbackErr
@@ -1750,11 +2328,121 @@ fun MainScreen(
     }
   }
 
+  fun handleVoiceStreamPayload(
+    cmdDisplay: String,
+    reqBodyJson: String,
+    isLiveMic: Boolean,
+  ) {
+    val startMs = System.currentTimeMillis()
+    var metaAtMs: Long? = null
+    var firstAudioAtMs: Long? = null
+    var latestMeta: JSONObject? = null
+    var streamedAnyAudio = false
+    var lastAudioSrc = ""
+
+    scope.launch(Dispatchers.IO) {
+      val streamRes = httpClient.streamNdjsonPost("/api/voice_command_stream", reqBodyJson) { line ->
+        val ev = try { JSONObject(line) } catch (_: Exception) { null } ?: return@streamNdjsonPost
+        when (ev.optString("type")) {
+          "meta" -> {
+            metaAtMs = System.currentTimeMillis()
+            latestMeta = ev
+            if (ev.has("snapshot")) {
+              applyServerSnapshotJson(ev.toString())
+            }
+            val heard = ev.optString("recognized_text").trim().ifBlank { cmdDisplay }
+            val reply = extractServerSpokenReply(ev)
+              .ifBlank { ev.optString("prompt_question") }
+              .ifBlank { ev.optString("error") }
+              .ifBlank { if (ev.optBoolean("ok", true)) "Đã thực hiện." else "Không thể thực hiện lệnh." }
+            val needsConfirm = ev.optBoolean("requires_confirmation", false)
+            val pId = ev.optString("pending_id").ifBlank { ev.optString("confirm_token") }
+            withContext(Dispatchers.Main) {
+              lastSpokenText = heard
+              hasVoiceCommandResult = true
+              speakerReply = reply
+              voiceConversation.add(0, heard to reply)
+              if (voiceConversation.size > 12) voiceConversation.removeAt(voiceConversation.lastIndex)
+              if (needsConfirm && pId.isNotBlank()) {
+                pendingConfirmation = PendingAutomationConfirmation(
+                  pendingId = pId,
+                  summary = ev.optString("summary").ifBlank { reply },
+                  promptQuestion = reply,
+                  actionKind = ev.optString("action_kind", ""),
+                  expiresAtMs = System.currentTimeMillis() + 20000L,
+                )
+              }
+              voiceTelemetry = voiceTelemetry.copy(
+                transport = "STREAM_HTTP",
+                sttOrTurnMs = metaAtMs?.minus(startMs),
+              )
+            }
+          }
+          "audio_chunk" -> {
+            val b64 = ev.optString("pcm24k_b64", "")
+            val av = ev.optString("audio_voice", ev.optString("voice_name", "Aoede"))
+            if (ttsEnabled && b64.isNotBlank() && (av.isBlank() || av.equals("Aoede", ignoreCase = true))) {
+              if (firstAudioAtMs == null) firstAudioAtMs = System.currentTimeMillis()
+              streamedAnyAudio = true
+              lastAudioSrc = ev.optString("audio_source", "aoede_stream")
+              voiceAudioEngine.writeStreamPcm24kBase64(b64, lastAudioSrc)
+            }
+          }
+          "done" -> {
+            val src = ev.optString("audio_source", lastAudioSrc)
+            withContext(Dispatchers.Main) {
+              voiceTelemetry = voiceTelemetry.copy(
+                transport = "STREAM_HTTP",
+                sttOrTurnMs = metaAtMs?.minus(startMs),
+                ttfaMs = firstAudioAtMs?.minus(startMs),
+                audioSource = src,
+              )
+            }
+          }
+        }
+      }
+
+      withContext(Dispatchers.Main) {
+        if (streamRes == null) {
+          if (!isLiveMic && cmdDisplay.isNotBlank()) {
+            serverSynced = false
+            sendDirectBoardOfflineCommand(cmdDisplay)
+          } else {
+            micErrorState = true
+            speakerReply = "Không thể kết nối máy chủ giọng nói."
+          }
+          return@withContext
+        }
+        val parsed = latestMeta ?: streamRes.jsonOrNull()
+        if (parsed != null) {
+          if (parsed.optBoolean("board_offline", false)) {
+            boardHealth = boardHealth.copy(
+              online = false,
+              lastSeenVi = parsed.optString("last_seen_vi", boardHealth.lastSeenVi),
+            )
+          }
+          val speech = extractServerSpokenReply(parsed)
+          val failed = !parsed.optBoolean("ok", true) || parsed.optBoolean("rbac_blocked", false) || parsed.optBoolean("board_offline", false)
+          if (failed && speech.isNotBlank()) {
+            showAutomationFeedback(speech, isError = true)
+          }
+          if (!streamedAnyAudio && ttsEnabled && !parsed.optBoolean("silent", false) && parsed.optBoolean("should_reply", true)) {
+            val fallbackB64 = parsed.optString("pcm24k_b64", "")
+            val av = parsed.optString("audio_voice", "Aoede")
+            if (speech.isNotBlank() || fallbackB64.isNotBlank()) {
+              speakOutLoud(speech, fallbackB64, av)
+            }
+          }
+        }
+      }
+    }
+  }
+
   fun executeVoiceCommand(rawText: String, fromLiveMic: Boolean = false) {
     val cleanCmd = rawText.trim()
     if (cleanCmd.isEmpty()) return
 
-    val useDirectLanOffline = !isOnlineMode || !boardOnline || (isAuthenticated && !serverSynced)
+    val useDirectLanOffline = !isOnlineMode || !boardHealth.online || (isAuthenticated && !serverSynced)
     if (useDirectLanOffline) {
       lastSpokenText = cleanCmd
       hasVoiceCommandResult = true
@@ -1773,80 +2461,35 @@ fun MainScreen(
       return
     }
 
-    val prevHasResult = hasVoiceCommandResult
-    val prevSpokenText = lastSpokenText
-    val prevSpeakerReply = speakerReply
-
     if (!fromLiveMic) {
       lastSpokenText = cleanCmd
       hasVoiceCommandResult = true
       voiceInput = ""
       speakerReply = "Đang xử lý..."
-      addHistoryLog("Lệnh văn bản: $cleanCmd")
     }
 
-    scope.launch(Dispatchers.IO) {
-      val payload = JSONObject().apply {
-        put("text", cleanCmd)
-        put("from_voice", fromLiveMic)
-        put("user_name", activeSpeakerName)
-        put("tier", selectedTier)
-        put("session_token", activeSessionToken)
-      }.toString()
-      val resStr = callServerHttp("/api/text_command", "POST", payload)
-      val parsedRes = resStr?.let {
-        try { JSONObject(it) } catch (_: Exception) { null }
-      }
-      if (resStr != null) {
-        applyServerSnapshotJson(resStr)
-      }
-      withContext(Dispatchers.Main) {
-        if (resStr != null) {
-          if (parsedRes == null) {
-            val errMsg = "Không đọc được phản hồi từ máy chủ."
-            lastSpokenText = cleanCmd
-            hasVoiceCommandResult = true
-            speakerReply = errMsg
-            showAutomationFeedback(errMsg, isError = true)
-            return@withContext
-          }
-          if (fromLiveMic) {
-            lastSpokenText = cleanCmd
-            hasVoiceCommandResult = true
-            addHistoryLog("Lệnh giọng nói: $cleanCmd")
-          }
-          val serverSpeech = extractServerSpokenReply(parsedRes)
-          val serverPcmB64 = parsedRes.optString("pcm24k_b64", "")
-          val serverAudioVoice = parsedRes.optString("audio_voice", parsedRes.optString("voice_name", "Aoede"))
-          if (parsedRes.optBoolean("board_offline", false)) {
-            boardOnline = false
-            val ls = parsedRes.optString("last_seen_vi", "").trim()
-            if (ls.isNotEmpty()) boardLastSeenVi = ls
-          }
-          val failed = !parsedRes.optBoolean("ok", true) || parsedRes.optBoolean("rbac_blocked", false) || parsedRes.optBoolean("board_offline", false)
-          val finalSpeech = serverSpeech.ifBlank {
-            parsedRes.optString("prompt_question").ifBlank {
-              parsedRes.optString("error").ifBlank { if (failed) "Không thể thực hiện lệnh." else "Đã thực hiện." }
-            }
-          }
-          speakerReply = finalSpeech
-          voiceConversation.add(0, cleanCmd to finalSpeech)
-          if (voiceConversation.size > 12) {
-            voiceConversation.removeAt(voiceConversation.lastIndex)
-          }
-          if (!parsedRes.optBoolean("silent", false) && parsedRes.optBoolean("should_reply", true)) {
-            speakOutLoud(finalSpeech, serverPcmB64, serverAudioVoice)
-          }
-          if (failed) {
-            showAutomationFeedback(finalSpeech, isError = true)
-          }
-        } else {
-          serverSynced = false
-          lastSpokenText = cleanCmd
-          hasVoiceCommandResult = true
-          sendDirectBoardOfflineCommand(cleanCmd)
-        }
-      }
+    val payload = JSONObject().apply {
+      put("text", cleanCmd)
+      put("transcript", cleanCmd)
+      put("from_voice", fromLiveMic)
+      put("play_audio", ttsEnabled)
+      put("defer_tts", ttsEnabled)
+      put("source", "android_voice_text")
+    }.toString()
+    handleVoiceStreamPayload(cleanCmd, payload, isLiveMic = fromLiveMic)
+  }
+
+  fun stopLiveMicRecognition() {
+    if (!isListeningMic && !voiceAudioEngine.isRecording()) return
+    isListeningMic = false
+    voiceAudioEngine.stopMicCapture()
+    if (wsConnected && wsGeminiConnected) {
+      activeVoiceTurnStartMs = System.currentTimeMillis()
+      activeVoiceFirstAudioRecorded = false
+      activeWebSocket?.send(JSONObject().apply {
+        put("type", "mic_speech_ended")
+        put("stream_end", true)
+      }.toString())
     }
   }
 
@@ -1860,49 +2503,102 @@ fun MainScreen(
       micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
       return
     }
-    if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-      isListeningMic = false
-      micErrorState = false
-      showVoiceSheet = true
+    if (!isAuthenticated) {
+      val msg = "Vui lòng đăng nhập trước khi dùng giọng nói."
+      speakerReply = msg
+      speakOutLoud(msg)
       return
     }
-    try {
-      val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "vi-VN")
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "vi-VN")
-        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-      }
-      val speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
-      speechRecognizer.setRecognitionListener(object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) { isListeningMic = true; micErrorState = false }
-        override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(rmsdB: Float) {}
-        override fun onBufferReceived(buffer: ByteArray?) {}
-        override fun onEndOfSpeech() { isListeningMic = false }
-        override fun onError(error: Int) { isListeningMic = false; micErrorState = true }
-        override fun onResults(results: Bundle?) {
-          isListeningMic = false
-          val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-          if (!matches.isNullOrEmpty()) {
-            executeVoiceCommand(matches[0], fromLiveMic = true)
+
+    micErrorState = false
+    isListeningMic = true
+    activeVoiceFirstAudioRecorded = false
+
+    voiceAudioEngine.startMicCapture(
+      scope = scope,
+      onRmsLevel = { rms, echoSuppressed ->
+        scope.launch(Dispatchers.Main) {
+          micRmsLevel = rms
+          echoGuardActive = echoSuppressed
+        }
+      },
+      onMicChunk = { pcmBytes, isSpeech, bargeIn ->
+        if (bargeIn) {
+          scope.launch(Dispatchers.Main) {
+            voiceTelemetry = voiceTelemetry.copy(bargeInCount = voiceTelemetry.bargeInCount + 1)
           }
         }
-        override fun onPartialResults(partialResults: Bundle?) {}
-        override fun onEvent(eventType: Int, params: Bundle?) {}
-      })
-      speechRecognizer.startListening(intent)
-    } catch (_: Exception) {
-      isListeningMic = false
-      micErrorState = true
+        val ws = activeWebSocket
+        if (ws != null && wsConnected && wsGeminiConnected) {
+          val b64 = Base64.encodeToString(pcmBytes, Base64.NO_WRAP)
+          ws.send(JSONObject().apply {
+            put("type", "mic_chunk")
+            put("pcm16k_b64", b64)
+            put("is_speech", isSpeech)
+            put("barge_in", bargeIn)
+          }.toString())
+        }
+      },
+      onUtteranceEnded = { capturedPcm ->
+        val ws = activeWebSocket
+        if (ws != null && wsConnected && wsGeminiConnected) {
+          activeVoiceTurnStartMs = System.currentTimeMillis()
+          activeVoiceFirstAudioRecorded = false
+          ws.send(JSONObject().apply {
+            put("type", "mic_speech_ended")
+          }.toString())
+        } else if (capturedPcm.size >= 3200) {
+          val b64 = Base64.encodeToString(capturedPcm, Base64.NO_WRAP)
+          val payload = JSONObject().apply {
+            put("pcm16k_b64", b64)
+            put("is_live_mic", true)
+            put("from_voice", true)
+            put("play_audio", ttsEnabled)
+            put("source", "android_mic_stream")
+          }.toString()
+          handleVoiceStreamPayload("Khẩu lệnh giọng nói", payload, isLiveMic = true)
+        } else {
+          scope.launch(Dispatchers.Main) {
+            speakerReply = "Chưa nghe rõ lệnh, hãy nói lại gần micro."
+          }
+        }
+      },
+      onError = { errMsg ->
+        scope.launch(Dispatchers.Main) {
+          isListeningMic = false
+          micErrorState = true
+          speakerReply = errMsg
+        }
+      },
+    )
+  }
+
+  val visibleDevices = remember(isAuthenticated, selectedTier, allowedDeviceIds.toList()) {
+    if (!isAuthenticated) {
+      emptyList()
+    } else {
+      val tierAllowed = when (selectedTier) {
+        1 -> setOf("living_room_light", "bedroom_light", "speaker_amp", "main_door", "alarm_siren", "garden_pump")
+        2 -> setOf("living_room_light", "bedroom_light", "garden_pump", "speaker_amp")
+        3 -> setOf("living_room_light", "bedroom_light")
+        else -> emptySet()
+      }
+      if (allowedDeviceIds.isNotEmpty()) {
+        devices.filter { it.serverId in allowedDeviceIds && it.serverId in tierAllowed }
+      } else {
+        devices.filter { it.serverId in tierAllowed }
+      }
     }
   }
 
-  val topBarTitle = when (currentTab) {
-    0 -> "Nhà của tôi"
-    1 -> "Thiết bị"
-    2 -> "Giọng nói"
+  val topBarTitle = when {
+    !isAuthenticated && accountSubScreen == "qr_scanner" -> "Quét mã QR"
+    !isAuthenticated && accountSubScreen == "forgot_otp" -> "Quên mật khẩu"
+    !isAuthenticated && accountSubScreen == "settings" -> "Cài đặt máy chủ"
+    !isAuthenticated -> "Đăng nhập"
+    currentTab == 0 -> "Nhà của tôi"
+    currentTab == 1 -> "Thiết bị"
+    currentTab == 2 -> "Giọng nói"
     else -> when (accountSubScreen) {
       "auth" -> "Đăng nhập"
       "guest" -> "Mời khách"
@@ -1914,11 +2610,19 @@ fun MainScreen(
     }
   }
 
-  val topBarSubtitle = when (currentTab) {
-    0 -> if (isAuthenticated) "Theo dõi trạng thái trong nhà" else "Đăng nhập để điều khiển ngôi nhà"
-    1 -> if (isAuthenticated) "Điều khiển các thiết bị trong nhà" else "Yêu cầu đăng nhập"
-    2 -> if (!isOnlineMode || !boardOnline || (isAuthenticated && !serverSynced)) {
+  val topBarSubtitle = when {
+    !isAuthenticated -> when (accountSubScreen) {
+      "qr_scanner" -> "Quét lời mời từ Chủ nhà"
+      "forgot_otp" -> "Đặt lại mật khẩu qua OTP Gmail"
+      "settings" -> "Cấu hình URL máy chủ"
+      else -> "Email, mật khẩu, OTP hoặc quét mã QR"
+    }
+    currentTab == 0 -> "Theo dõi trạng thái trong nhà"
+    currentTab == 1 -> "Điều khiển các thiết bị trong nhà"
+    currentTab == 2 -> if (!isOnlineMode || !boardHealth.online || !serverSynced) {
       "Điều khiển cục bộ ngoại tuyến qua mạng LAN."
+    } else if (wsConnected && wsGeminiConnected) {
+      "Đang kết nối Gemini Live (16kHz PCM / Aoede 24kHz)"
     } else {
       "Nói trực tiếp để điều khiển thiết bị trong nhà."
     }
@@ -1926,14 +2630,15 @@ fun MainScreen(
       "auth" -> "Email, mật khẩu và OTP bảo mật"
       "guest" -> "Chọn thời hạn và quyền truy cập"
       "qr_scanner" -> "Quét lời mời từ Chủ nhà"
-      "forgot_otp" -> "Nhập mã 6 số đã gửi tới Gmail"
-      "logs" -> "Nhật ký hoạt động hệ thống"
-      "settings" -> "Cài đặt vai trò và hệ thống"
+      "forgot_otp" -> "Đặt lại mật khẩu qua OTP Gmail"
+      "logs" -> "Nhật ký hoạt động & Tri thức trợ lý"
+      "settings" -> "Cấu hình máy chủ và hệ thống"
       else -> "Hồ sơ và quyền truy cập"
     }
   }
 
-  val showBackInTopBar = currentTab == 3 && accountSubScreen != "menu"
+  val showBackInTopBar = (!isAuthenticated && accountSubScreen != "auth") ||
+    (isAuthenticated && currentTab == 3 && accountSubScreen != "menu")
 
   Box(modifier = modifier.fillMaxSize()) {
     Column(
@@ -1963,7 +2668,9 @@ fun MainScreen(
                 modifier = Modifier
                   .size(44.dp)
                   .clip(RoundedCornerShape(10.dp))
-                  .clickable { accountSubScreen = "menu" },
+                  .clickable {
+                    accountSubScreen = if (isAuthenticated) "menu" else "auth"
+                  },
                 contentAlignment = Alignment.Center,
               ) {
                 LineIcon("chevron_left", textPrimary, 20)
@@ -1980,7 +2687,34 @@ fun MainScreen(
             )
           }
 
-          if (currentTab != 2) {
+          if (!isAuthenticated) {
+            Row(
+              modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(cardBg)
+                .border(1.dp, cardBorder, RoundedCornerShape(999.dp))
+                .clickable {
+                  accountSubScreen = if (accountSubScreen == "settings") "auth" else "settings"
+                }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Box(
+                modifier = Modifier
+                  .size(7.dp)
+                  .clip(CircleShape)
+                  .background(accentAmber),
+              )
+              Text(
+                text = if (accountSubScreen == "settings") "Đăng nhập" else "Máy chủ",
+                color = textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+              )
+            }
+          } else if (currentTab != 2) {
             Row(
               modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
@@ -1989,7 +2723,11 @@ fun MainScreen(
                 .clickable {
                   isOnlineMode = !isOnlineMode
                   scope.launch(Dispatchers.IO) {
-                    callServerHttp("/api/server_mode", "POST", JSONObject().apply { put("server_connected", isOnlineMode) }.toString())
+                    httpClient.request(
+                      "/api/server_mode",
+                      "POST",
+                      JSONObject().apply { put("server_connected", isOnlineMode) }.toString(),
+                    )
                   }
                 }
                 .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -2002,16 +2740,15 @@ fun MainScreen(
                   .clip(CircleShape)
                   .background(
                     when {
-                      !isAuthenticated -> accentAmber
-                      serverSynced && isOnlineMode && boardOnline -> Color(0xFF15803D)
+                      serverSynced && isOnlineMode && boardHealth.online -> Color(0xFF15803D)
                       else -> accentRed
                     }
                   ),
               )
               Text(
                 text = when {
-                  !isAuthenticated -> "Chưa đăng nhập"
-                  serverSynced && isOnlineMode && boardOnline -> "Đã kết nối"
+                  serverSynced && isOnlineMode && boardHealth.online ->
+                    if (wsConnected) "Trực tuyến (WS)" else "Đã kết nối"
                   else -> "Mất kết nối"
                 },
                 color = textPrimary,
@@ -2033,7 +2770,7 @@ fun MainScreen(
 
       Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(cardBorder))
 
-      // NỘI DUNG CHÍNH THEO TAB (16dp padding ngang, 12dp padding dọc)
+      // NỘI DUNG CHÍNH THEO TAB
       Column(
         modifier = Modifier
           .weight(1f)
@@ -2042,7 +2779,8 @@ fun MainScreen(
           .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        when (currentTab) {
+        val effectiveTab = if (!isAuthenticated) 3 else currentTab
+        when (effectiveTab) {
           0 -> HomeScreenTab(
             temperature = temperature,
             humidity = humidity,
@@ -2061,7 +2799,10 @@ fun MainScreen(
             bgDark = bgDark,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
-            onOpenVoiceSheet = { showVoiceSheet = true },
+            onOpenVoiceSheet = {
+              showVoiceSheet = true
+              startLiveMicRecognition()
+            },
             onNavigateToDevices = { currentTab = 1 },
             onNavigateToAuth = { currentTab = 3; accountSubScreen = "auth" },
             onNavigateToQr = { currentTab = 3; accountSubScreen = "qr_scanner" },
@@ -2069,8 +2810,15 @@ fun MainScreen(
             automationRules = automationRules,
             customScenes = customScenes,
             onRunScene = { runCustomScene(it) },
-            boardOnline = boardOnline && serverSynced && isOnlineMode,
-            boardLastSeenVi = boardLastSeenVi,
+            boardOnline = boardHealth.online && serverSynced && isOnlineMode,
+            boardLastSeenVi = boardHealth.lastSeenVi,
+            boardHealth = boardHealth,
+            houseMode = houseMode,
+            onSetHouseMode = { setHouseMode(it) },
+            compoundRules = compoundRules,
+            guestExpiresAtEpochSec = guestSessionExpiresAtEpochSec,
+            guestDurationLabel = guestSessionDurationLabel,
+            guestName = guestSessionName,
           )
           1 -> DevicesScreenTab(
             devices = visibleDevices,
@@ -2078,11 +2826,12 @@ fun MainScreen(
             selectedRoomFilter = selectedRoomFilter,
             onSelectRoomFilter = { selectedRoomFilter = it },
             onToggleDevice = { dev, newValue ->
-              val devOnlineNow = boardOnline && (deviceBoardOnline[dev.serverId] != false) && serverSynced && isOnlineMode
-              val devLastSeen = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
+              val isLockedOffline = !boardHealth.online && (dev.serverId in offlineLockedDevices)
+              val devOnlineNow = boardHealth.online && (deviceBoardOnline[dev.serverId] != false) && serverSynced && isOnlineMode
+              val devLastSeen = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardHealth.lastSeenVi }
               if (!isAuthenticated) {
                 showAutomationFeedback("Vui lòng đăng nhập để điều khiển thiết bị.", isError = true)
-              } else if (!devOnlineNow) {
+              } else if (!devOnlineNow || isLockedOffline) {
                 val offMsg = if (devLastSeen.isNotBlank()) {
                   "${dev.name} hiện đang mất kết nối (lần cuối: $devLastSeen), chưa thể điều khiển qua máy chủ."
                 } else {
@@ -2095,58 +2844,67 @@ fun MainScreen(
                 speakOutLoud(denyMsg)
                 showAutomationFeedback(denyMsg, isError = true)
               } else {
-                val prevVal = deviceStates[dev.serverId] ?: false
+                val intent = reconciler.beginToggleIntent(dev.serverId, newValue)
                 deviceStates[dev.serverId] = newValue
-                val actWord = if (dev.serverId == "main_door") {
-                  if (newValue) "open" else "close"
-                } else {
-                  if (newValue) "turn_on" else "turn_off"
-                }
-                addHistoryLog("${if (newValue) "Bật" else "Tắt"} ${dev.name}")
                 scope.launch(Dispatchers.IO) {
                   val payload = JSONObject().apply {
                     put("device_id", dev.serverId)
-                    put("action", actWord)
-                    put("user_name", activeSpeakerName)
-                    put("tier", selectedTier)
-                    put("session_token", activeSessionToken)
+                    put("action", intent.action)
+                    put("target_state", intent.targetState)
+                    put("client_id", intent.clientId)
+                    put("client_seq", intent.clientSeq)
+                    put("request_id", intent.requestId)
+                    put("client_ts_ms", System.currentTimeMillis())
+                    put("source", "android_app")
                   }.toString()
-                  val resStr = callServerHttp("/api/device", "POST", payload)
-                  if (resStr != null) {
-                    syncServerState()
-                    withContext(Dispatchers.Main) {
-                      try {
-                        val res = JSONObject(resStr)
-                        val serverSpeech = extractServerSpokenReply(res)
-                        val serverPcmB64 = res.optString("pcm24k_b64", "")
-                        val serverAudioVoice = res.optString("audio_voice", res.optString("voice_name", "Aoede"))
-                        val isBoardOfflineResp = res.optBoolean("board_offline", false)
-                        if (isBoardOfflineResp) {
-                          boardOnline = false
-                          val ls = res.optString("last_seen_vi", "").trim()
-                          if (ls.isNotEmpty()) boardLastSeenVi = ls
-                        }
-                        if (!res.optBoolean("ok", true) || res.optBoolean("rbac_blocked", false) || isBoardOfflineResp) {
-                          deviceStates[dev.serverId] = prevVal
-                          val rejSpeech = serverSpeech.ifBlank {
-                            res.optString("error", "Không thể điều khiển thiết bị lúc này.")
-                          }
-                          speakerReply = rejSpeech
-                          speakOutLoud(rejSpeech, serverPcmB64, serverAudioVoice)
-                          showAutomationFeedback(rejSpeech, isError = true)
-                        } else if (serverSpeech.isNotBlank()) {
-                          speakerReply = serverSpeech
-                        }
-                      } catch (_: Exception) {
-                        deviceStates[dev.serverId] = prevVal
-                        showAutomationFeedback("Phản hồi máy chủ không hợp lệ.", isError = true)
-                      }
-                    }
-                  } else {
-                    withContext(Dispatchers.Main) {
-                      deviceStates[dev.serverId] = prevVal
+                  val res = httpClient.request("/api/device", "POST", payload)
+                  withContext(Dispatchers.Main) {
+                    if (res == null) {
+                      val rollback = reconciler.onRestToggleResult(dev.serverId, intent.clientSeq, ok = false)
+                      if (rollback != null) deviceStates[dev.serverId] = rollback
                       serverSynced = false
                       showAutomationFeedback("Không thể kết nối máy chủ.", isError = true)
+                      return@withContext
+                    }
+                    val json = res.jsonOrNull()
+                    if (json == null) {
+                      val rollback = reconciler.onRestToggleResult(dev.serverId, intent.clientSeq, ok = false)
+                      if (rollback != null) deviceStates[dev.serverId] = rollback
+                      showAutomationFeedback("Phản hồi máy chủ không hợp lệ.", isError = true)
+                      return@withContext
+                    }
+                    val serverSpeech = extractServerSpokenReply(json)
+                    val serverPcmB64 = json.optString("pcm24k_b64", "")
+                    val serverAudioVoice = json.optString("audio_voice", json.optString("voice_name", "Aoede"))
+                    val isBoardOfflineResp = json.optBoolean("board_offline", false)
+                    if (isBoardOfflineResp) {
+                      boardHealth = boardHealth.copy(
+                        online = false,
+                        lastSeenVi = json.optString("last_seen_vi", boardHealth.lastSeenVi),
+                      )
+                    }
+                    val ok = res.isSuccess && json.optBoolean("ok", true) && !json.optBoolean("rbac_blocked", false) && !isBoardOfflineResp
+                    val rollback = reconciler.onRestToggleResult(
+                      deviceId = dev.serverId,
+                      sentSeq = intent.clientSeq,
+                      ok = ok,
+                      serverState = json.optString("state", "").ifBlank { null },
+                      deviceVersion = json.optLong("device_version", 0L),
+                      revisionSeq = json.optLong("revision_seq", 0L),
+                    )
+                    if (!ok) {
+                      if (rollback != null) deviceStates[dev.serverId] = rollback
+                      val rejSpeech = serverSpeech.ifBlank {
+                        json.optString("error", "Không thể điều khiển thiết bị lúc này.")
+                      }
+                      speakerReply = rejSpeech
+                      speakOutLoud(rejSpeech, serverPcmB64, serverAudioVoice)
+                      showAutomationFeedback(rejSpeech, isError = true)
+                    } else {
+                      if (serverSpeech.isNotBlank()) speakerReply = serverSpeech
+                      if (json.has("snapshot")) {
+                        scope.launch { applyServerSnapshotJson(res.body) }
+                      }
                     }
                   }
                 }
@@ -2167,25 +2925,46 @@ fun MainScreen(
             automationStatusIsError = automationStatusIsError,
             onClearAutomationStatus = { automationStatusMessage = "" },
             onCreateTimer = { d, a, s, r -> createCountdownTimer(d, a, s, r) },
+            onUpdateTimer = { id, d, a, s, r -> updateCountdownTimer(id, d, a, s, r) },
             onDeleteTimer = { deleteCountdownTimer(it) },
-            onCreateSchedule = { d, a, t, ty, l -> createClockSchedule(d, a, t, ty, l) },
+            onCreateSchedule = { d, a, t, ty, wd, l -> createClockSchedule(d, a, t, ty, wd, l) },
+            onUpdateSchedule = { id, d, a, t, ty, wd, en, l -> updateClockSchedule(id, d, a, t, ty, wd, en, l) },
+            onToggleScheduleEnabled = { id, en -> updateClockSchedule(id, enabled = en) },
             onDeleteSchedule = { deleteClockSchedule(it) },
             onCreateRule = { wd, ws, td, ta, l -> createAutomationRule(wd, ws, td, ta, l) },
+            onToggleRuleEnabled = { id, en -> toggleAutomationRuleEnabled(id, en) },
             onDeleteRule = { deleteAutomationRule(it) },
+            compoundRules = compoundRules,
+            onCreateCompoundRule = { nm, lg, conds, acts, elseActs, cd, lbl ->
+              createCompoundRule(nm, lg, conds, acts, elseActs, cd, lbl)
+            },
+            onUpdateCompoundRule = { id, nm, lg, conds, acts, elseActs, cd, en, lbl ->
+              updateCompoundRule(id, nm, lg, conds, acts, elseActs, cd, en, lbl)
+            },
+            onToggleCompoundRuleEnabled = { id, en -> toggleCompoundRuleEnabled(id, en) },
+            onDeleteCompoundRule = { deleteCompoundRule(it) },
             onCreateScene = { p, st, steps -> createCustomScene(p, st, steps) },
+            onUpdateScene = { id, p, st, steps, en -> updateCustomScene(id, p, st, steps, en) },
+            onToggleSceneEnabled = { id, en -> toggleCustomSceneEnabled(id, en) },
             onDeleteScene = { deleteCustomScene(it) },
             onRunScene = { runCustomScene(it) },
+            houseMode = houseMode,
+            onSetHouseMode = { setHouseMode(it) },
+            onResetAutomation = { resetAutomation(it) },
+            pendingConfirmation = pendingConfirmation,
+            onConfirmPendingAutomation = { pId, conf -> confirmPendingAutomation(pId, conf) },
+            offlineLockedDevices = offlineLockedDevices.toList(),
             accentRed = accentRed,
             isAuthenticated = isAuthenticated,
             selectedTier = selectedTier,
             onNavigateToAuth = { currentTab = 3; accountSubScreen = "auth" },
             onNavigateToQr = { currentTab = 3; accountSubScreen = "qr_scanner" },
-            boardOnline = boardOnline && serverSynced && isOnlineMode,
-            boardLastSeenVi = boardLastSeenVi,
+            boardOnline = boardHealth.online && serverSynced && isOnlineMode,
+            boardLastSeenVi = boardHealth.lastSeenVi,
             deviceBoardOnline = deviceBoardOnline,
             deviceLastSeenVi = deviceLastSeenVi,
             onDeviceOfflineTap = { dev ->
-              val ls = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
+              val ls = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardHealth.lastSeenVi }
               val msg = if (ls.isNotBlank()) {
                 "${dev.name} hiện đang mất kết nối (lần cuối: $ls), chưa thể điều khiển qua máy chủ."
               } else {
@@ -2205,11 +2984,13 @@ fun MainScreen(
             voiceInput = voiceInput,
             onVoiceInputChange = { voiceInput = it },
             ttsEnabled = ttsEnabled,
-            onTtsToggle = { ttsEnabled = it },
+            onTtsToggle = {
+              ttsEnabled = it
+              if (!it) voiceAudioEngine.stopPlaybackImmediately()
+            },
             onMicButtonClick = {
               if (isListeningMic) {
-                isListeningMic = false
-                if (voiceInput.isNotBlank()) executeVoiceCommand(voiceInput, fromLiveMic = true)
+                stopLiveMicRecognition()
               } else {
                 startLiveMicRecognition()
               }
@@ -2222,36 +3003,68 @@ fun MainScreen(
             bgDark = bgDark,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
-            isOfflineLanMode = !isOnlineMode || !boardOnline || (isAuthenticated && !serverSynced),
+            isOfflineLanMode = !isOnlineMode || !boardHealth.online || (isAuthenticated && !serverSynced),
             boardLanHost = boardLanHost,
             onBoardLanHostChange = { newHost ->
               boardLanHost = newHost
               offlinePrefs.edit().putString("board_lan_host", newHost.trim()).apply()
             },
+            micRmsLevel = micRmsLevel,
+            echoGuardActive = echoGuardActive,
+            voiceTelemetry = voiceTelemetry,
+            pendingConfirmation = pendingConfirmation,
+            onConfirmPendingAutomation = { pId, conf -> confirmPendingAutomation(pId, conf) },
           )
           else -> AccountScreenTab(
             accountSubScreen = accountSubScreen,
-            onNavigateSubScreen = { accountSubScreen = it },
+            onNavigateSubScreen = { target ->
+              accountSubScreen = target
+              if (target == "logs") refreshLogsDashboard()
+              if (target == "guest") {
+                refreshOwnerPinStatus()
+                refreshGuestInvites()
+              }
+              if (target == "auth") {
+                refreshAuthOverview()
+              }
+            },
             isAuthenticated = isAuthenticated,
             selectedTier = selectedTier,
-            onSelectTier = { tier, name -> selectedTier = tier; activeSpeakerName = name },
             authEmail = authEmail,
             onAuthEmailChange = { authEmail = it },
             authPassword = authPassword,
             onAuthPasswordChange = { authPassword = it },
+            authConfirmPassword = authConfirmPassword,
+            onAuthConfirmPasswordChange = { authConfirmPassword = it },
             authOtpInput = authOtpInput,
             onAuthOtpInputChange = { authOtpInput = it },
+            authOtpRequired = authOtpRequired,
+            authOtpResendCountdownSec = authOtpResendCountdownSec,
+            onResendLayer2Otp = { resendLayer2Otp() },
+            onCancelLayer2Otp = {
+              authOtpRequired = false
+              authOtpInput = ""
+              authOtpResendCountdownSec = 0
+            },
             authStepDone = authStepDone,
             authStatusMessage = authStatusMessage,
             authStatusColor = authStatusColor,
             allowlistTargetEmail = allowlistTargetEmail,
             onAllowlistTargetEmailChange = { allowlistTargetEmail = it },
+            allowlistTargetTier = allowlistTargetTier,
+            onAllowlistTargetTierChange = { allowlistTargetTier = it },
             allowlistStatusMessage = allowlistStatusMessage,
             allowlistStatusColor = allowlistStatusColor,
+            familyMembers = familyMembers,
+            onRefreshAuthOverview = { refreshAuthOverview() },
+            onRevokeMemberPermission = { revokeMemberPermission(it) },
+            onSendVoicePermissionCommand = { sendVoicePermissionCommand(it) },
             newMemberName = newMemberName,
             onNewMemberNameChange = { newMemberName = it },
             guestQrDuration = guestQrDuration,
             onGuestQrDurationChange = { guestQrDuration = it },
+            guestInviteTier = guestInviteTier,
+            onGuestInviteTierChange = { guestInviteTier = it },
             guestPinInput = guestPinInput,
             onGuestPinInputChange = { guestPinInput = it },
             guestPinConfirmInput = guestPinConfirmInput,
@@ -2259,20 +3072,75 @@ fun MainScreen(
             guestNeedsPinSetup = guestNeedsPinSetup,
             guestInviteToken = guestInviteToken,
             guestInviteUrl = guestInviteUrl,
+            guestInviteExpiresAtEpochSec = guestInviteExpiresAtEpochSec,
             guestInviteStatus = guestInviteStatus,
             guestInviteIsError = guestInviteIsError,
+            guestInvitesList = guestInvitesList,
+            onRefreshGuestInvites = { refreshGuestInvites() },
+            onRevokeGuestInvite = { revokeGuestInvite(it) },
+            guestSessionExpiresAtEpochSec = guestSessionExpiresAtEpochSec,
+            guestSessionDurationLabel = guestSessionDurationLabel,
+            guestSessionName = guestSessionName,
             onCreateGuestInvite = { createGuestInviteFromUi() },
-            onSendResetOtp = { email -> sendForgotPasswordOtp(email) },
+            ownerPinIsSet = ownerPinIsSet,
+            ownerPinStatusMessage = ownerPinStatusMessage,
+            ownerPinIsError = ownerPinIsError,
+            onRefreshOwnerPinStatus = { refreshOwnerPinStatus() },
+            onSendOwnerPinResetOtp = { sendOwnerPinResetOtp() },
+            onConfirmOwnerPinReset = { otp, np, cp -> confirmOwnerPinReset(otp, np, cp) },
+            onSendResetOtp = { email ->
+              val r = sendForgotPasswordOtpDetailed(email)
+              r.ok to r.message
+            },
+            onSendResetOtpDetailed = { email -> sendForgotPasswordOtpDetailed(email) },
             onVerifyResetOtp = { email, otp -> verifyForgotPasswordOtp(email, otp) },
             onConfirmResetPassword = { email, otp, newPwd, confPwd ->
               confirmForgotPasswordReset(email, otp, newPwd, confPwd)
             },
-            historyLogs = historyLogs,
+            auditLogs = auditLogs,
+            knowledgeBaseItems = knowledgeBaseItems,
+            logsLoading = logsLoading,
+            logsErrorMessage = logsErrorMessage,
+            logsCategoryFilter = logsCategoryFilter,
+            onLogsCategoryFilterChange = {
+              logsCategoryFilter = it
+              refreshLogsDashboard()
+            },
+            logsSearchQuery = logsSearchQuery,
+            onLogsSearchQueryChange = { logsSearchQuery = it },
+            onRefreshLogsDashboard = { refreshLogsDashboard() },
+            onAddKnowledgeEntry = { topic, kw, content, tier ->
+              addKnowledgeEntry(topic, kw, content, tier)
+            },
             showTechLogs = showTechLogs,
             onToggleTechLogs = { showTechLogs = !showTechLogs },
-            lastDetectedF0 = lastDetectedF0,
-            lastCosineScore = lastCosineScore,
             lastSyncTime = lastSyncTime,
+            voiceTelemetry = voiceTelemetry,
+            serverBaseUrl = serverBaseUrl,
+            activeWorkingBase = activeWorkingBaseState,
+            serverUrlInput = serverUrlInput,
+            onServerUrlInputChange = { serverUrlInput = it },
+            onSaveServerUrl = { raw ->
+              val normalized = ServerHttpClient.normalizeServerBaseUrl(raw)
+                .ifBlank { ServerHttpClient.DEFAULT_PRIMARY_BASE }
+              serverBaseUrl = normalized
+              serverUrlInput = normalized
+              offlinePrefs.edit().putString("server_base_url", normalized).apply()
+              httpClient.updateCustomServerBase(normalized)
+              activeWorkingBaseState = ""
+              showAutomationFeedback("Đã lưu địa chỉ máy chủ: $normalized", isError = false)
+              scope.launch { syncServerState() }
+            },
+            onResetServerUrl = {
+              val def = ServerHttpClient.DEFAULT_PRIMARY_BASE
+              serverBaseUrl = def
+              serverUrlInput = def
+              offlinePrefs.edit().putString("server_base_url", def).apply()
+              httpClient.updateCustomServerBase(def)
+              activeWorkingBaseState = ""
+              showAutomationFeedback("Đã khôi phục máy chủ mặc định.", isError = false)
+              scope.launch { syncServerState() }
+            },
             onPerformRegister = { performRegisterAccount() },
             onPerformLayer1Login = { performLayer1Login(it) },
             onPerformLayer2OtpVerify = { performLayer2OtpVerify() },
@@ -2280,47 +3148,14 @@ fun MainScreen(
             onLogout = {
               scope.launch(Dispatchers.IO) {
                 if (activeSessionToken.isNotBlank()) {
-                  callServerHttp("/api/auth/logout", "POST", "{}")
+                  httpClient.request("/api/auth/logout", "POST", "{}", triggerUnauthorizedLogout = false)
                 }
                 withContext(Dispatchers.Main) {
-                  selectedTier = 0
-                  activeSpeakerName = "Chưa đăng nhập"
-                  activeSessionToken = ""
-                  serverSynced = false
-                  sessionCookies.clear()
-                  allowedDeviceIds.clear()
-                  for (k in deviceStates.keys.toList()) {
-                    deviceStates[k] = false
-                  }
-                  activeTimers.clear()
-                  clockSchedules.clear()
-                  automationRules.clear()
-                  customScenes.clear()
-                  automationStatusMessage = ""
-                  authEmail = ""
-                  authPassword = ""
-                  authOtpInput = ""
-                  authStepDone = 0
-                  guestPinInput = ""
-                  guestPinConfirmInput = ""
-                  guestNeedsPinSetup = false
-                  guestInviteToken = ""
-                  guestInviteUrl = ""
-                  guestInviteStatus = ""
-                  guestInviteIsError = false
-                  voiceConversation.clear()
-                  hasVoiceCommandResult = false
-                  lastSpokenText = ""
-                  speakerReply = "Chưa có lệnh"
-                  authStatusColor = accentCyan
-                  authStatusMessage = "Đã đăng xuất tài khoản."
-                  addHistoryLog("Đã đăng xuất tài khoản")
+                  performCleanLogout("Đã đăng xuất tài khoản.")
                 }
               }
             },
-            onQrCodeScanned = { code ->
-              redeemGuestQrCode(code)
-            },
+            onQrCodeScanned = { code -> redeemGuestQrCode(code) },
             accentCyan = accentCyan,
             accentRed = accentRed,
             cardBg = cardBg,
@@ -2332,19 +3167,21 @@ fun MainScreen(
         }
       }
 
-      // BOTTOM NAVIGATION ANDROID: đúng 4 mục theo thứ tự Nhà, Thiết bị, Giọng nói, Tài khoản
-      Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(cardBorder))
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .background(cardBg)
-          .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        BottomTabItem("Nhà", "home", currentTab == 0, accentCyan, { currentTab = 0 }, Modifier.weight(1f))
-        BottomTabItem("Thiết bị", "grid", currentTab == 1, accentCyan, { currentTab = 1 }, Modifier.weight(1f))
-        BottomTabItem("Giọng nói", "mic", currentTab == 2, accentCyan, { currentTab = 2 }, Modifier.weight(1f))
-        BottomTabItem("Tài khoản", "user", currentTab == 3, accentCyan, { currentTab = 3; accountSubScreen = "menu" }, Modifier.weight(1f))
+      if (isAuthenticated) {
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(cardBorder))
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .background(cardBg)
+            .navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          BottomTabItem("Nhà", "home", currentTab == 0, accentCyan, { currentTab = 0 }, Modifier.weight(1f))
+          BottomTabItem("Thiết bị", "grid", currentTab == 1, accentCyan, { currentTab = 1 }, Modifier.weight(1f))
+          BottomTabItem("Giọng nói", "mic", currentTab == 2, accentCyan, { currentTab = 2 }, Modifier.weight(1f))
+          BottomTabItem("Tài khoản", "user", currentTab == 3, accentCyan, { currentTab = 3; accountSubScreen = "menu" }, Modifier.weight(1f))
+        }
       }
     }
 
@@ -2353,10 +3190,17 @@ fun MainScreen(
       modifier = Modifier
         .align(Alignment.BottomCenter)
         .padding(horizontal = 16.dp, vertical = 72.dp),
+      snackbar = { data ->
+        Snackbar(
+          snackbarData = data,
+          containerColor = Color(0xFF0F172A),
+          contentColor = Color.White,
+          actionColor = accentCyan,
+        )
+      },
     )
 
     if (showVoiceSheet) {
-      val sheetPhrase = "Bật đèn phòng khách."
       val sheetRole = when (selectedTier) {
         1 -> "Chủ nhà"
         2 -> "Gia đình"
@@ -2364,13 +3208,73 @@ fun MainScreen(
         else -> "Chưa đăng nhập"
       }
       VoiceBottomSheet(
-        samplePhrase = sheetPhrase,
+        samplePhrase = "",
         roleLabel = sheetRole,
+        isListeningMic = isListeningMic,
+        micRmsLevel = micRmsLevel,
+        liveTranscript = lastSpokenText,
+        liveReply = speakerReply,
+        echoGuardActive = echoGuardActive,
+        onStartLiveMic = { startLiveMicRecognition() },
+        onStopLiveMic = { stopLiveMicRecognition() },
+        onSendTextFallback = { phrase ->
+          showVoiceSheet = false
+          stopLiveMicRecognition()
+          executeVoiceCommand(phrase, fromLiveMic = false)
+        },
         onStopRecording = { phrase ->
           showVoiceSheet = false
-          executeVoiceCommand(phrase, fromLiveMic = true)
+          stopLiveMicRecognition()
+          if (phrase.isNotBlank()) {
+            executeVoiceCommand(phrase, fromLiveMic = false)
+          }
         },
-        onDismiss = { showVoiceSheet = false },
+        onDismiss = {
+          showVoiceSheet = false
+          stopLiveMicRecognition()
+        },
+      )
+    }
+
+    pendingConfirmation?.let { pending ->
+      AlertDialog(
+        onDismissRequest = { confirmPendingAutomation(pending.pendingId, false) },
+        containerColor = cardBg,
+        title = {
+          Text(
+            text = "Xác nhận thao tác",
+            color = textPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+        },
+        text = {
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+              text = pending.promptQuestion.ifBlank { pending.summary },
+              color = textPrimary,
+              fontSize = 13.sp,
+            )
+            Text(
+              text = "Yêu cầu xác nhận 2 bước để đảm bảo an toàn hệ thống.",
+              color = textSecondary,
+              fontSize = 11.sp,
+            )
+          }
+        },
+        confirmButton = {
+          Button(
+            onClick = { confirmPendingAutomation(pending.pendingId, true) },
+            colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
+          ) {
+            Text("Xác nhận", color = Color.White)
+          }
+        },
+        dismissButton = {
+          TextButton(onClick = { confirmPendingAutomation(pending.pendingId, false) }) {
+            Text("Hủy", color = accentRed)
+          }
+        },
       )
     }
   }

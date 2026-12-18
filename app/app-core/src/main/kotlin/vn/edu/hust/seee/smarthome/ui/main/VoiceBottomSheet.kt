@@ -13,11 +13,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import vn.edu.hust.seee.smarthome.theme.V1Accent
 import vn.edu.hust.seee.smarthome.theme.V1AccentSoft
@@ -53,12 +58,10 @@ import vn.edu.hust.seee.smarthome.theme.V1Ink
 import vn.edu.hust.seee.smarthome.theme.V1Line
 import vn.edu.hust.seee.smarthome.theme.V1Muted
 import vn.edu.hust.seee.smarthome.theme.V1Page
-import vn.edu.hust.seee.smarthome.theme.V1Red
-import kotlin.math.sin
 
 /**
- * M4: Voice Bottom Sheet (np_m4_voice_sheet.html)
- * Modal bottom sheet with scrim background, drag handle, wavecircle, 12-bar waveform, timer, sample phrase, and actions.
+ * M4: Voice Bottom Sheet connected to real 16kHz live AudioRecord stream,
+ * RMS waveform feedback, Echo Guard status, and quick text command fallback.
  */
 @Composable
 fun VoiceBottomSheet(
@@ -67,38 +70,44 @@ fun VoiceBottomSheet(
   onStopRecording: (String) -> Unit = {},
   onDismiss: () -> Unit = {},
   modifier: Modifier = Modifier,
+  isListeningMic: Boolean = false,
+  micRmsLevel: Float = 0f,
+  liveTranscript: String = "",
+  liveReply: String = "",
+  echoGuardActive: Boolean = false,
+  onStartLiveMic: () -> Unit = {},
+  onStopLiveMic: () -> Unit = {},
+  onSendTextFallback: (String) -> Unit = {},
 ) {
-  var recordingSeconds by remember { mutableIntStateOf(1) }
-  var isRecording by remember { mutableStateOf(true) }
+  var elapsedSeconds by remember { mutableIntStateOf(0) }
   var editablePhrase by remember(samplePhrase) { mutableStateOf(samplePhrase) }
 
-  // 5-second recording countdown
-  LaunchedEffect(isRecording) {
-    if (isRecording) {
-      while (recordingSeconds < 5) {
+  LaunchedEffect(isListeningMic) {
+    if (isListeningMic) {
+      elapsedSeconds = 0
+      while (true) {
         delay(1000)
-        recordingSeconds += 1
+        elapsedSeconds += 1
       }
     }
   }
 
-  // Animation for 12 waveform bars
   val infiniteTransition = rememberInfiniteTransition(label = "waveformTransition")
   val pulseAnim by infiniteTransition.animateFloat(
-    initialValue = 0.4f,
+    initialValue = 0.55f,
     targetValue = 1.0f,
     animationSpec = infiniteRepeatable(
-      animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+      animation = tween(durationMillis = 550, easing = FastOutSlowInEasing),
       repeatMode = RepeatMode.Reverse,
     ),
     label = "pulseAnim",
   )
 
   val baseBarHeights = remember {
-    listOf(16f, 28f, 42f, 24f, 52f, 36f, 58f, 30f, 45f, 20f, 34f, 16f)
+    listOf(14f, 24f, 38f, 22f, 46f, 32f, 50f, 28f, 40f, 18f, 30f, 14f)
   }
+  val rmsBoost = (micRmsLevel.coerceIn(0f, 1f) * 1.4f + 0.25f).coerceIn(0.25f, 1.35f)
 
-  // Scrim Overlay
   Box(
     modifier = modifier
       .fillMaxSize()
@@ -110,22 +119,21 @@ fun VoiceBottomSheet(
       ),
     contentAlignment = Alignment.BottomCenter,
   ) {
-    // Sheet Card
     Column(
       modifier = Modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
         .background(V1Card)
+        .navigationBarsPadding()
         .verticalScroll(rememberScrollState())
         .clickable(
           interactionSource = remember { MutableInteractionSource() },
           indication = null,
-          onClick = { /* consume click */ },
+          onClick = {},
         )
         .padding(horizontal = 20.dp, vertical = 14.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      // Drag Handle
       Box(
         modifier = Modifier
           .width(36.dp)
@@ -136,14 +144,13 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(12.dp))
 
-      // Header Row: Title & Close 'x' button
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = if (isRecording) "Đang thu âm" else "Hoàn tất thu âm",
+          text = if (isListeningMic) "Đang thu 16kHz PCM" else "Trợ lý giọng nói",
           color = V1Ink,
           fontSize = 18.sp,
           fontWeight = FontWeight.SemiBold,
@@ -151,8 +158,8 @@ fun VoiceBottomSheet(
 
         Box(
           modifier = Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .size(44.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable { onDismiss() },
           contentAlignment = Alignment.Center,
         ) {
@@ -160,14 +167,17 @@ fun VoiceBottomSheet(
         }
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(6.dp))
 
-      // Direct voice hint pill
       Row(
         modifier = Modifier
           .clip(RoundedCornerShape(999.dp))
-          .background(V1AccentSoft)
-          .border(1.dp, Color(0xFF9ED4D6), RoundedCornerShape(999.dp))
+          .background(if (echoGuardActive) Color(0xFFF6EFE4) else V1AccentSoft)
+          .border(
+            1.dp,
+            if (echoGuardActive) Color(0xFF9D6825) else Color(0xFF9ED4D6),
+            RoundedCornerShape(999.dp),
+          )
           .padding(horizontal = 12.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -176,11 +186,21 @@ fun VoiceBottomSheet(
           modifier = Modifier
             .size(7.dp)
             .clip(CircleShape)
-            .background(Color(0xFF15803D)),
+            .background(
+              when {
+                echoGuardActive -> Color(0xFF9D6825)
+                isListeningMic -> Color(0xFF15803D)
+                else -> V1Accent
+              }
+            ),
         )
         Text(
-          text = "Nói trực tiếp, không cần từ gọi",
-          color = V1Accent,
+          text = if (echoGuardActive) {
+            "Echo Guard: Đang chống vọng"
+          } else {
+            "Echo Guard: Sẵn sàng · RMS ${(micRmsLevel.coerceIn(0f, 1f) * 100f).roundToInt()}%"
+          },
+          color = if (echoGuardActive) Color(0xFF9D6825) else V1Accent,
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
         )
@@ -188,21 +208,22 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(12.dp))
 
-      // Wavecircle (56x56dp, border #9ED4D6, bg #E6F3F2, mic icon)
       Box(
         modifier = Modifier
           .size(56.dp)
           .clip(CircleShape)
           .background(V1AccentSoft)
-          .border(2.dp, Color(0xFF9ED4D6), CircleShape),
+          .border(2.dp, if (isListeningMic) Color(0xFF15803D) else Color(0xFF9ED4D6), CircleShape)
+          .clickable {
+            if (isListeningMic) onStopLiveMic() else onStartLiveMic()
+          },
         contentAlignment = Alignment.Center,
       ) {
-        LineIcon("mic", V1Accent, 24)
+        LineIcon("mic", if (isListeningMic) Color(0xFF15803D) else V1Accent, 24)
       }
 
-      Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(10.dp))
 
-      // 12-bar Animated Waveform
       Row(
         modifier = Modifier
           .height(50.dp)
@@ -211,9 +232,9 @@ fun VoiceBottomSheet(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         baseBarHeights.forEachIndexed { idx, baseH ->
-          val phaseOffset = sin(idx.toDouble() * 0.7).toFloat() * 0.3f
-          val factor = if (isRecording) (pulseAnim + phaseOffset).coerceIn(0.3f, 1.2f) else 0.35f
-          val barH = (baseH * factor * 0.8f).coerceIn(8f, 48f)
+          val phaseOffset = sin(idx.toDouble() * 0.7).toFloat() * 0.25f
+          val factor = if (isListeningMic) ((pulseAnim + phaseOffset) * rmsBoost).coerceIn(0.25f, 1.3f) else 0.25f
+          val barH = (baseH * factor * 0.85f).coerceIn(6f, 48f)
 
           Box(
             modifier = Modifier
@@ -221,38 +242,55 @@ fun VoiceBottomSheet(
               .width(5.dp)
               .height(barH.dp)
               .clip(RoundedCornerShape(4.dp))
-              .background(V1Accent),
+              .background(if (echoGuardActive) Color(0xFF9D6825) else V1Accent),
           )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      val mins = elapsedSeconds / 60
+      val secs = elapsedSeconds % 60
+      Text(
+        text = String.format("%02d:%02d", mins, secs),
+        color = V1Ink,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+      )
+
+      if (liveTranscript.isNotBlank() || liveReply.isNotBlank()) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(V1Page)
+            .border(1.dp, V1Line, RoundedCornerShape(12.dp))
+            .padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          if (liveTranscript.isNotBlank()) {
+            Text(
+              text = "Bạn nói: $liveTranscript",
+              color = V1Ink,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Medium,
+            )
+          }
+          if (liveReply.isNotBlank()) {
+            Text(
+              text = "Phản hồi: $liveReply",
+              color = V1Muted,
+              fontSize = 12.sp,
+            )
+          }
         }
       }
 
       Spacer(modifier = Modifier.height(10.dp))
 
-      // Timer Display (e.g. "00:03 / 00:05")
-      Row(
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.Center,
-      ) {
-        Text(
-          text = "00:0${recordingSeconds.coerceIn(0, 5)}",
-          color = V1Ink,
-          fontSize = 20.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-          text = " / 00:05",
-          color = V1Muted,
-          fontSize = 13.sp,
-          fontWeight = FontWeight.Normal,
-          modifier = Modifier.padding(bottom = 2.dp),
-        )
-      }
-
-      Spacer(modifier = Modifier.height(6.dp))
-
-      // Instruction
       Text(
-        text = "Nói trực tiếp câu lệnh hoặc chỉnh câu nói bên dưới",
+        text = "Hoặc nhập nhanh lệnh văn bản bên dưới",
         color = V1Muted,
         fontSize = 12.sp,
         textAlign = TextAlign.Center,
@@ -260,42 +298,65 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
-      // Customizable spoken phrase field (defaults to "Bật đèn phòng khách.")
-      OutlinedTextField(
-        value = editablePhrase,
-        onValueChange = { editablePhrase = it },
-        singleLine = true,
-        placeholder = { Text("VD: Bật đèn phòng khách.", fontSize = 13.sp) },
-        colors = OutlinedTextFieldDefaults.colors(
-          focusedTextColor = V1Ink,
-          unfocusedTextColor = V1Ink,
-          focusedContainerColor = V1Page,
-          unfocusedContainerColor = V1Page,
-          focusedBorderColor = V1Accent,
-          unfocusedBorderColor = V1Line,
-        ),
-        shape = RoundedCornerShape(10.dp),
+      Row(
         modifier = Modifier.fillMaxWidth(),
-      )
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedTextField(
+          value = editablePhrase,
+          onValueChange = { editablePhrase = it },
+          singleLine = true,
+          placeholder = { Text("VD: Bật đèn phòng khách.", fontSize = 13.sp) },
+          colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = V1Ink,
+            unfocusedTextColor = V1Ink,
+            focusedContainerColor = V1Page,
+            unfocusedContainerColor = V1Page,
+            focusedBorderColor = V1Accent,
+            unfocusedBorderColor = V1Line,
+          ),
+          shape = RoundedCornerShape(10.dp),
+          modifier = Modifier.weight(1f),
+        )
+        Button(
+          onClick = {
+            val clean = editablePhrase.trim()
+            if (clean.isNotEmpty()) {
+              onSendTextFallback(clean)
+            }
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = V1Accent),
+          shape = RoundedCornerShape(10.dp),
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text("Gửi", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+      }
 
       Spacer(modifier = Modifier.height(12.dp))
 
-      // Actions: Dừng thu & Hủy
       Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Button(
           onClick = {
-            isRecording = false
-            onStopRecording(editablePhrase.trim())
+            if (isListeningMic) {
+              onStopLiveMic()
+            } else {
+              onStartLiveMic()
+            }
           },
-          colors = ButtonDefaults.buttonColors(containerColor = V1Accent),
+          colors = ButtonDefaults.buttonColors(
+            containerColor = if (isListeningMic) Color(0xFF15803D) else V1Accent,
+          ),
           shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.fillMaxWidth().height(44.dp),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
         ) {
           Text(
-            text = if (isRecording) "Dừng thu" else "Tiếp tục",
+            text = if (isListeningMic) "Dừng thu & gửi" else "Bắt đầu thu 16kHz",
             color = Color.White,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
@@ -308,58 +369,25 @@ fun VoiceBottomSheet(
           shape = RoundedCornerShape(10.dp),
           modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .border(1.dp, V1Line, RoundedCornerShape(10.dp)),
         ) {
           Text(
-            text = if (isRecording) "Hủy" else "Đóng",
+            text = "Đóng",
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(14.dp))
-
-      // Result validation line
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(1.dp)
-          .background(V1Line)
-      )
-
       Spacer(modifier = Modifier.height(10.dp))
 
-      Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-      ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          val readyToSend = recordingSeconds >= 1
-          Box(
-            modifier = Modifier
-              .size(6.dp)
-              .clip(CircleShape)
-              .background(if (readyToSend) Color(0xFF15803D) else V1Accent)
-          )
-          Text(
-            text = if (isRecording) {
-              "Đang ghi âm lệnh · $roleLabel"
-            } else {
-              "Đạt — đã sẵn sàng gửi lệnh · $roleLabel"
-            },
-            color = if (readyToSend) Color(0xFF15803D) else V1Ink,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-          )
-        }
-      }
-
-      Spacer(modifier = Modifier.height(8.dp))
+      Text(
+        text = "${if (isListeningMic) "Đang thu âm trực tiếp" else "Sẵn sàng"} · $roleLabel",
+        color = if (isListeningMic) Color(0xFF15803D) else V1Muted,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+      )
     }
   }
 }

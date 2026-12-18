@@ -460,6 +460,7 @@ def _normalize_vi_spoken_numbers(text: str) -> str:
         (r"\blăm\b", "__five_unit__"),
         (r"\brưỡi\b", "__half__"),
         (r"\bnửa\b", "__nua_half__"),
+        (r"\bbây\s+giờ\b", "__bay_gio__"),
     )
     for pat, repl in sentinels:
         s = re.sub(pat, repl, s)
@@ -537,6 +538,7 @@ def _normalize_vi_spoken_numbers(text: str) -> str:
         ("__five_unit__", "lam"),
         ("__half__", "ruoi"),
         ("__nua_half__", "nua"),
+        ("__bay_gio__", "bay gio"),
     ):
         s = s.replace(sentinel, clean_w)
     return s
@@ -3117,6 +3119,7 @@ _STEP4_IMPLICIT_BLOCKED_PREFIX_RE = re.compile(
 )
 _STEP4_IMPLICIT_BLOCKED_PHRASE_WORDS: frozenset[str] = frozenset({
     "nhiet do", "do am", "cam bien", "trang thai", "ban", "em", "toi", "anh", "chi",
+    "chu y", "luu y", "de y", "can than", "nho ky",
 })
 _CONDITIONAL_BODY_IN_MACRO_RE = re.compile(
     r"^(?:(?:tôi|mình|em)\s+muốn\s+|giúp\s+(?:tôi|mình)\s+|hãy\s+)?"
@@ -3307,7 +3310,14 @@ def _parse_custom_command_create_or_edit(
             and _parse_sensor_trigger(phrase) is None
         ):
             phrase_norm = normalize_phrase(phrase)
-            if phrase_norm and phrase_norm not in _STEP4_IMPLICIT_BLOCKED_PHRASE_WORDS:
+            steps_norm = normalize_phrase(steps_text)
+            has_negated_device_clause = bool(
+                re.search(
+                    r"\b(?:khong|dung|cho|chua)\s+(?:co\s+)?(?:bat|tat|mo|dong|khoa|ngat|dung|ngung|chay)\b",
+                    steps_norm,
+                )
+            )
+            if phrase_norm and phrase_norm not in _STEP4_IMPLICIT_BLOCKED_PHRASE_WORDS and not has_negated_device_clause:
                 p_dev, p_act = parse_single_device_and_action(phrase)
                 if p_dev is None and p_act is None:
                     steps = parse_multi_steps_from_text(steps_text)

@@ -779,7 +779,7 @@ async def api_set_server_mode(request: Request, payload: dict[str, Any]) -> JSON
     return JSONResponse(res)
 
 
-async def _attach_aoede_audio(data: dict[str, Any]) -> dict[str, Any]:
+async def _attach_aoede_audio(data: dict[str, Any], *, defer_tts: bool = False) -> dict[str, Any]:
     """Tổng hợp âm thanh Gemini Live Aoede 24kHz cho phản hồi lệnh văn bản."""
     if not isinstance(data, dict):
         return data
@@ -804,13 +804,19 @@ async def _attach_aoede_audio(data: dict[str, Any]) -> dict[str, Any]:
             synthesize_aoede_phrase_audio,
         )
 
-        cache_only = os.environ.get("SMARTHOME_AOEDE_CACHE_ONLY", "").strip().lower() in ("1", "true", "yes")
+        env_cache_only = os.environ.get("SMARTHOME_AOEDE_CACHE_ONLY", "").strip().lower() in ("1", "true", "yes")
+        cache_only = bool(defer_tts) or env_cache_only
         bundle = await synthesize_aoede_phrase_audio(spoken, allow_live_refresh=not cache_only)
         fields = build_aoede_http_audio_fields(bundle)
-        if not fields.get("pcm24k_b64") and cache_only:
+        has_audio = bool(fields.get("pcm24k_b64"))
+        if not has_audio and cache_only:
             schedule_aoede_background_warm(spoken)
         merged = {**data, **fields}
-        merged["play_audio"] = bool(fields.get("pcm24k_b64"))
+        merged.setdefault("audio_voice", "Aoede")
+        merged.setdefault("voice_name", "Aoede")
+        merged["play_audio"] = has_audio
+        if defer_tts and not has_audio:
+            merged["audio_deferred"] = True
         return merged
     except Exception:
         return data
@@ -833,7 +839,8 @@ async def api_text_command(request: Request, payload: dict[str, Any] = Body(defa
         data["play_audio"] = False
         hdrs = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-length", "content-type")}
         return JSONResponse(data, status_code=resp.status_code, headers=hdrs or None)
-    enriched = await _attach_aoede_audio(data)
+    defer_tts = bool(payload.get("defer_tts")) if isinstance(payload, dict) else False
+    enriched = await _attach_aoede_audio(data, defer_tts=defer_tts)
     hdrs = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-length", "content-type")}
     return JSONResponse(enriched, status_code=resp.status_code, headers=hdrs or None)
 

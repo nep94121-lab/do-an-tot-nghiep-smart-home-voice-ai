@@ -439,13 +439,31 @@
       currentPage = 1;
       renderLogsPage();
 
+      const kpiAudioDsp = document.getElementById('kpiAudioDsp');
+      if (kpiAudioDsp) {
+        const dspVal = data.audio_telemetry && data.audio_telemetry.dsp_ms;
+        kpiAudioDsp.textContent = (dspVal !== null && dspVal !== undefined && Number.isFinite(Number(dspVal)))
+          ? `${dspVal} ms`
+          : '--';
+      }
+      const kpiAudioSnr = document.getElementById('kpiAudioSnr');
+      if (kpiAudioSnr) {
+        const snrVal = data.audio_telemetry && data.audio_telemetry.snr_db;
+        kpiAudioSnr.textContent = (snrVal !== null && snrVal !== undefined && Number.isFinite(Number(snrVal)))
+          ? `${snrVal} dB`
+          : '--';
+      }
+
       const poolsDiv = document.getElementById('poolsContainer');
       if (poolsDiv) {
         poolsDiv.innerHTML = '';
         (data.connection_pools || []).forEach(p => {
           const div = document.createElement('div');
           div.className = 'tech-kv';
-          div.innerHTML = `<span>${p.pool_name}</span><code>${p.status} · ${p.latency_ms} ms</code>`;
+          const latTxt = (p.latency_ms !== null && p.latency_ms !== undefined && Number.isFinite(Number(p.latency_ms)))
+            ? `${p.latency_ms} ms`
+            : '--';
+          div.innerHTML = `<span>${p.pool_name}</span><code>${p.status} · ${latTxt}</code>`;
           poolsDiv.appendChild(div);
         });
       }

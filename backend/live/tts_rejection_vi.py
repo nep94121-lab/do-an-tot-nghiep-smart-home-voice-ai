@@ -862,7 +862,11 @@ async def _iter_aoede_raw_turn_chunks(
                         timeout=attempt_timeout,
                     )
 
-                    deadline = loop.time() + attempt_timeout
+                    turn_start_t = loop.time()
+                    first_byte_deadline = turn_start_t + attempt_timeout
+                    max_turn_deadline = turn_start_t + max(14.0, attempt_timeout * 3.0)
+                    chunk_idle_timeout = 2.5
+                    stream_idle_stopped = False
                     while True:
                         saw_msg = False
                         turn_done = False
@@ -872,13 +876,26 @@ async def _iter_aoede_raw_turn_chunks(
                             return await it.__anext__()
 
                         while True:
-                            rem_t = deadline - loop.time()
-                            if rem_t <= 0.0:
-                                raise asyncio.TimeoutError(f"Aoede live timeout on {cand_model}")
+                            now_t = loop.time()
+                            if emitted_bytes == 0:
+                                rem_t = first_byte_deadline - now_t
+                                if rem_t <= 0.0:
+                                    raise asyncio.TimeoutError(f"Aoede live timeout on {cand_model}")
+                            else:
+                                rem_turn = max_turn_deadline - now_t
+                                if rem_turn <= 0.0:
+                                    stream_idle_stopped = True
+                                    break
+                                rem_t = min(chunk_idle_timeout, rem_turn)
                             try:
                                 msg = await asyncio.wait_for(_next_msg(turn_iter), timeout=rem_t)
                             except StopAsyncIteration:
                                 break
+                            except asyncio.TimeoutError:
+                                if emitted_bytes >= 2400:
+                                    stream_idle_stopped = True
+                                    break
+                                raise
                             saw_msg = True
                             got_inline_audio = False
                             sc = getattr(msg, "server_content", None)
@@ -902,7 +919,7 @@ async def _iter_aoede_raw_turn_chunks(
                                 if chunk_b:
                                     emitted_bytes += len(chunk_b)
                                     yield chunk_b, cand_model
-                        if turn_done or not saw_msg:
+                        if turn_done or not saw_msg or stream_idle_stopped:
                             turn_completed = turn_done or emitted_bytes >= 2400
                             break
 
@@ -918,6 +935,18 @@ async def _iter_aoede_raw_turn_chunks(
                     return
             except Exception as exc:
                 await _discard_live_pool_slot(slot_key)
+                if emitted_bytes >= 2400:
+                    _WORKING_AOEDE_LIVE_MODEL = cand_model
+                    _WORKING_AOEDE_API_VERSION = api_ver
+                    _WORKING_AOEDE_USE_CLIENT_CONTENT = use_cc
+                    _LOGGER.info(
+                        "Aoede live stream completed with %d bytes before tail exception on %s (%s): %s",
+                        emitted_bytes,
+                        cand_model,
+                        type(exc).__name__,
+                        str(exc).replace(clean_key, "***")[:120],
+                    )
+                    return
                 err_msg = str(exc).replace(clean_key, "***")
                 err_low = err_msg.lower()
                 is_transient = (

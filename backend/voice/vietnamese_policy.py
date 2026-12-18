@@ -1280,9 +1280,13 @@ _NON_DIRECT_INTENT_CUES: tuple[str, ...] = (
     " reset ", " ri set ", " ri xet ", " re set ", " rexit ", " ri xep ", " khoi phuc ", " hoi phuc ", " cai dat goc ", " thiet lap lai ",
     " dat lai ", " khoi dong lai ", " ve mac dinh ", " mac dinh goc ", " xuat xuong ", " tinh trang ",
     " cau hinh ", " moi cai dat ", " tat ca cai dat ", " toan he thong ",
-    " khi ", " neu ", " bat cu luc nao ", " moi luc ", " dat kho ", " tieng dong lon ",
+    " khi ", " neu ", " bat cu luc nao ", " moi luc ",
     " tu bat ", " tu tat ", " bat theo ", " tat theo ", " phim tat ", " lenh rieng ", " lenh tat ",
     " lenh giong noi ", " ghi nho ",
+)
+
+_CONDITIONAL_SENSOR_CONTEXT_CUES: tuple[str, ...] = (
+    " dat kho ", " tieng dong lon ",
 )
 
 _RECURRING_MOI_ACCENTED_RE = re.compile(r"\bmỗi\s+(?:ngày|sáng|trưa|chiều|tối|đêm|tuần)\b", re.IGNORECASE)
@@ -1433,7 +1437,10 @@ def is_no_action_safety_blocked_vi(raw_text: str) -> bool:
         return True
     if _LEADING_DEFERRAL_RE.match(resolved):
         return True
-    if _KEEP_UNCHANGED_PHRASE_RE.search(resolved) and not re.search(r"(?:,|;|\bnhưng\b|\bcòn\b|\bnhung\b|\bcon\b)", resolved):
+    if _KEEP_UNCHANGED_PHRASE_RE.search(resolved) and not re.search(
+        r"(?:,|;|\bnhưng\b|\bcòn\b|\bnhung\b|\bcon\b|\bngoại\s+trừ\b|\bngoai\s+tru\b|\btrừ\b|\btru\b)",
+        resolved,
+    ):
         return True
     if _NEGATED_OR_RHETORICAL_DIRECT_RE.search(resolved) and not re.search(r"(?:,|;|\bnhưng\b|\bcòn\b|\bnhung\b|\bcon\b)", resolved):
         return True
@@ -1752,8 +1759,14 @@ def parse_direct_device_intents_vi(
         if input_has_diac
         else (re.search(r"\bhe\s+(?!thong\b|mo\b|cua\b)\S+", norm_raw.strip()) and (" thi " in norm_raw or " la " in norm_raw))
     )
+    norm_for_non_direct = re.sub(r"\b(?:truoc|sau|trong)\s+khi\b", " ", norm_raw)
+    has_conditional_sensor_cue = any(k in norm_raw for k in _CONDITIONAL_SENSOR_CONTEXT_CUES) and (
+        bool(re.search(r"\b(?:khi|neu|he|cu|tu dong|he thong|tao luat|dat luat|quy tac)\b", norm_for_non_direct))
+        or (not has_contrastive_or_topic_thi and " thi " in norm_for_thi)
+    )
     if (
-        any(k in norm_raw for k in _NON_DIRECT_INTENT_CUES)
+        any(k in norm_for_non_direct for k in _NON_DIRECT_INTENT_CUES)
+        or has_conditional_sensor_cue
         or has_recurring_moi
         or has_conditional_he
         or _COUNTDOWN_OR_CLOCK_GUARD_RE.search(norm_raw)

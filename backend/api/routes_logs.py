@@ -249,14 +249,17 @@ async def api_logs_dashboard(
     kb_items = kb_data.get("items", []) if isinstance(kb_data, dict) else []
 
     try:
+        t_sq0 = time.perf_counter()
         sync_engine_state_to_sqlite(active_eng)
         sqlite_ov = get_sqlite_overview()
+        sqlite_latency_ms = round((time.perf_counter() - t_sq0) * 1000.0, 2)
         if not is_admin:
             for tbl_item in sqlite_ov.get("tables", []):
                 if isinstance(tbl_item, dict) and tbl_item.get("table_name") in ("users", "voiceprints"):
                     tbl_item["sample_rows"] = []
     except Exception as exc:
         sqlite_ov = {"ok": False, "error": str(exc), "tables": []}
+        sqlite_latency_ms = None
 
     table_counts: dict[str, int] = {}
     for t in sqlite_ov.get("tables", []):
@@ -323,8 +326,8 @@ async def api_logs_dashboard(
     hardware_database = {
         "server_connected": active_eng.server_connected,
         "devices": snap.get("devices", {}) if isinstance(snap, dict) else {},
-        "dht11": {"temp_c": dht.get("temp_c", 28.5), "humidity_pct": dht.get("humidity_pct", 65.0)},
-        "soil_moisture": {"pct": soil.get("soil_moisture_pct", 62.0)},
+        "dht11": {"temp_c": dht.get("temp_c"), "humidity_pct": dht.get("humidity_pct")},
+        "soil_moisture": {"pct": soil.get("soil_moisture_pct")},
         "sound": {
             "sound_detected": bool(snd.get("sound_detected", False)),
             "event_count": int(snd.get("event_count", 0) or 0),
@@ -345,10 +348,28 @@ async def api_logs_dashboard(
         "system_directives_count": total_directives,
     }
 
+    t_mqtt0 = time.perf_counter()
+    _ = active_eng.get_board_health() if hasattr(active_eng, "get_board_health") else {}
+    mqtt_latency_ms = round((time.perf_counter() - t_mqtt0) * 1000.0, 2) if active_eng.server_connected else None
+
+    active_bridge = _ACTIVE_BRIDGES[-1] if _ACTIVE_BRIDGES else None
+    ws_latency_ms = None
+    audio_dsp_ms = None
+    audio_snr_db = None
+    if active_bridge is not None:
+        t_ws0 = time.perf_counter()
+        _ = getattr(active_bridge, "gemini_session", None) is not None
+        ws_latency_ms = round((time.perf_counter() - t_ws0) * 1000.0, 2)
+        if getattr(active_bridge, "turn_first_audio_ts", None) and getattr(active_bridge, "speech_end_ts", None):
+            audio_dsp_ms = max(0.0, round((active_bridge.turn_first_audio_ts - active_bridge.speech_end_ts) * 1000.0, 1))
+        eg = getattr(active_bridge, "echo_guard", None)
+        if eg is not None and hasattr(eg, "last_snr_db"):
+            audio_snr_db = getattr(eg, "last_snr_db", None)
+
     connection_pools = [
-        {"pool_name": "SQLite WAL Engine (smarthome.db)", "status": "CONNECTED", "latency_ms": 0.4},
-        {"pool_name": "ESP8266 MQTT Bridge", "status": "ACTIVE" if active_eng.server_connected else "STANDBY", "latency_ms": 1.2},
-        {"pool_name": "Gemini 3.8 Live WebSocket Bridge", "status": "ACTIVE" if _ACTIVE_BRIDGES else "READY", "latency_ms": 8.5},
+        {"pool_name": "SQLite WAL Engine (smarthome.db)", "status": "CONNECTED", "latency_ms": sqlite_latency_ms},
+        {"pool_name": "ESP8266 MQTT Bridge", "status": "ACTIVE" if active_eng.server_connected else "STANDBY", "latency_ms": mqtt_latency_ms},
+        {"pool_name": "Gemini 3.8 Live WebSocket Bridge", "status": "ACTIVE" if _ACTIVE_BRIDGES else "READY", "latency_ms": ws_latency_ms},
     ]
 
     return JSONResponse(
@@ -360,6 +381,10 @@ async def api_logs_dashboard(
                         "server_time_vn": format_vn_time_ampm(),
                         "hardware_database": hardware_database,
                         "automation_database": automation_database,
+                        "audio_telemetry": {
+                            "dsp_ms": audio_dsp_ms,
+                            "snr_db": audio_snr_db,
+                        },
                         "knowledge_base": kb_items,
                         "total_logs": len(standardized_logs),
                         "sqlite_Wal": sqlite_wal_info,

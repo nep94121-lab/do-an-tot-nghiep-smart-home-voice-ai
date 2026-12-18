@@ -50,6 +50,7 @@ import vn.edu.hust.seee.smarthome.theme.V1Line
 import vn.edu.hust.seee.smarthome.theme.V1Muted
 import vn.edu.hust.seee.smarthome.theme.V1Page
 import vn.edu.hust.seee.smarthome.theme.V1Red
+import vn.edu.hust.seee.smarthome.ui.main.models.OtpRequestResult
 
 /**
  * M3: Forgot Password OTP Flow (np_m3_forgot_otp.html)
@@ -63,6 +64,7 @@ fun ForgotPasswordScreen(
   onSendResetOtp: suspend (email: String) -> Pair<Boolean, String> = { true to "Đã gửi mã OTP." },
   onVerifyResetOtp: suspend (email: String, otp: String) -> Pair<Boolean, String> = { _, _ -> true to "Mã OTP hợp lệ." },
   onConfirmResetPassword: suspend (email: String, otp: String, newPassword: String, confirmPassword: String) -> Pair<Boolean, String> = { _, _, _, _ -> true to "Đặt lại mật khẩu thành công!" },
+  onSendResetOtpDetailed: (suspend (email: String) -> OtpRequestResult)? = null,
   modifier: Modifier = Modifier,
 ) {
   var emailInput by remember { mutableStateOf(if (initialEmail.contains("***")) "" else initialEmail) }
@@ -100,7 +102,8 @@ fun ForgotPasswordScreen(
   Column(
     modifier = modifier
       .fillMaxWidth()
-      .background(V1Page),
+      .background(V1Page)
+      .padding(bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     // Step Progress Header Row
@@ -150,16 +153,9 @@ fun ForgotPasswordScreen(
     Column(
       modifier = Modifier
         .fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      // Step Title & Description
-      Text(
-        text = "Quên mật khẩu",
-        color = V1Ink,
-        fontSize = 22.sp,
-        fontWeight = FontWeight.SemiBold,
-      )
-
+      // Step Description
       Text(
         text = when (currentStep) {
           1 -> "Nhập địa chỉ email của tài khoản để nhận mã xác nhận."
@@ -228,14 +224,22 @@ fun ForgotPasswordScreen(
                   isSubmitting = true
                   errorMessage = null
                   scope.launch {
-                    val (ok, msg) = onSendResetOtp(cleanEmail)
+                    val res = if (onSendResetOtpDetailed != null) {
+                      onSendResetOtpDetailed(cleanEmail)
+                    } else {
+                      val (ok, msg) = onSendResetOtp(cleanEmail)
+                      OtpRequestResult(ok = ok, message = msg, retryAfterSeconds = if (ok) 60 else 0)
+                    }
                     isSubmitting = false
-                    if (ok) {
+                    if (res.ok) {
                       currentStep = 2
-                      resendCountdown = 60
+                      resendCountdown = if (res.retryAfterSeconds > 0) res.retryAfterSeconds else 60
                       errorMessage = null
                     } else {
-                      errorMessage = msg.ifBlank { "Không thể gửi mã OTP đặt lại mật khẩu." }
+                      if (res.retryAfterSeconds > 0) {
+                        resendCountdown = res.retryAfterSeconds
+                      }
+                      errorMessage = res.message.ifBlank { "Không thể gửi mã OTP đặt lại mật khẩu." }
                     }
                   }
                 }
@@ -342,14 +346,23 @@ fun ForgotPasswordScreen(
                 if (resendCountdown == 0 && !isSubmitting) {
                   isSubmitting = true
                   scope.launch {
-                    val (ok, msg) = onSendResetOtp(emailInput.trim())
+                    val cleanEmail = emailInput.trim()
+                    val res = if (onSendResetOtpDetailed != null) {
+                      onSendResetOtpDetailed(cleanEmail)
+                    } else {
+                      val (ok, msg) = onSendResetOtp(cleanEmail)
+                      OtpRequestResult(ok = ok, message = msg, retryAfterSeconds = if (ok) 60 else 0)
+                    }
                     isSubmitting = false
-                    if (ok) {
-                      resendCountdown = 60
+                    if (res.ok) {
+                      resendCountdown = if (res.retryAfterSeconds > 0) res.retryAfterSeconds else 60
                       otpInput = ""
                       errorMessage = null
                     } else {
-                      errorMessage = msg.ifBlank { "Không thể gửi lại mã OTP." }
+                      if (res.retryAfterSeconds > 0) {
+                        resendCountdown = res.retryAfterSeconds
+                      }
+                      errorMessage = res.message.ifBlank { "Không thể gửi lại mã OTP." }
                     }
                   }
                 }

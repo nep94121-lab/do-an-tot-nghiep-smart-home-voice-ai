@@ -2589,9 +2589,51 @@
         }
       }
 
+      if (typeof renderMobileHouseMode === 'function') {
+        renderMobileHouseMode(snap.house_mode || 'HOME');
+      }
+
       if (typeof renderMobileAutomation === 'function') {
         renderMobileAutomation(snap);
       }
+    }
+
+    function renderMobileHouseMode(rawMode) {
+      const mode = String(rawMode || 'HOME').toUpperCase() === 'AWAY' ? 'AWAY' : 'HOME';
+      const badge = document.getElementById('mobileHouseModeBadge');
+      const btnHome = document.getElementById('mobileBtnHouseHome');
+      const btnAway = document.getElementById('mobileBtnHouseAway');
+      if (badge) badge.textContent = mode === 'AWAY' ? 'Vắng nhà (AWAY)' : 'Ở nhà (HOME)';
+      if (btnHome && btnHome.classList) btnHome.classList.toggle('accent', mode === 'HOME');
+      if (btnAway && btnAway.classList) btnAway.classList.toggle('accent', mode === 'AWAY');
+    }
+
+    async function setMobileHouseMode(targetMode) {
+      const mode = String(targetMode || 'HOME').toUpperCase() === 'AWAY' ? 'AWAY' : 'HOME';
+      try {
+        const res = await fetch('/api/house_mode', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          showMobileActionError(data.error || 'Không thể đổi chế độ nhà.', false);
+          return false;
+        }
+        renderMobileHouseMode(data.house_mode || mode);
+        if (data.snapshot) renderState(data.snapshot);
+        addLog(`Chế độ nhà: ${mode}`, 'device', 'Thành công');
+        return true;
+      } catch (_err) {
+        showMobileActionError('Lỗi kết nối khi đổi chế độ nhà.', false);
+        return false;
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.renderMobileHouseMode = renderMobileHouseMode;
+      window.setMobileHouseMode = setMobileHouseMode;
     }
 
     async function toggleDev(devId, explicitTargetState = null) {
@@ -2969,19 +3011,55 @@
       }
       const cleanPhrase = String(fallbackText || '').trim();
       if (cleanPhrase && typeof fetch === 'function') {
-        fetch('/api/voice/aoede_phrase', {
+        fetch('/api/voice/aoede_stream', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phrase: cleanPhrase }),
         })
-          .then((r) => (r && r.ok ? r.json() : null))
-          .then((d) => {
-            if (d && d.pcm24k_b64 && isAllowedMobileAoedeMeta(d)) {
-              playMobilePcm24kChunk(d.pcm24k_b64, cleanPhrase, d);
+          .then(async (r) => {
+            if (!r || !r.ok || !r.body || typeof r.body.getReader !== 'function') {
+              throw new Error('aoede_stream unavailable');
             }
+            const reader = r.body.getReader();
+            const decoder = new TextDecoder();
+            let buf = '';
+            let played = 0;
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buf += decoder.decode(value, { stream: true });
+              const lines = buf.split('\n');
+              buf = lines.pop() || '';
+              for (const ln of lines) {
+                const s = ln.trim();
+                if (!s) continue;
+                try {
+                  const ev = JSON.parse(s);
+                  if (ev && ev.type === 'audio_chunk' && ev.pcm24k_b64 && isAllowedMobileAoedeMeta(ev)) {
+                    playMobilePcm24kChunk(ev.pcm24k_b64, cleanPhrase, ev);
+                    played += 1;
+                  }
+                } catch (_) {}
+              }
+            }
+            if (played === 0) throw new Error('empty stream');
           })
-          .catch(() => {});
+          .catch(() => {
+            fetch('/api/voice/aoede_phrase', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ phrase: cleanPhrase }),
+            })
+              .then((r) => (r && r.ok ? r.json() : null))
+              .then((d) => {
+                if (d && d.pcm24k_b64 && isAllowedMobileAoedeMeta(d)) {
+                  playMobilePcm24kChunk(d.pcm24k_b64, cleanPhrase, d);
+                }
+              })
+              .catch(() => {});
+          });
       }
       // Chỉ phát âm thanh 24kHz PCM từ giọng Aoede của Gemini Live (tuyệt đối không dùng browser speechSynthesis)
     }
@@ -3496,6 +3574,7 @@
       const timers = Array.isArray(snap.timers) ? snap.timers : [];
       const schedules = Array.isArray(snap.schedules) ? snap.schedules : [];
       const rules = Array.isArray(snap.automation_rules) ? snap.automation_rules : [];
+      const compoundRules = Array.isArray(snap.compound_rules) ? snap.compound_rules : [];
       const scenes = Array.isArray(snap.scenes || snap.custom_commands) ? (snap.scenes || snap.custom_commands) : [];
 
       const schedInline = document.getElementById('upcomingScheduleInline');
@@ -3508,8 +3587,8 @@
           const dLbl = MOBILE_DEV_LABELS[sc.device_id] || sc.device_id;
           const aLbl = MOBILE_ACT_LABELS[sc.action] || sc.action;
           schedInline.textContent = `${sc.time_hhmm} · ${aLbl} ${dLbl}`;
-        } else if (rules.length > 0) {
-          schedInline.textContent = `${rules.length} luật liên kết đang hoạt động`;
+        } else if (rules.length > 0 || compoundRules.length > 0) {
+          schedInline.textContent = `${rules.length + compoundRules.length} luật tự động đang hoạt động`;
         } else if (scenes.length > 0) {
           schedInline.textContent = `${scenes.length} ngữ cảnh tùy chỉnh`;
         } else {
@@ -3519,7 +3598,7 @@
 
       const container = document.getElementById('mobileAutoContainers');
       if (container) {
-        container.hidden = timers.length === 0 && schedules.length === 0 && rules.length === 0 && scenes.length === 0;
+        container.hidden = timers.length === 0 && schedules.length === 0 && rules.length === 0 && compoundRules.length === 0 && scenes.length === 0;
       }
 
       const tWrap = document.getElementById('mobileTimersWrap');
@@ -3564,6 +3643,22 @@
             : '';
           const title = r.label || `Khi ${MOBILE_DEV_LABELS[r.when_device_id] || r.when_device_id} ${r.when_state} → ${MOBILE_ACT_LABELS[r.then_action] || r.then_action} ${MOBILE_DEV_LABELS[r.then_device_id] || r.then_device_id}`;
           return `<div class="mobile-auto-item"><div class="mobile-auto-meta"><div class="mobile-auto-label">${escMobileHtml(title)}</div></div><div class="mobile-auto-actions">${btns}</div></div>`;
+        }).join('');
+      }
+
+      const crWrap = document.getElementById('mobileCompoundRulesWrap');
+      const crList = document.getElementById('mobileCompoundRulesList');
+      if (crWrap) crWrap.hidden = compoundRules.length === 0;
+      if (crList) {
+        crList.innerHTML = compoundRules.map(r => {
+          const rid = String(r.rule_id || r.id || '');
+          const isEnabled = r.enabled === undefined ? true : Boolean(r.enabled);
+          const canMod = canRules && rid && (tier === 1 || String(r.owner_user_id || '') === uid);
+          const btns = canMod
+            ? `<button type="button" class="mobile-mini-btn" data-mob-auto="toggle-compound" data-mob-id="${escMobileHtml(rid)}" data-mob-enabled="${isEnabled ? '1' : '0'}">${isEnabled ? 'Tắt' : 'Bật'}</button><button type="button" class="mobile-mini-btn danger" data-mob-auto="del-compound" data-mob-id="${escMobileHtml(rid)}">Xóa</button>`
+            : '';
+          const title = r.label || r.name || rid;
+          return `<div class="mobile-auto-item ${isEnabled ? '' : 'is-disabled'}"><div class="mobile-auto-meta"><div class="mobile-auto-label">${escMobileHtml(title)}</div><div class="mobile-auto-sub">${escMobileHtml(r.logic || 'AND')} · ${isEnabled ? 'Đang bật' : 'Tạm tắt'}</div></div><div class="mobile-auto-actions">${btns}</div></div>`;
         }).join('');
       }
 
@@ -3701,6 +3796,12 @@
         method = 'PATCH';
         body = JSON.stringify({ enabled: btnEl && btnEl.getAttribute('data-mob-enabled') !== '1' });
       } else if (act === 'del-rule') url = `/api/rules/${encodeURIComponent(itemId)}`;
+      else if (act === 'del-compound') url = `/api/compound_rules/${encodeURIComponent(itemId)}`;
+      else if (act === 'toggle-compound') {
+        url = `/api/compound_rules/${encodeURIComponent(itemId)}`;
+        method = 'PATCH';
+        body = JSON.stringify({ enabled: btnEl && btnEl.getAttribute('data-mob-enabled') !== '1' });
+      }
       else if (act === 'del-scene') url = `/api/scenes/${encodeURIComponent(itemId)}`;
       else if (act === 'toggle-scene') {
         url = `/api/scenes/${encodeURIComponent(itemId)}`;
@@ -4107,6 +4208,9 @@
           mobileGeminiLiveConnected = Boolean(msg.connected === true && msg.model);
         }
         if (msg.type === 'state_snapshot') renderState(msg.snapshot);
+        if (msg.type === 'house_mode_changed' && msg.house_mode) {
+          renderMobileHouseMode(msg.house_mode);
+        }
         if (msg.type === 'device_updated' && msg.device_id) {
           const devId = msg.device_id;
           const ctrl = getMobileDeviceControl(devId, msg.new_state || 'OFF');

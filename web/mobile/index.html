@@ -231,11 +231,20 @@
         <p class="sensor-note muted" id="mobileSensorMicNote">Giọng nói trực tuyến dùng micro &amp; loa web/ứng dụng (nói trực tiếp, không cần từ gọi); cảm biến KY-037 (DO chân D5) chỉ phát hiện vỗ tay hoặc tiếng động lớn; nguồn mạch loa PAM8403 (D7) là công tắc thủ công.</p>
       </section>
 
-      <!-- Thẻ 3: Trạng thái an toàn (Cửa chính & Còi báo động) -->
+      <!-- Thẻ 3: Trạng thái an toàn & Chế độ nhà -->
       <section class="card" aria-labelledby="home-safety-title">
         <div class="card-head">
           <h2 id="home-safety-title">Trạng thái an toàn</h2>
+          <span class="pill" id="mobileHouseModeBadge">Ở nhà (HOME)</span>
         </div>
+        <div class="row" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>Chế độ nhà</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="mobile-mini-btn accent" id="mobileBtnHouseHome" onclick="setMobileHouseMode('HOME')">Ở nhà</button>
+            <button type="button" class="mobile-mini-btn" id="mobileBtnHouseAway" onclick="setMobileHouseMode('AWAY')">Vắng nhà</button>
+          </div>
+        </div>
+        <hr class="divider">
         <div class="row" style="display:flex;justify-content:space-between;align-items:center;">
           <span>Cửa chính</span>
           <strong id="mobileMainDoorStatus">Đang khóa</strong>
@@ -301,6 +310,10 @@
           <div id="mobileRulesWrap" hidden>
             <div class="mobile-auto-title">Luật liên kết</div>
             <div id="mobileRulesList" class="mobile-auto-block"></div>
+          </div>
+          <div id="mobileCompoundRulesWrap" hidden>
+            <div class="mobile-auto-title">Luật điều kiện phức hợp</div>
+            <div id="mobileCompoundRulesList" class="mobile-auto-block"></div>
           </div>
           <div id="mobileScenesWrap" hidden>
             <div class="mobile-auto-title">Ngữ cảnh nhiều bước</div>
