@@ -42,8 +42,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import vn.edu.hust.seee.smarthome.ui.main.components.DeviceRowCard
-import vn.edu.hust.seee.smarthome.ui.main.components.HouseModeCard
 import vn.edu.hust.seee.smarthome.ui.main.components.PendingConfirmationBanner
 import vn.edu.hust.seee.smarthome.ui.main.components.TierChip
 import vn.edu.hust.seee.smarthome.ui.main.models.AutomationRuleItem
@@ -199,95 +197,6 @@ fun DevicesScreenTab(
         textSecondary = textSecondary,
         onConfirm = onConfirmPendingAutomation,
       )
-    }
-
-    // Chế độ nhà HOME / AWAY
-    HouseModeCard(
-      houseMode = houseMode,
-      canEdit = selectedTier in 1..2,
-      accentCyan = accentCyan,
-      cardBg = cardBg,
-      cardBorder = cardBorder,
-      textPrimary = textPrimary,
-      textSecondary = textSecondary,
-      onSetHouseMode = onSetHouseMode,
-    )
-
-    // 1. Danh sách thiết bị theo phòng & GPIO
-    val availableRooms = remember(devices) {
-      listOf("Tất cả") + devices.map { it.pinInfo }.distinct()
-    }
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(cardBg)
-        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-        .padding(10.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        availableRooms.forEach { room ->
-          TierChip(
-            label = room,
-            selected = selectedRoomFilter == room,
-            activeColor = accentCyan,
-            onClick = { onSelectRoomFilter(room) },
-          )
-        }
-      }
-
-      if (!boardOnline) {
-        Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFFFEF5F5))
-            .border(1.dp, Color(0xFFEBC8C7), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        ) {
-          Text(
-            text = buildString {
-              append("Mạch ESP8266 đang mất kết nối")
-              if (boardLastSeenVi.isNotBlank()) append(" · Lần cuối: $boardLastSeenVi")
-              append(". Các thiết bị bảo mật được khóa an toàn.")
-            },
-            color = accentRed,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-          )
-        }
-      }
-
-      val filteredDevices = if (selectedRoomFilter == "Tất cả") {
-        devices
-      } else {
-        devices.filter { it.pinInfo == selectedRoomFilter }
-      }
-
-      filteredDevices.forEach { dev ->
-        val isOn = deviceStates[dev.serverId] == true
-        val lockedOffline = !boardOnline && (dev.serverId in offlineLockedDevices)
-        val devOnline = boardOnline && (deviceBoardOnline[dev.serverId] != false) && !lockedOffline
-        val devLastSeen = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
-        DeviceRowCard(
-          dev = dev,
-          isOn = isOn,
-          accentCyan = accentCyan,
-          cardBorder = cardBorder,
-          textPrimary = textPrimary,
-          textSecondary = textSecondary,
-          onToggle = { newValue -> onToggleDevice(dev, newValue) },
-          boardOnline = devOnline,
-          lastSeenVi = devLastSeen,
-          onOfflineTap = { onDeviceOfflineTap(dev) },
-        )
-      }
     }
 
     if (automationStatusMessage.isNotBlank()) {
@@ -879,6 +788,28 @@ fun DevicesScreenTab(
             Text("Reset tự động hóa có chọn phạm vi", fontSize = 13.sp, fontWeight = FontWeight.Medium)
           }
         }
+      }
+    } else if (selectedTier == 3) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(16.dp))
+          .background(cardBg)
+          .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+          .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Text(
+          text = "Tự động hóa",
+          color = textPrimary,
+          fontSize = 15.sp,
+          fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+          text = "Tự động hóa chỉ dành cho Chủ nhà và Thành viên gia đình.",
+          color = textSecondary,
+          fontSize = 13.sp,
+        )
       }
     }
   }

@@ -19,13 +19,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +42,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -398,6 +406,15 @@ fun HouseModeCard(
           .padding(horizontal = 10.dp, vertical = 3.dp),
       )
     }
+    Text(
+      text = if (normMode == "AWAY") {
+        "Vắng nhà: tự kích hoạt các luật an ninh / tắt thiết bị khi ra ngoài."
+      } else {
+        "Ở nhà: giữ sinh hoạt bình thường, tạm tắt luật khi đi vắng."
+      },
+      color = textSecondary,
+      fontSize = 11.sp,
+    )
     if (canEdit) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -448,6 +465,71 @@ fun HouseModeCard(
         color = textSecondary,
         fontSize = 11.sp,
       )
+    }
+  }
+}
+
+@Composable
+fun IsolatedCommandInputRow(
+  onSend: (String) -> Unit,
+  accentCyan: Color,
+  cardBg: Color,
+  cardBorder: Color,
+  textPrimary: Color,
+  textSecondary: Color,
+  placeholder: String = "Nhập lệnh nhanh...",
+  enabled: Boolean = true,
+  modifier: Modifier = Modifier,
+) {
+  var draft by remember { mutableStateOf("") }
+  val submit = {
+    val clean = draft.trim()
+    if (enabled && clean.isNotEmpty()) {
+      onSend(clean)
+      draft = ""
+    }
+  }
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    OutlinedTextField(
+      value = draft,
+      onValueChange = { draft = it },
+      enabled = enabled,
+      singleLine = true,
+      placeholder = { Text(placeholder, color = textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+      keyboardActions = KeyboardActions(onSend = { submit() }),
+      colors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = textPrimary,
+        unfocusedTextColor = textPrimary,
+        focusedContainerColor = cardBg,
+        unfocusedContainerColor = cardBg,
+        disabledContainerColor = cardBg.copy(alpha = 0.6f),
+        focusedBorderColor = accentCyan,
+        unfocusedBorderColor = cardBorder,
+        disabledBorderColor = cardBorder.copy(alpha = 0.6f),
+        cursorColor = accentCyan,
+      ),
+      shape = RoundedCornerShape(10.dp),
+      modifier = Modifier.weight(1f),
+    )
+    Button(
+      onClick = submit,
+      enabled = enabled,
+      colors = ButtonDefaults.buttonColors(
+        containerColor = accentCyan,
+        contentColor = Color.White,
+        disabledContainerColor = accentCyan.copy(alpha = 0.45f),
+        disabledContentColor = Color.White.copy(alpha = 0.8f),
+      ),
+      shape = RoundedCornerShape(10.dp),
+      contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+      modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+      Text("Gửi", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
   }
 }

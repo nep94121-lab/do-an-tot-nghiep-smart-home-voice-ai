@@ -3,16 +3,20 @@ package vn.edu.hust.seee.smarthome.ui.main.tabs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,18 +36,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import vn.edu.hust.seee.smarthome.ui.main.LineIcon
+import vn.edu.hust.seee.smarthome.ui.main.components.DeviceRowCard
 import vn.edu.hust.seee.smarthome.ui.main.components.HouseModeCard
+import vn.edu.hust.seee.smarthome.ui.main.components.IsolatedCommandInputRow
+import vn.edu.hust.seee.smarthome.ui.main.components.PendingConfirmationBanner
+import vn.edu.hust.seee.smarthome.ui.main.components.TierChip
 import vn.edu.hust.seee.smarthome.ui.main.components.formatRemainingTtlVi
-import vn.edu.hust.seee.smarthome.ui.main.models.AutomationRuleItem
-import vn.edu.hust.seee.smarthome.ui.main.models.BoardHealthState
-import vn.edu.hust.seee.smarthome.ui.main.models.ClockScheduleItem
-import vn.edu.hust.seee.smarthome.ui.main.models.CompoundRuleItem
-import vn.edu.hust.seee.smarthome.ui.main.models.CountdownTimerItem
-import vn.edu.hust.seee.smarthome.ui.main.models.CustomSceneItem
-import vn.edu.hust.seee.smarthome.ui.main.models.formatDeviceActionLabel
-import vn.edu.hust.seee.smarthome.ui.main.models.formatWeekdaysVi
+import vn.edu.hust.seee.smarthome.ui.main.models.HardwareDevice
+import vn.edu.hust.seee.smarthome.ui.main.models.PendingAutomationConfirmation
 
 @Composable
 fun HomeScreenTab(
@@ -54,10 +57,11 @@ fun HomeScreenTab(
   soundEventCount: Int,
   isAuthenticated: Boolean,
   selectedTier: Int,
-  visibleDevicesCount: Int,
-  visibleDeviceIds: Set<String> = emptySet(),
+  devices: List<HardwareDevice>,
   deviceStates: Map<String, Boolean>,
-  activeTimers: List<CountdownTimerItem>,
+  selectedRoomFilter: String,
+  onSelectRoomFilter: (String) -> Unit,
+  onToggleDevice: (HardwareDevice, Boolean) -> Unit,
   accentCyan: Color,
   cardBg: Color,
   cardBorder: Color,
@@ -65,20 +69,31 @@ fun HomeScreenTab(
   textPrimary: Color,
   textSecondary: Color,
   onOpenVoiceSheet: () -> Unit,
-  onNavigateToDevices: () -> Unit,
   onNavigateToAuth: () -> Unit = {},
   onNavigateToQr: () -> Unit = {},
   modifier: Modifier = Modifier,
-  clockSchedules: List<ClockScheduleItem> = emptyList(),
-  automationRules: List<AutomationRuleItem> = emptyList(),
-  customScenes: List<CustomSceneItem> = emptyList(),
-  onRunScene: (CustomSceneItem) -> Unit = {},
   boardOnline: Boolean = true,
   boardLastSeenVi: String = "",
-  boardHealth: BoardHealthState = BoardHealthState(),
+  deviceBoardOnline: Map<String, Boolean> = emptyMap(),
+  deviceLastSeenVi: Map<String, String> = emptyMap(),
+  offlineLockedDevices: List<String> = listOf("main_door", "alarm_siren"),
+  onDeviceOfflineTap: (HardwareDevice) -> Unit = {},
+  accentRed: Color = Color(0xFFC83E3B),
   houseMode: String = "HOME",
   onSetHouseMode: (String) -> Unit = {},
-  compoundRules: List<CompoundRuleItem> = emptyList(),
+  isListeningMic: Boolean = false,
+  micRmsLevel: Float = 0f,
+  micErrorState: Boolean = false,
+  echoGuardActive: Boolean = false,
+  hasVoiceCommandResult: Boolean = false,
+  lastSpokenText: String = "",
+  speakerReply: String = "",
+  ttsEnabled: Boolean = true,
+  onTtsToggle: (Boolean) -> Unit = {},
+  onMicButtonClick: () -> Unit = {},
+  onSendVoiceCommand: (String) -> Unit = {},
+  pendingConfirmation: PendingAutomationConfirmation? = null,
+  onConfirmPendingAutomation: (pendingId: String, confirmed: Boolean) -> Unit = { _, _ -> },
   guestExpiresAtEpochSec: Double? = null,
   guestDurationLabel: String = "",
   guestName: String = "",
@@ -124,7 +139,7 @@ fun HomeScreenTab(
         ) {
           Button(
             onClick = onNavigateToAuth,
-            colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
+            colors = ButtonDefaults.buttonColors(containerColor = accentCyan, contentColor = Color.White),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.weight(1f).heightIn(min = 46.dp),
           ) {
@@ -155,7 +170,7 @@ fun HomeScreenTab(
           .clip(RoundedCornerShape(14.dp))
           .background(Color(0xFFE6F3F2))
           .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-          .padding(horizontal = 12.dp, vertical = 10.dp),
+          .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
@@ -178,7 +193,7 @@ fun HomeScreenTab(
         }
         Text(
           text = ttlText,
-          color = if (ttlText == "Đã hết hạn") Color(0xFFC83E3B) else accentCyan,
+          color = if (ttlText == "Đã hết hạn") accentRed else accentCyan,
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
           modifier = Modifier
@@ -190,7 +205,215 @@ fun HomeScreenTab(
       }
     }
 
-    // Chế độ nhà HOME / AWAY
+    // Banner xác nhận 2 bước nếu có
+    if (pendingConfirmation != null) {
+      PendingConfirmationBanner(
+        pending = pendingConfirmation,
+        accentCyan = accentCyan,
+        accentRed = accentRed,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        onConfirm = onConfirmPendingAutomation,
+      )
+    }
+
+    // Khối 1: Card "Trợ lý giọng nói" (ngay trên đầu)
+    val listeningGreen = Color(0xFF15803D)
+    val echoAmber = Color(0xFF9D6825)
+    val normalizedRms = micRmsLevel.coerceIn(0f, 1f)
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(16.dp))
+        .background(cardBg)
+        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
+        .padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "Trợ lý giọng nói",
+          color = textPrimary,
+          fontSize = 15.sp,
+          fontWeight = FontWeight.SemiBold,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(
+            text = if (ttsEnabled) "Aoede bật" else "Aoede tắt",
+            color = if (ttsEnabled) accentCyan else textSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier
+              .clip(RoundedCornerShape(999.dp))
+              .background(if (ttsEnabled) Color(0xFFE6F3F2) else bgDark)
+              .border(1.dp, if (ttsEnabled) accentCyan else cardBorder, RoundedCornerShape(999.dp))
+              .clickable { onTtsToggle(!ttsEnabled) }
+              .padding(horizontal = 9.dp, vertical = 4.dp),
+          )
+          Text(
+            text = "Mở rộng",
+            color = accentCyan,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            modifier = Modifier
+              .clip(RoundedCornerShape(8.dp))
+              .clickable { onOpenVoiceSheet() }
+              .padding(horizontal = 6.dp, vertical = 4.dp),
+          )
+        }
+      }
+
+      Button(
+        onClick = onMicButtonClick,
+        colors = ButtonDefaults.buttonColors(
+          containerColor = if (isListeningMic) listeningGreen else accentCyan,
+          contentColor = Color.White,
+        ),
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          LineIcon("mic", Color.White, 18)
+          Text(
+            text = when {
+              isListeningMic -> "Dừng và gửi"
+              micErrorState -> "Thử lại thu âm"
+              else -> "Bắt đầu nói"
+            },
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+        }
+      }
+
+      if (isListeningMic || echoGuardActive) {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (echoGuardActive) Color(0xFFF6EFE4) else bgDark)
+            .border(
+              1.dp,
+              if (echoGuardActive) echoAmber.copy(alpha = 0.5f) else listeningGreen.copy(alpha = 0.45f),
+              RoundedCornerShape(10.dp),
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              modifier = Modifier.weight(1f).padding(end = 8.dp),
+            ) {
+              Box(
+                modifier = Modifier
+                  .size(8.dp)
+                  .clip(CircleShape)
+                  .background(if (echoGuardActive) echoAmber else listeningGreen),
+              )
+              Text(
+                text = if (echoGuardActive) "Echo Guard đang chống vọng" else "Đang thu âm...",
+                color = if (echoGuardActive) echoAmber else listeningGreen,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+            Text(
+              text = "${(normalizedRms * 100f).roundToInt()}%",
+              color = textPrimary,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Medium,
+            )
+          }
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(6.dp)
+              .clip(RoundedCornerShape(999.dp))
+              .background(cardBorder),
+          ) {
+            Box(
+              modifier = Modifier
+                .fillMaxWidth(
+                  if (isListeningMic) normalizedRms.coerceAtLeast(0.04f) else normalizedRms,
+                )
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (echoGuardActive) echoAmber else listeningGreen),
+            )
+          }
+        }
+      }
+
+      IsolatedCommandInputRow(
+        onSend = onSendVoiceCommand,
+        accentCyan = accentCyan,
+        cardBg = cardBg,
+        cardBorder = cardBorder,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        placeholder = "Nhập lệnh nhanh...",
+      )
+
+      val showVoiceResult = hasVoiceCommandResult || (speakerReply.isNotBlank() && speakerReply != "Chưa có lệnh")
+      if (showVoiceResult) {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgDark)
+            .border(1.dp, cardBorder, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+          if (lastSpokenText.isNotBlank()) {
+            Text(
+              text = "Bạn nói: $lastSpokenText",
+              color = textSecondary,
+              fontSize = 12.sp,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+          if (speakerReply.isNotBlank()) {
+            Text(
+              text = "Trợ lý: $speakerReply",
+              color = textPrimary,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Medium,
+              maxLines = 3,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+      }
+    }
+
+    // Khối 2: Chế độ nhà HOME / AWAY
     HouseModeCard(
       houseMode = houseMode,
       canEdit = selectedTier in 1..2,
@@ -202,81 +425,19 @@ fun HomeScreenTab(
       onSetHouseMode = onSetHouseMode,
     )
 
-    // Card Sức khỏe mạch ESP8266 (board_health)
-    val effectiveBoardOnline = boardOnline && boardHealth.online
-    val effectiveLastSeen = boardHealth.lastSeenVi.ifBlank { boardLastSeenVi }
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(if (effectiveBoardOnline) cardBg else Color(0xFFFEF5F5))
-        .border(
-          1.dp,
-          if (effectiveBoardOnline) cardBorder else Color(0xFFEBC8C7),
-          RoundedCornerShape(16.dp),
-        )
-        .padding(12.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = "Trạng thái mạch (${boardHealth.nodeId})",
-          color = textPrimary,
-          fontSize = 14.sp,
-          fontWeight = FontWeight.SemiBold,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f).padding(end = 8.dp),
-        )
-        Text(
-          text = boardHealth.statusVi.ifBlank { if (effectiveBoardOnline) "Đang kết nối" else "Mất kết nối" },
-          color = if (effectiveBoardOnline) accentCyan else Color(0xFFC83E3B),
-          fontSize = 11.sp,
-          fontWeight = FontWeight.SemiBold,
-          modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (effectiveBoardOnline) Color(0xFFE6F3F2) else Color(0xFFFDECEC))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        )
-      }
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(
-          text = "Wi-Fi: ${boardHealth.wifiRssiDbm?.let { "$it dBm" } ?: "--"}",
-          color = textSecondary,
-          fontSize = 11.sp,
-        )
-        Text(
-          text = "Đồng bộ lại: ${boardHealth.offlineResyncCount} · Lần cuối: ${effectiveLastSeen.ifBlank { "--" }}",
-          color = textSecondary,
-          fontSize = 11.sp,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-      if (!effectiveBoardOnline) {
-        Text(
-          text = "Thiết bị khóa an toàn khi mất kết nối: Cửa chính, Còi báo động.",
-          color = Color(0xFFC83E3B),
-          fontSize = 11.sp,
-          fontWeight = FontWeight.Medium,
-        )
-      }
+    // Khối 3: Card "Thiết bị"
+    val activeDevicesCount = devices.count { deviceStates[it.serverId] == true }
+    val totalDevs = devices.size
+    val availableRooms = remember(devices) {
+      listOf("Tất cả") + devices.map { it.pinInfo }.distinct()
+    }
+    val effectiveRoomFilter = if (selectedRoomFilter in availableRooms) selectedRoomFilter else "Tất cả"
+    val filteredDevices = if (effectiveRoomFilter == "Tất cả") {
+      devices
+    } else {
+      devices.filter { it.pinInfo == effectiveRoomFilter }
     }
 
-    // 1. Card "Ngôi nhà" (tổng quan không gian và số thiết bị đang hoạt động)
-    val activeDevicesCount = if (visibleDeviceIds.isNotEmpty()) {
-      deviceStates.count { (id, on) -> on && id in visibleDeviceIds }
-    } else {
-      deviceStates.values.count { it }
-    }
-    val totalDevs = if (visibleDevicesCount > 0) visibleDevicesCount else deviceStates.size
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -292,91 +453,82 @@ fun HomeScreenTab(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = "Ngôi nhà",
+          text = "Thiết bị",
           color = textPrimary,
           fontSize = 15.sp,
           fontWeight = FontWeight.SemiBold,
         )
         Text(
-          text = if (effectiveBoardOnline) "$activeDevicesCount/$totalDevs đang bật" else "Mất kết nối",
-          color = if (effectiveBoardOnline) accentCyan else Color(0xFFC83E3B),
+          text = "$activeDevicesCount/$totalDevs đang bật",
+          color = if (boardOnline) accentCyan else accentRed,
           fontSize = 12.sp,
           fontWeight = FontWeight.Medium,
           modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (effectiveBoardOnline) Color(0xFFE6F3F2) else Color(0xFFFDECEC))
+            .background(if (boardOnline) Color(0xFFE6F3F2) else Color(0xFFFDECEC))
             .padding(horizontal = 10.dp, vertical = 3.dp),
         )
       }
 
-      Column(
+      Row(
         modifier = Modifier
           .fillMaxWidth()
-          .clip(RoundedCornerShape(12.dp))
-          .background(Color(0xFFF4F9F9))
-          .border(1.dp, Color(0xFFD4E5E6), RoundedCornerShape(12.dp))
-          .clickable { onNavigateToDevices() }
-          .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+          .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text(
-          text = "Tổng quan khu vực hoạt động",
-          color = textPrimary,
-          fontSize = 13.sp,
-          fontWeight = FontWeight.SemiBold,
+        availableRooms.forEach { room ->
+          TierChip(
+            label = room,
+            selected = effectiveRoomFilter == room,
+            activeColor = accentCyan,
+            onClick = { onSelectRoomFilter(room) },
+          )
+        }
+      }
+
+      if (!boardOnline) {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFEF5F5))
+            .border(1.dp, Color(0xFFEBC8C7), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
+          Text(
+            text = buildString {
+              append("Mạch ESP8266 đang mất kết nối")
+              if (boardLastSeenVi.isNotBlank()) append(" · Lần cuối: $boardLastSeenVi")
+              append(". Các thiết bị bảo mật được khóa an toàn.")
+            },
+            color = accentRed,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+          )
+        }
+      }
+
+      filteredDevices.forEach { dev ->
+        val isOn = deviceStates[dev.serverId] == true
+        val lockedOffline = !boardOnline && (dev.serverId in offlineLockedDevices)
+        val devOnline = boardOnline && (deviceBoardOnline[dev.serverId] != false) && !lockedOffline
+        val devLastSeen = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
+        DeviceRowCard(
+          dev = dev,
+          isOn = isOn,
+          accentCyan = accentCyan,
+          cardBorder = cardBorder,
+          textPrimary = textPrimary,
+          textSecondary = textSecondary,
+          onToggle = { newValue -> onToggleDevice(dev, newValue) },
+          boardOnline = devOnline,
+          lastSeenVi = devLastSeen,
+          onOfflineTap = { onDeviceOfflineTap(dev) },
         )
-        val roomChips = buildList {
-          add("Phòng khách" to (deviceStates["living_room_light"] == true || deviceStates["speaker_amp"] == true))
-          add("Phòng ngủ" to (deviceStates["bedroom_light"] == true))
-          if (selectedTier == 1) {
-            add("Lối vào" to (deviceStates["main_door"] == true))
-            add("Toàn nhà" to (deviceStates["alarm_siren"] == true))
-          }
-          if (selectedTier <= 2) {
-            add("Sân vườn" to (deviceStates["garden_pump"] == true))
-          }
-        }
-        roomChips.chunked(2).forEach { pair ->
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            pair.forEach { (roomName, isActive) ->
-              Column(
-                modifier = Modifier
-                  .weight(1f)
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(if (isActive) Color(0xFFE6F3F2) else cardBg)
-                  .border(1.dp, if (isActive) accentCyan else cardBorder, RoundedCornerShape(10.dp))
-                  .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-              ) {
-                Text(
-                  text = roomName,
-                  color = textPrimary,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Medium,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                  text = if (isActive) "Đang bật" else "Đang nghỉ",
-                  color = if (isActive) accentCyan else textSecondary,
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.SemiBold,
-                )
-              }
-            }
-            if (pair.size == 1) {
-              Spacer(modifier = Modifier.weight(1f))
-            }
-          }
-        }
       }
     }
 
-    // 2. Card "Cảm biến" 2x2 grid (hiển thị "--" khi chưa có dữ liệu thật từ server)
+    // Khối 4: Card "Cảm biến môi trường" 2x2 grid
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -479,299 +631,6 @@ fun HomeScreenTab(
           )
           Text(text = "D5 · $soundEventCount sự kiện", color = textSecondary, fontSize = 11.sp)
         }
-      }
-    }
-
-    // 3. Card "Trạng thái an toàn": chỉ hiển thị cho Chủ nhà (Cấp 1)
-    if (selectedTier == 1) {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(16.dp))
-          .background(cardBg)
-          .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-          .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Text(
-          text = "Trạng thái an toàn",
-          color = textPrimary,
-          fontSize = 15.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(text = "Cửa chính (Lối vào)", color = textPrimary, fontSize = 14.sp)
-          Text(
-            text = if (deviceStates["main_door"] == true) "Đang mở" else "Đang khóa",
-            color = textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-          )
-        }
-
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(cardBorder))
-
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(text = "Còi báo động (Toàn nhà)", color = textPrimary, fontSize = 14.sp)
-          Text(
-            text = if (deviceStates["alarm_siren"] == true) "Đang bật" else "Đang tắt",
-            color = textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-          )
-        }
-      }
-    }
-
-    // 3b. Card ngữ cảnh nhanh (Multi-step scenes)
-    val enabledScenes = customScenes.filter { it.enabled }
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(cardBg)
-        .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-        .padding(12.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = "Ngữ cảnh nhanh",
-          color = textPrimary,
-          fontSize = 15.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-          text = "Quản lý",
-          color = accentCyan,
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Medium,
-          modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onNavigateToDevices() }
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-      }
-
-      if (enabledScenes.isEmpty()) {
-        Text(
-          text = "Chưa có ngữ cảnh. Mở tab Thiết bị để tạo lệnh nhiều bước.",
-          color = textSecondary,
-          fontSize = 12.sp,
-        )
-      } else {
-        enabledScenes.take(4).forEach { scene ->
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(bgDark)
-              .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-              .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Column(
-              modifier = Modifier.weight(1f).padding(end = 8.dp),
-              verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-              Text(
-                text = scene.phrase,
-                color = textPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              if (scene.stepsSummary.isNotBlank()) {
-                Text(
-                  text = scene.stepsSummary,
-                  color = textSecondary,
-                  fontSize = 11.sp,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
-            }
-            Button(
-              onClick = { onRunScene(scene) },
-              colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
-              shape = RoundedCornerShape(8.dp),
-              contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-              modifier = Modifier.heightIn(min = 38.dp),
-            ) {
-              Text(
-                text = "Chạy",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-              )
-            }
-          }
-        }
-      }
-    }
-
-    // Card lịch & tự động hóa sắp tới
-    val activeSchedules = clockSchedules.filter { it.enabled }
-    val activeRules = automationRules.filter { it.enabled }
-    val activeCompound = compoundRules.filter { it.enabled }
-    if (activeTimers.isNotEmpty() || activeSchedules.isNotEmpty() || activeRules.isNotEmpty() || activeCompound.isNotEmpty()) {
-      Column(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(16.dp))
-          .background(cardBg)
-          .border(1.dp, cardBorder, RoundedCornerShape(16.dp))
-          .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = "Lịch & Tự động hóa",
-            color = textPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-          )
-          Text(
-            text = "Chi tiết",
-            color = accentCyan,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier
-              .clip(RoundedCornerShape(8.dp))
-              .clickable { onNavigateToDevices() }
-              .padding(horizontal = 8.dp, vertical = 4.dp),
-          )
-        }
-        activeTimers.forEach { t ->
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(bgDark)
-              .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-              .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = formatDeviceActionLabel(t.deviceId, t.deviceName, t.action),
-              color = textPrimary,
-              fontSize = 13.sp,
-              modifier = Modifier.weight(1f).padding(end = 8.dp),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              text = "Còn ${t.remainingLabel.ifBlank { "${t.remainingSeconds} giây" }}",
-              color = accentCyan,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Medium,
-            )
-          }
-        }
-        activeSchedules.take(3).forEach { sc ->
-          val modeLabel = when (sc.scheduleType) {
-            "daily" -> "Hằng ngày"
-            "weekly" -> sc.weekdaysLabel.ifBlank { formatWeekdaysVi(sc.weekdays).ifBlank { "Hằng tuần" } }
-            else -> "Một lần"
-          }
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(bgDark)
-              .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
-              .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = "${sc.timeHhmm} - ${sc.label.ifBlank { formatDeviceActionLabel(sc.deviceId, sc.deviceName, sc.action) }}",
-              color = textPrimary,
-              fontSize = 13.sp,
-              modifier = Modifier.weight(1f).padding(end = 8.dp),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              text = modeLabel,
-              color = textSecondary,
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Medium,
-              maxLines = 1,
-            )
-          }
-        }
-        if (activeRules.isNotEmpty() || activeCompound.isNotEmpty()) {
-          Text(
-            text = "${activeRules.size} luật thiết bị · ${activeCompound.size} lệnh liên kết phức hợp đang bật",
-            color = textSecondary,
-            fontSize = 12.sp,
-          )
-        }
-      }
-    }
-
-    // 4. Bottom CTA: "Nói lệnh" & "Xem thiết bị"
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(top = 2.dp),
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      Button(
-        onClick = onOpenVoiceSheet,
-        colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.weight(1f).heightIn(min = 46.dp),
-      ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          LineIcon("mic", Color.White, 18)
-          Text(
-            text = "Nói lệnh",
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-          )
-        }
-      }
-
-      Button(
-        onClick = onNavigateToDevices,
-        colors = ButtonDefaults.buttonColors(containerColor = cardBg, contentColor = textPrimary),
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier
-          .weight(1f)
-          .heightIn(min = 46.dp)
-          .border(1.dp, cardBorder, RoundedCornerShape(10.dp)),
-      ) {
-        Text(
-          text = "Xem thiết bị",
-          fontSize = 14.sp,
-          fontWeight = FontWeight.Medium,
-        )
       }
     }
   }

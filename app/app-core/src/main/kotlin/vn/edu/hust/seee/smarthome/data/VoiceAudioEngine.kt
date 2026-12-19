@@ -6,14 +6,13 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
-import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
-import android.media.audiofx.NoiseSuppressor
 import android.util.Base64
 import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -86,7 +85,7 @@ class VoiceAudioEngine(
       val track = AudioTrack.Builder()
         .setAudioAttributes(
           AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
         )
@@ -162,8 +161,6 @@ class VoiceAudioEngine(
     recordingActive.set(true)
     captureJob = scope.launch(Dispatchers.IO) {
       var recorder: AudioRecord? = null
-      var aec: AcousticEchoCanceler? = null
-      var ns: NoiseSuppressor? = null
       var agc: AutomaticGainControl? = null
       try {
         val minBuf = AudioRecord.getMinBufferSize(
@@ -176,13 +173,26 @@ class VoiceAudioEngine(
           onError("Thiết bị không hỗ trợ thu âm 16kHz PCM.")
           return@launch
         }
+        val recBufSize = maxOf(minBuf * 2, FRAME_SAMPLES * 8)
+        var usedSource = "MIC"
         recorder = AudioRecord(
-          MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+          MediaRecorder.AudioSource.MIC,
           MIC_SAMPLE_RATE,
           AudioFormat.CHANNEL_IN_MONO,
           AudioFormat.ENCODING_PCM_16BIT,
-          maxOf(minBuf * 2, FRAME_SAMPLES * 8),
+          recBufSize,
         )
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+          try { recorder.release() } catch (_: Exception) {}
+          usedSource = "VOICE_COMMUNICATION"
+          recorder = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MIC_SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            recBufSize,
+          )
+        }
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
           recordingActive.set(false)
           onError("Không khởi tạo được micro 16kHz.")
@@ -190,21 +200,23 @@ class VoiceAudioEngine(
         }
         try {
           val sid = recorder.audioSessionId
-          if (AcousticEchoCanceler.isAvailable()) {
-            aec = AcousticEchoCanceler.create(sid)?.apply { enabled = true }
-          }
-          if (NoiseSuppressor.isAvailable()) {
-            ns = NoiseSuppressor.create(sid)?.apply { enabled = true }
-          }
           if (AutomaticGainControl.isAvailable()) {
             agc = AutomaticGainControl.create(sid)?.apply { enabled = false }
           }
         } catch (_: Exception) {}
 
         recorder.startRecording()
+        Log.i("SmartHomeMic", "Started AudioRecord source=$usedSource minBuf=$minBuf state=${recorder.state}")
         val sampleBuf = ShortArray(FRAME_SAMPLES)
         val preRoll = ArrayDeque<ByteArray>(PRE_ROLL_MAX + 1)
         val utteranceChunks = ArrayList<ByteArray>()
+        val manualFallbackChunks = ArrayList<ByteArray>()
+        var manualFallbackBytes = 0
+        val maxFallbackBytes = 12 * 32000
+        var maxObservedRms = 0f
+        var lastRmsEmitMs = 0L
+        var lastEmittedRms = -1f
+        var lastEchoSuppressed = false
         var wasSpeaking = false
         var speechStartMs = 0L
         var silenceStartMs = 0L
@@ -215,16 +227,36 @@ class VoiceAudioEngine(
           val nowMs = System.currentTimeMillis()
           val frameDurMs = maxOf(10L, (readCount * 1000L) / MIC_SAMPLE_RATE)
           val eval = echoGuard.evaluateMicFrame(sampleBuf, readCount, nowMs, frameDurMs)
-          onRmsLevel(eval.rms, eval.playbackActive && !eval.allowSend)
+          val echoSuppressed = eval.playbackActive && !eval.allowSend
+          if (
+            nowMs - lastRmsEmitMs >= 90L &&
+            (
+              abs(eval.rms - lastEmittedRms) >= 0.01f ||
+                echoSuppressed != lastEchoSuppressed ||
+                nowMs - lastRmsEmitMs >= 300L
+              )
+          ) {
+            lastRmsEmitMs = nowMs
+            lastEmittedRms = eval.rms
+            lastEchoSuppressed = echoSuppressed
+            onRmsLevel(eval.rms, echoSuppressed)
+          }
           if (!eval.allowSend) {
             wasSpeaking = false
             silenceStartMs = 0L
             continue
           }
+          if (eval.rms > maxObservedRms) {
+            maxObservedRms = eval.rms
+          }
           if (eval.bargeInTriggered) {
             stopPlaybackImmediately()
           }
           val chunkBytes = shortsToLittleEndianBytes(sampleBuf, readCount)
+          if (manualFallbackBytes + chunkBytes.size <= maxFallbackBytes) {
+            manualFallbackChunks.add(chunkBytes)
+            manualFallbackBytes += chunkBytes.size
+          }
           if (!eval.isSpeech && !eval.bargeInTriggered && !wasSpeaking) {
             preRoll.addLast(chunkBytes)
             if (preRoll.size > PRE_ROLL_MAX) preRoll.removeFirst()
@@ -246,6 +278,8 @@ class VoiceAudioEngine(
             if (speechStartMs > 0L && nowMs - speechStartMs >= MAX_UTTERANCE_MS) {
               val merged = mergeChunks(utteranceChunks)
               utteranceChunks.clear()
+              manualFallbackChunks.clear()
+              manualFallbackBytes = 0
               wasSpeaking = false
               speechStartMs = 0L
               silenceStartMs = 0L
@@ -259,6 +293,8 @@ class VoiceAudioEngine(
             } else if (nowMs - silenceStartMs >= SILENCE_END_MS) {
               val merged = mergeChunks(utteranceChunks)
               utteranceChunks.clear()
+              manualFallbackChunks.clear()
+              manualFallbackBytes = 0
               wasSpeaking = false
               speechStartMs = 0L
               silenceStartMs = 0L
@@ -267,18 +303,31 @@ class VoiceAudioEngine(
           }
         }
 
+        Log.i(
+          "SmartHomeMic",
+          "Stopped AudioRecord maxRms=${"%.5f".format(maxObservedRms)} vadChunks=${utteranceChunks.size} fallbackChunks=${manualFallbackChunks.size}",
+        )
         if (utteranceChunks.isNotEmpty()) {
           val merged = mergeChunks(utteranceChunks)
           utteranceChunks.clear()
           onUtteranceEnded(merged)
+        } else if (manualFallbackChunks.isNotEmpty()) {
+          val fbBytes = manualFallbackChunks.sumOf { it.size }
+          if (fbBytes >= 3200 && maxObservedRms >= 0.0012f) {
+            val merged = mergeChunks(manualFallbackChunks)
+            manualFallbackChunks.clear()
+            onUtteranceEnded(merged)
+          } else if (maxObservedRms < 0.0012f) {
+            onError("Micro chưa thu được tín hiệu âm thanh (RMS 0%). Hãy kiểm tra micro máy tính / quyền micro.")
+          }
+        } else {
+          onError("Chưa thu được dữ liệu micro. Hãy thử lại.")
         }
       } catch (e: Exception) {
         onError(e.message ?: "Lỗi thu âm micro.")
       } finally {
         recordingActive.set(false)
         try { recorder?.stop() } catch (_: Exception) {}
-        try { aec?.release() } catch (_: Exception) {}
-        try { ns?.release() } catch (_: Exception) {}
         try { agc?.release() } catch (_: Exception) {}
         try { recorder?.release() } catch (_: Exception) {}
       }

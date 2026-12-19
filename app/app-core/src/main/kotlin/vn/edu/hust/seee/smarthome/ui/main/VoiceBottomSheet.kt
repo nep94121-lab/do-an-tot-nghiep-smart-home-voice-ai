@@ -13,7 +13,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,14 +29,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +56,7 @@ import vn.edu.hust.seee.smarthome.theme.V1Ink
 import vn.edu.hust.seee.smarthome.theme.V1Line
 import vn.edu.hust.seee.smarthome.theme.V1Muted
 import vn.edu.hust.seee.smarthome.theme.V1Page
+import vn.edu.hust.seee.smarthome.ui.main.components.IsolatedCommandInputRow
 
 /**
  * M4: Voice Bottom Sheet connected to real 16kHz live AudioRecord stream,
@@ -78,9 +77,11 @@ fun VoiceBottomSheet(
   onStartLiveMic: () -> Unit = {},
   onStopLiveMic: () -> Unit = {},
   onSendTextFallback: (String) -> Unit = {},
+  voiceConversation: List<Pair<String, String>> = emptyList(),
+  ttsEnabled: Boolean = true,
+  onTtsToggle: (Boolean) -> Unit = {},
 ) {
   var elapsedSeconds by remember { mutableIntStateOf(0) }
-  var editablePhrase by remember(samplePhrase) { mutableStateOf(samplePhrase) }
 
   LaunchedEffect(isListeningMic) {
     if (isListeningMic) {
@@ -298,40 +299,86 @@ fun VoiceBottomSheet(
 
       Spacer(modifier = Modifier.height(8.dp))
 
+      IsolatedCommandInputRow(
+        onSend = { phrase -> onSendTextFallback(phrase) },
+        accentCyan = V1Accent,
+        cardBg = V1Page,
+        cardBorder = V1Line,
+        textPrimary = V1Ink,
+        textSecondary = V1Muted,
+        placeholder = samplePhrase.ifBlank { "VD: Bật đèn phòng khách." },
+      )
+
+      Spacer(modifier = Modifier.height(10.dp))
+
       Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(10.dp))
+          .background(V1Page)
+          .border(1.dp, V1Line, RoundedCornerShape(10.dp))
+          .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        OutlinedTextField(
-          value = editablePhrase,
-          onValueChange = { editablePhrase = it },
-          singleLine = true,
-          placeholder = { Text("VD: Bật đèn phòng khách.", fontSize = 13.sp) },
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = V1Ink,
-            unfocusedTextColor = V1Ink,
-            focusedContainerColor = V1Page,
-            unfocusedContainerColor = V1Page,
-            focusedBorderColor = V1Accent,
-            unfocusedBorderColor = V1Line,
-          ),
-          shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.weight(1f),
+        Text(
+          text = "Đọc phản hồi (Aoede)",
+          color = V1Ink,
+          fontSize = 13.sp,
+          fontWeight = FontWeight.Medium,
         )
-        Button(
-          onClick = {
-            val clean = editablePhrase.trim()
-            if (clean.isNotEmpty()) {
-              onSendTextFallback(clean)
-            }
-          },
-          colors = ButtonDefaults.buttonColors(containerColor = V1Accent),
-          shape = RoundedCornerShape(10.dp),
-          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-          modifier = Modifier.heightIn(min = 48.dp),
+        Switch(
+          checked = ttsEnabled,
+          onCheckedChange = onTtsToggle,
+          colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = V1Accent,
+            uncheckedThumbColor = V1Muted,
+            uncheckedTrackColor = V1Line,
+          ),
+        )
+      }
+
+      if (voiceConversation.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(V1Page)
+            .border(1.dp, V1Line, RoundedCornerShape(12.dp))
+            .padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Text("Gửi", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+          Text(
+            text = "Hội thoại gần đây",
+            color = V1Ink,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+          voiceConversation.take(6).forEach { (heard, reply) ->
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(V1Card)
+                .border(1.dp, V1Line, RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+              Text(
+                text = "Bạn: $heard",
+                color = V1Ink,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+              )
+              Text(
+                text = "Trợ lý: $reply",
+                color = V1Muted,
+                fontSize = 12.sp,
+              )
+            }
+          }
         }
       }
 

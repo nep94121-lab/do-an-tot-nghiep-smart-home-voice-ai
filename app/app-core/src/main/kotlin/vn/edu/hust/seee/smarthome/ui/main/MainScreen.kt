@@ -94,6 +94,7 @@ import vn.edu.hust.seee.smarthome.ui.main.models.CustomSceneItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CustomSceneStep
 import vn.edu.hust.seee.smarthome.ui.main.models.FamilyMemberEntry
 import vn.edu.hust.seee.smarthome.ui.main.models.GuestInviteItem
+import vn.edu.hust.seee.smarthome.ui.main.models.HardwareDevice
 import vn.edu.hust.seee.smarthome.ui.main.models.KnowledgeBaseEntry
 import vn.edu.hust.seee.smarthome.ui.main.models.OtpRequestResult
 import vn.edu.hust.seee.smarthome.ui.main.models.PendingAutomationConfirmation
@@ -101,7 +102,6 @@ import vn.edu.hust.seee.smarthome.ui.main.models.VoiceLatencyTelemetry
 import vn.edu.hust.seee.smarthome.ui.main.tabs.AccountScreenTab
 import vn.edu.hust.seee.smarthome.ui.main.tabs.DevicesScreenTab
 import vn.edu.hust.seee.smarthome.ui.main.tabs.HomeScreenTab
-import vn.edu.hust.seee.smarthome.ui.main.tabs.VoiceScreenTab
 
 @Composable
 fun MainScreen(
@@ -157,7 +157,7 @@ fun MainScreen(
   }
 
   val isAuthenticated = activeSessionToken.isNotBlank()
-  var currentTab by remember { mutableIntStateOf(if (isAuthenticated) 0 else 3) }
+  var currentTab by remember { mutableIntStateOf(if (isAuthenticated) 0 else 2) }
   var accountSubScreen by remember { mutableStateOf(if (isAuthenticated) "menu" else "auth") }
   var showVoiceSheet by remember { mutableStateOf(false) }
 
@@ -202,7 +202,6 @@ fun MainScreen(
   }
   var authStatusColor by remember { mutableStateOf(accentCyan) }
 
-  var voiceInput by remember { mutableStateOf("") }
   var lastSpokenText by remember { mutableStateOf("") }
   var hasVoiceCommandResult by remember { mutableStateOf(false) }
   var selectedRoomFilter by remember { mutableStateOf("Tất cả") }
@@ -295,6 +294,8 @@ fun MainScreen(
   var activeWebSocket by remember { mutableStateOf<WebSocket?>(null) }
   var wsConnected by remember { mutableStateOf(false) }
   var wsGeminiConnected by remember { mutableStateOf(false) }
+  var sentAnyWsMicChunk by remember { mutableStateOf(false) }
+  val wsEndSentForTurn = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
   var activeVoiceTurnStartMs by remember { mutableLongStateOf(0L) }
   var activeVoiceFirstAudioRecorded by remember { mutableStateOf(false) }
 
@@ -389,7 +390,7 @@ fun MainScreen(
     speakerReply = "Chưa có lệnh"
     authStatusColor = if (isError) accentRed else accentCyan
     authStatusMessage = statusMsg
-    currentTab = 3
+    currentTab = 2
     accountSubScreen = "auth"
     persistSessionPrefs("", 0, "Chưa đăng nhập", "", null, "", "")
   }
@@ -1387,8 +1388,8 @@ fun MainScreen(
     if (granted) micErrorState = false
   }
 
-  LaunchedEffect(currentTab, showVoiceSheet) {
-    if (currentTab == 2 || showVoiceSheet) {
+  LaunchedEffect(showVoiceSheet) {
+    if (showVoiceSheet) {
       val granted = ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.RECORD_AUDIO,
@@ -2446,7 +2447,6 @@ fun MainScreen(
     if (useDirectLanOffline) {
       lastSpokenText = cleanCmd
       hasVoiceCommandResult = true
-      if (!fromLiveMic) voiceInput = ""
       sendDirectBoardOfflineCommand(cleanCmd)
       return
     }
@@ -2455,7 +2455,6 @@ fun MainScreen(
       val rejReply = "Vui lòng đăng nhập trước khi điều khiển thiết bị."
       lastSpokenText = cleanCmd
       hasVoiceCommandResult = true
-      if (!fromLiveMic) voiceInput = ""
       speakerReply = rejReply
       speakOutLoud(rejReply)
       return
@@ -2464,7 +2463,6 @@ fun MainScreen(
     if (!fromLiveMic) {
       lastSpokenText = cleanCmd
       hasVoiceCommandResult = true
-      voiceInput = ""
       speakerReply = "Đang xử lý..."
     }
 
@@ -2483,7 +2481,7 @@ fun MainScreen(
     if (!isListeningMic && !voiceAudioEngine.isRecording()) return
     isListeningMic = false
     voiceAudioEngine.stopMicCapture()
-    if (wsConnected && wsGeminiConnected) {
+    if (wsConnected && wsGeminiConnected && sentAnyWsMicChunk && wsEndSentForTurn.compareAndSet(false, true)) {
       activeVoiceTurnStartMs = System.currentTimeMillis()
       activeVoiceFirstAudioRecorded = false
       activeWebSocket?.send(JSONObject().apply {
@@ -2512,6 +2510,8 @@ fun MainScreen(
 
     micErrorState = false
     isListeningMic = true
+    sentAnyWsMicChunk = false
+    wsEndSentForTurn.set(false)
     activeVoiceFirstAudioRecorded = false
 
     voiceAudioEngine.startMicCapture(
@@ -2537,17 +2537,26 @@ fun MainScreen(
             put("is_speech", isSpeech)
             put("barge_in", bargeIn)
           }.toString())
+          sentAnyWsMicChunk = true
+          wsEndSentForTurn.set(false)
         }
       },
       onUtteranceEnded = { capturedPcm ->
+        scope.launch(Dispatchers.Main) {
+          hasVoiceCommandResult = true
+          lastSpokenText = "Đang nhận dạng giọng nói..."
+          speakerReply = "Đang xử lý..."
+        }
         val ws = activeWebSocket
-        if (ws != null && wsConnected && wsGeminiConnected) {
-          activeVoiceTurnStartMs = System.currentTimeMillis()
-          activeVoiceFirstAudioRecorded = false
-          ws.send(JSONObject().apply {
-            put("type", "mic_speech_ended")
-          }.toString())
-        } else if (capturedPcm.size >= 3200) {
+        if (ws != null && wsConnected && wsGeminiConnected && sentAnyWsMicChunk) {
+          if (wsEndSentForTurn.compareAndSet(false, true)) {
+            activeVoiceTurnStartMs = System.currentTimeMillis()
+            activeVoiceFirstAudioRecorded = false
+            ws.send(JSONObject().apply {
+              put("type", "mic_speech_ended")
+            }.toString())
+          }
+        } else if (!wsEndSentForTurn.get() && capturedPcm.isNotEmpty()) {
           val b64 = Base64.encodeToString(capturedPcm, Base64.NO_WRAP)
           val payload = JSONObject().apply {
             put("pcm16k_b64", b64)
@@ -2557,7 +2566,7 @@ fun MainScreen(
             put("source", "android_mic_stream")
           }.toString()
           handleVoiceStreamPayload("Khẩu lệnh giọng nói", payload, isLiveMic = true)
-        } else {
+        } else if (!wsEndSentForTurn.get()) {
           scope.launch(Dispatchers.Main) {
             speakerReply = "Chưa nghe rõ lệnh, hãy nói lại gần micro."
           }
@@ -2566,11 +2575,103 @@ fun MainScreen(
       onError = { errMsg ->
         scope.launch(Dispatchers.Main) {
           isListeningMic = false
+          hasVoiceCommandResult = true
           micErrorState = true
           speakerReply = errMsg
+          showAutomationFeedback(errMsg, isError = true)
         }
       },
     )
+  }
+
+  fun handleDeviceOfflineTap(dev: HardwareDevice) {
+    val ls = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardHealth.lastSeenVi }
+    val msg = if (ls.isNotBlank()) {
+      "${dev.name} hiện đang mất kết nối (lần cuối: $ls), chưa thể điều khiển qua máy chủ."
+    } else {
+      "${dev.name} hiện đang mất kết nối, chưa thể điều khiển qua máy chủ."
+    }
+    showAutomationFeedback(msg, isError = true)
+  }
+
+  fun handleToggleDevice(dev: HardwareDevice, newValue: Boolean) {
+    val isLockedOffline = !boardHealth.online && (dev.serverId in offlineLockedDevices)
+    val devOnlineNow = boardHealth.online && (deviceBoardOnline[dev.serverId] != false) && serverSynced && isOnlineMode
+    if (!isAuthenticated) {
+      showAutomationFeedback("Vui lòng đăng nhập để điều khiển thiết bị.", isError = true)
+    } else if (!devOnlineNow || isLockedOffline) {
+      handleDeviceOfflineTap(dev)
+    } else if (dev.tier1Only && selectedTier != 1) {
+      val denyMsg = "Chỉ chủ nhà mới được điều khiển ${dev.name}."
+      speakerReply = denyMsg
+      speakOutLoud(denyMsg)
+      showAutomationFeedback(denyMsg, isError = true)
+    } else {
+      val intent = reconciler.beginToggleIntent(dev.serverId, newValue)
+      deviceStates[dev.serverId] = newValue
+      scope.launch(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+          put("device_id", dev.serverId)
+          put("action", intent.action)
+          put("target_state", intent.targetState)
+          put("client_id", intent.clientId)
+          put("client_seq", intent.clientSeq)
+          put("request_id", intent.requestId)
+          put("client_ts_ms", System.currentTimeMillis())
+          put("source", "android_app")
+        }.toString()
+        val res = httpClient.request("/api/device", "POST", payload)
+        withContext(Dispatchers.Main) {
+          if (res == null) {
+            val rollback = reconciler.onRestToggleResult(dev.serverId, intent.clientSeq, ok = false)
+            if (rollback != null) deviceStates[dev.serverId] = rollback
+            serverSynced = false
+            showAutomationFeedback("Không thể kết nối máy chủ.", isError = true)
+            return@withContext
+          }
+          val json = res.jsonOrNull()
+          if (json == null) {
+            val rollback = reconciler.onRestToggleResult(dev.serverId, intent.clientSeq, ok = false)
+            if (rollback != null) deviceStates[dev.serverId] = rollback
+            showAutomationFeedback("Phản hồi máy chủ không hợp lệ.", isError = true)
+            return@withContext
+          }
+          val serverSpeech = extractServerSpokenReply(json)
+          val serverPcmB64 = json.optString("pcm24k_b64", "")
+          val serverAudioVoice = json.optString("audio_voice", json.optString("voice_name", "Aoede"))
+          val isBoardOfflineResp = json.optBoolean("board_offline", false)
+          if (isBoardOfflineResp) {
+            boardHealth = boardHealth.copy(
+              online = false,
+              lastSeenVi = json.optString("last_seen_vi", boardHealth.lastSeenVi),
+            )
+          }
+          val ok = res.isSuccess && json.optBoolean("ok", true) && !json.optBoolean("rbac_blocked", false) && !isBoardOfflineResp
+          val rollback = reconciler.onRestToggleResult(
+            deviceId = dev.serverId,
+            sentSeq = intent.clientSeq,
+            ok = ok,
+            serverState = json.optString("state", "").ifBlank { null },
+            deviceVersion = json.optLong("device_version", 0L),
+            revisionSeq = json.optLong("revision_seq", 0L),
+          )
+          if (!ok) {
+            if (rollback != null) deviceStates[dev.serverId] = rollback
+            val rejSpeech = serverSpeech.ifBlank {
+              json.optString("error", "Không thể điều khiển thiết bị lúc này.")
+            }
+            speakerReply = rejSpeech
+            speakOutLoud(rejSpeech, serverPcmB64, serverAudioVoice)
+            showAutomationFeedback(rejSpeech, isError = true)
+          } else {
+            if (serverSpeech.isNotBlank()) speakerReply = serverSpeech
+            if (json.has("snapshot")) {
+              scope.launch { applyServerSnapshotJson(res.body) }
+            }
+          }
+        }
+      }
+    }
   }
 
   val visibleDevices = remember(isAuthenticated, selectedTier, allowedDeviceIds.toList()) {
@@ -2597,8 +2698,7 @@ fun MainScreen(
     !isAuthenticated && accountSubScreen == "settings" -> "Cài đặt máy chủ"
     !isAuthenticated -> "Đăng nhập"
     currentTab == 0 -> "Nhà của tôi"
-    currentTab == 1 -> "Thiết bị"
-    currentTab == 2 -> "Giọng nói"
+    currentTab == 1 -> "Tự động hóa"
     else -> when (accountSubScreen) {
       "auth" -> "Đăng nhập"
       "guest" -> "Mời khách"
@@ -2617,15 +2717,8 @@ fun MainScreen(
       "settings" -> "Cấu hình URL máy chủ"
       else -> "Email, mật khẩu, OTP hoặc quét mã QR"
     }
-    currentTab == 0 -> "Theo dõi trạng thái trong nhà"
-    currentTab == 1 -> "Điều khiển các thiết bị trong nhà"
-    currentTab == 2 -> if (!isOnlineMode || !boardHealth.online || !serverSynced) {
-      "Điều khiển cục bộ ngoại tuyến qua mạng LAN."
-    } else if (wsConnected && wsGeminiConnected) {
-      "Đang kết nối Gemini Live (16kHz PCM / Aoede 24kHz)"
-    } else {
-      "Nói trực tiếp để điều khiển thiết bị trong nhà."
-    }
+    currentTab == 0 -> "Điều khiển nhanh thiết bị và giọng nói"
+    currentTab == 1 -> "Hẹn giờ, liên kết, ngữ cảnh và khôi phục"
     else -> when (accountSubScreen) {
       "auth" -> "Email, mật khẩu và OTP bảo mật"
       "guest" -> "Chọn thời hạn và quyền truy cập"
@@ -2638,7 +2731,7 @@ fun MainScreen(
   }
 
   val showBackInTopBar = (!isAuthenticated && accountSubScreen != "auth") ||
-    (isAuthenticated && currentTab == 3 && accountSubScreen != "menu")
+    (isAuthenticated && currentTab == 2 && accountSubScreen != "menu")
 
   Box(modifier = modifier.fillMaxSize()) {
     Column(
@@ -2714,43 +2807,28 @@ fun MainScreen(
                 maxLines = 1,
               )
             }
-          } else if (currentTab != 2) {
+          } else {
             Row(
               modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
                 .background(cardBg)
                 .border(1.dp, cardBorder, RoundedCornerShape(999.dp))
                 .clickable {
-                  isOnlineMode = !isOnlineMode
-                  scope.launch(Dispatchers.IO) {
-                    httpClient.request(
-                      "/api/server_mode",
-                      "POST",
-                      JSONObject().apply { put("server_connected", isOnlineMode) }.toString(),
-                    )
-                  }
+                  scope.launch { syncServerState() }
                 }
                 .padding(horizontal = 10.dp, vertical = 6.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+              val isOnlineNow = serverSynced && isOnlineMode && boardHealth.online
               Box(
                 modifier = Modifier
                   .size(7.dp)
                   .clip(CircleShape)
-                  .background(
-                    when {
-                      serverSynced && isOnlineMode && boardHealth.online -> Color(0xFF15803D)
-                      else -> accentRed
-                    }
-                  ),
+                  .background(if (isOnlineNow) Color(0xFF15803D) else accentRed),
               )
               Text(
-                text = when {
-                  serverSynced && isOnlineMode && boardHealth.online ->
-                    if (wsConnected) "Trực tuyến (WS)" else "Đã kết nối"
-                  else -> "Mất kết nối"
-                },
+                text = if (isOnlineNow) "Trực tuyến" else "Mất kết nối",
                 color = textPrimary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
@@ -2779,7 +2857,7 @@ fun MainScreen(
           .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        val effectiveTab = if (!isAuthenticated) 3 else currentTab
+        val effectiveTab = if (!isAuthenticated) 2 else currentTab
         when (effectiveTab) {
           0 -> HomeScreenTab(
             temperature = temperature,
@@ -2789,33 +2867,51 @@ fun MainScreen(
             soundEventCount = soundEventCount,
             isAuthenticated = isAuthenticated,
             selectedTier = selectedTier,
-            visibleDevicesCount = visibleDevices.size,
-            visibleDeviceIds = visibleDevices.map { it.serverId }.toSet(),
+            devices = visibleDevices,
             deviceStates = deviceStates,
-            activeTimers = activeTimers,
+            selectedRoomFilter = selectedRoomFilter,
+            onSelectRoomFilter = { selectedRoomFilter = it },
+            onToggleDevice = { dev, v -> handleToggleDevice(dev, v) },
             accentCyan = accentCyan,
             cardBg = cardBg,
             cardBorder = cardBorder,
             bgDark = bgDark,
             textPrimary = textPrimary,
             textSecondary = textSecondary,
-            onOpenVoiceSheet = {
-              showVoiceSheet = true
-              startLiveMicRecognition()
-            },
-            onNavigateToDevices = { currentTab = 1 },
-            onNavigateToAuth = { currentTab = 3; accountSubScreen = "auth" },
-            onNavigateToQr = { currentTab = 3; accountSubScreen = "qr_scanner" },
-            clockSchedules = clockSchedules,
-            automationRules = automationRules,
-            customScenes = customScenes,
-            onRunScene = { runCustomScene(it) },
+            onOpenVoiceSheet = { showVoiceSheet = true },
+            onNavigateToAuth = { currentTab = 2; accountSubScreen = "auth" },
+            onNavigateToQr = { currentTab = 2; accountSubScreen = "qr_scanner" },
             boardOnline = boardHealth.online && serverSynced && isOnlineMode,
             boardLastSeenVi = boardHealth.lastSeenVi,
-            boardHealth = boardHealth,
+            deviceBoardOnline = deviceBoardOnline,
+            deviceLastSeenVi = deviceLastSeenVi,
+            offlineLockedDevices = offlineLockedDevices.toList(),
+            onDeviceOfflineTap = { handleDeviceOfflineTap(it) },
+            accentRed = accentRed,
             houseMode = houseMode,
             onSetHouseMode = { setHouseMode(it) },
-            compoundRules = compoundRules,
+            isListeningMic = isListeningMic,
+            micRmsLevel = micRmsLevel,
+            micErrorState = micErrorState,
+            echoGuardActive = echoGuardActive,
+            hasVoiceCommandResult = hasVoiceCommandResult,
+            lastSpokenText = lastSpokenText,
+            speakerReply = speakerReply,
+            ttsEnabled = ttsEnabled,
+            onTtsToggle = {
+              ttsEnabled = it
+              if (!it) voiceAudioEngine.stopPlaybackImmediately()
+            },
+            onMicButtonClick = {
+              if (isListeningMic) {
+                stopLiveMicRecognition()
+              } else {
+                startLiveMicRecognition()
+              }
+            },
+            onSendVoiceCommand = { executeVoiceCommand(it, fromLiveMic = false) },
+            pendingConfirmation = pendingConfirmation,
+            onConfirmPendingAutomation = { pId, conf -> confirmPendingAutomation(pId, conf) },
             guestExpiresAtEpochSec = guestSessionExpiresAtEpochSec,
             guestDurationLabel = guestSessionDurationLabel,
             guestName = guestSessionName,
@@ -2825,91 +2921,7 @@ fun MainScreen(
             deviceStates = deviceStates,
             selectedRoomFilter = selectedRoomFilter,
             onSelectRoomFilter = { selectedRoomFilter = it },
-            onToggleDevice = { dev, newValue ->
-              val isLockedOffline = !boardHealth.online && (dev.serverId in offlineLockedDevices)
-              val devOnlineNow = boardHealth.online && (deviceBoardOnline[dev.serverId] != false) && serverSynced && isOnlineMode
-              val devLastSeen = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardHealth.lastSeenVi }
-              if (!isAuthenticated) {
-                showAutomationFeedback("Vui lòng đăng nhập để điều khiển thiết bị.", isError = true)
-              } else if (!devOnlineNow || isLockedOffline) {
-                val offMsg = if (devLastSeen.isNotBlank()) {
-                  "${dev.name} hiện đang mất kết nối (lần cuối: $devLastSeen), chưa thể điều khiển qua máy chủ."
-                } else {
-                  "${dev.name} hiện đang mất kết nối, chưa thể điều khiển qua máy chủ."
-                }
-                showAutomationFeedback(offMsg, isError = true)
-              } else if (dev.tier1Only && selectedTier != 1) {
-                val denyMsg = "Chỉ chủ nhà mới được điều khiển ${dev.name}."
-                speakerReply = denyMsg
-                speakOutLoud(denyMsg)
-                showAutomationFeedback(denyMsg, isError = true)
-              } else {
-                val intent = reconciler.beginToggleIntent(dev.serverId, newValue)
-                deviceStates[dev.serverId] = newValue
-                scope.launch(Dispatchers.IO) {
-                  val payload = JSONObject().apply {
-                    put("device_id", dev.serverId)
-                    put("action", intent.action)
-                    put("target_state", intent.targetState)
-                    put("client_id", intent.clientId)
-                    put("client_seq", intent.clientSeq)
-                    put("request_id", intent.requestId)
-                    put("client_ts_ms", System.currentTimeMillis())
-                    put("source", "android_app")
-                  }.toString()
-                  val res = httpClient.request("/api/device", "POST", payload)
-                  withContext(Dispatchers.Main) {
-                    if (res == null) {
-                      val rollback = reconciler.onRestToggleResult(dev.serverId, intent.clientSeq, ok = false)
-                      if (rollback != null) deviceStates[dev.serverId] = rollback
-                      serverSynced = false
-                      showAutomationFeedback("Không thể kết nối máy chủ.", isError = true)
-                      return@withContext
-                    }
-                    val json = res.jsonOrNull()
-                    if (json == null) {
-                      val rollback = reconciler.onRestToggleResult(dev.serverId, intent.clientSeq, ok = false)
-                      if (rollback != null) deviceStates[dev.serverId] = rollback
-                      showAutomationFeedback("Phản hồi máy chủ không hợp lệ.", isError = true)
-                      return@withContext
-                    }
-                    val serverSpeech = extractServerSpokenReply(json)
-                    val serverPcmB64 = json.optString("pcm24k_b64", "")
-                    val serverAudioVoice = json.optString("audio_voice", json.optString("voice_name", "Aoede"))
-                    val isBoardOfflineResp = json.optBoolean("board_offline", false)
-                    if (isBoardOfflineResp) {
-                      boardHealth = boardHealth.copy(
-                        online = false,
-                        lastSeenVi = json.optString("last_seen_vi", boardHealth.lastSeenVi),
-                      )
-                    }
-                    val ok = res.isSuccess && json.optBoolean("ok", true) && !json.optBoolean("rbac_blocked", false) && !isBoardOfflineResp
-                    val rollback = reconciler.onRestToggleResult(
-                      deviceId = dev.serverId,
-                      sentSeq = intent.clientSeq,
-                      ok = ok,
-                      serverState = json.optString("state", "").ifBlank { null },
-                      deviceVersion = json.optLong("device_version", 0L),
-                      revisionSeq = json.optLong("revision_seq", 0L),
-                    )
-                    if (!ok) {
-                      if (rollback != null) deviceStates[dev.serverId] = rollback
-                      val rejSpeech = serverSpeech.ifBlank {
-                        json.optString("error", "Không thể điều khiển thiết bị lúc này.")
-                      }
-                      speakerReply = rejSpeech
-                      speakOutLoud(rejSpeech, serverPcmB64, serverAudioVoice)
-                      showAutomationFeedback(rejSpeech, isError = true)
-                    } else {
-                      if (serverSpeech.isNotBlank()) speakerReply = serverSpeech
-                      if (json.has("snapshot")) {
-                        scope.launch { applyServerSnapshotJson(res.body) }
-                      }
-                    }
-                  }
-                }
-              }
-            },
+            onToggleDevice = { dev, newValue -> handleToggleDevice(dev, newValue) },
             activeTimers = activeTimers,
             onCreateTimerShortcut = { createMobileScheduleTimer("living_room_light", "turn_on", 10) },
             accentCyan = accentCyan,
@@ -2957,63 +2969,13 @@ fun MainScreen(
             accentRed = accentRed,
             isAuthenticated = isAuthenticated,
             selectedTier = selectedTier,
-            onNavigateToAuth = { currentTab = 3; accountSubScreen = "auth" },
-            onNavigateToQr = { currentTab = 3; accountSubScreen = "qr_scanner" },
+            onNavigateToAuth = { currentTab = 2; accountSubScreen = "auth" },
+            onNavigateToQr = { currentTab = 2; accountSubScreen = "qr_scanner" },
             boardOnline = boardHealth.online && serverSynced && isOnlineMode,
             boardLastSeenVi = boardHealth.lastSeenVi,
             deviceBoardOnline = deviceBoardOnline,
             deviceLastSeenVi = deviceLastSeenVi,
-            onDeviceOfflineTap = { dev ->
-              val ls = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardHealth.lastSeenVi }
-              val msg = if (ls.isNotBlank()) {
-                "${dev.name} hiện đang mất kết nối (lần cuối: $ls), chưa thể điều khiển qua máy chủ."
-              } else {
-                "${dev.name} hiện đang mất kết nối, chưa thể điều khiển qua máy chủ."
-              }
-              showAutomationFeedback(msg, isError = true)
-            },
-          )
-          2 -> VoiceScreenTab(
-            selectedTier = selectedTier,
-            hasVoiceCommandResult = hasVoiceCommandResult,
-            lastSpokenText = lastSpokenText,
-            speakerReply = speakerReply,
-            voiceConversation = voiceConversation,
-            isListeningMic = isListeningMic,
-            micErrorState = micErrorState,
-            voiceInput = voiceInput,
-            onVoiceInputChange = { voiceInput = it },
-            ttsEnabled = ttsEnabled,
-            onTtsToggle = {
-              ttsEnabled = it
-              if (!it) voiceAudioEngine.stopPlaybackImmediately()
-            },
-            onMicButtonClick = {
-              if (isListeningMic) {
-                stopLiveMicRecognition()
-              } else {
-                startLiveMicRecognition()
-              }
-            },
-            onSendVoiceCommand = { executeVoiceCommand(it, fromLiveMic = false) },
-            onNavigateToAuth = { currentTab = 3; accountSubScreen = "auth" },
-            accentCyan = accentCyan,
-            cardBg = cardBg,
-            cardBorder = cardBorder,
-            bgDark = bgDark,
-            textPrimary = textPrimary,
-            textSecondary = textSecondary,
-            isOfflineLanMode = !isOnlineMode || !boardHealth.online || (isAuthenticated && !serverSynced),
-            boardLanHost = boardLanHost,
-            onBoardLanHostChange = { newHost ->
-              boardLanHost = newHost
-              offlinePrefs.edit().putString("board_lan_host", newHost.trim()).apply()
-            },
-            micRmsLevel = micRmsLevel,
-            echoGuardActive = echoGuardActive,
-            voiceTelemetry = voiceTelemetry,
-            pendingConfirmation = pendingConfirmation,
-            onConfirmPendingAutomation = { pId, conf -> confirmPendingAutomation(pId, conf) },
+            onDeviceOfflineTap = { handleDeviceOfflineTap(it) },
           )
           else -> AccountScreenTab(
             accountSubScreen = accountSubScreen,
@@ -3178,9 +3140,8 @@ fun MainScreen(
           horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           BottomTabItem("Nhà", "home", currentTab == 0, accentCyan, { currentTab = 0 }, Modifier.weight(1f))
-          BottomTabItem("Thiết bị", "grid", currentTab == 1, accentCyan, { currentTab = 1 }, Modifier.weight(1f))
-          BottomTabItem("Giọng nói", "mic", currentTab == 2, accentCyan, { currentTab = 2 }, Modifier.weight(1f))
-          BottomTabItem("Tài khoản", "user", currentTab == 3, accentCyan, { currentTab = 3; accountSubScreen = "menu" }, Modifier.weight(1f))
+          BottomTabItem("Tự động", "grid", currentTab == 1, accentCyan, { currentTab = 1 }, Modifier.weight(1f))
+          BottomTabItem("Tài khoản", "user", currentTab == 2, accentCyan, { currentTab = 2; accountSubScreen = "menu" }, Modifier.weight(1f))
         }
       }
     }
@@ -3232,6 +3193,12 @@ fun MainScreen(
         onDismiss = {
           showVoiceSheet = false
           stopLiveMicRecognition()
+        },
+        voiceConversation = voiceConversation,
+        ttsEnabled = ttsEnabled,
+        onTtsToggle = {
+          ttsEnabled = it
+          if (!it) voiceAudioEngine.stopPlaybackImmediately()
         },
       )
     }
