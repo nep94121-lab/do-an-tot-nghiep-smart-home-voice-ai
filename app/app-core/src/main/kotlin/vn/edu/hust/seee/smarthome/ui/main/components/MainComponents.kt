@@ -419,7 +419,7 @@ fun HouseModeCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        if (showConfigButton) {
+        if (showConfigButton && normMode == "AWAY") {
           Text(
             text = "Cấu hình",
             color = accentCyan,

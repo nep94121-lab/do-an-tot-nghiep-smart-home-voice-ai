@@ -431,7 +431,7 @@ fun HomeScreenTab(
       textSecondary = textSecondary,
       onSetHouseMode = onSetHouseMode,
       awayPolicy = awayPolicy,
-      showConfigButton = (selectedTier == 1),
+      showConfigButton = (selectedTier == 1 && houseMode.equals("AWAY", ignoreCase = true)),
       onOpenAwayConfig = { showAwayConfigDialog = true },
       isGuestLockedByAway = isGuestLockedByAway,
     )
@@ -650,7 +650,13 @@ fun HomeScreenTab(
       }
     }
 
-    if (showAwayConfigDialog) {
+    LaunchedEffect(houseMode) {
+      if (!houseMode.equals("AWAY", ignoreCase = true) && showAwayConfigDialog) {
+        showAwayConfigDialog = false
+      }
+    }
+
+    if (showAwayConfigDialog && houseMode.equals("AWAY", ignoreCase = true)) {
       AwayPolicyConfigDialog(
         currentPolicy = awayPolicy,
         devices = devices,
