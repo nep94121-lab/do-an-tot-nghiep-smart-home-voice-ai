@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,12 +40,14 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import vn.edu.hust.seee.smarthome.ui.main.LineIcon
+import vn.edu.hust.seee.smarthome.ui.main.components.AwayPolicyConfigDialog
 import vn.edu.hust.seee.smarthome.ui.main.components.DeviceRowCard
 import vn.edu.hust.seee.smarthome.ui.main.components.HouseModeCard
 import vn.edu.hust.seee.smarthome.ui.main.components.IsolatedCommandInputRow
 import vn.edu.hust.seee.smarthome.ui.main.components.PendingConfirmationBanner
 import vn.edu.hust.seee.smarthome.ui.main.components.TierChip
 import vn.edu.hust.seee.smarthome.ui.main.components.formatRemainingTtlVi
+import vn.edu.hust.seee.smarthome.ui.main.models.AwayPolicyConfig
 import vn.edu.hust.seee.smarthome.ui.main.models.HardwareDevice
 import vn.edu.hust.seee.smarthome.ui.main.models.PendingAutomationConfirmation
 
@@ -97,7 +100,11 @@ fun HomeScreenTab(
   guestExpiresAtEpochSec: Double? = null,
   guestDurationLabel: String = "",
   guestName: String = "",
+  awayPolicy: AwayPolicyConfig = AwayPolicyConfig(),
+  onSaveAwayPolicy: (AwayPolicyConfig) -> Unit = {},
 ) {
+  var showAwayConfigDialog by remember { mutableStateOf(false) }
+  val isGuestLockedByAway = selectedTier == 3 && houseMode.equals("AWAY", true) && awayPolicy.lockGuestTier3
   var nowEpochSec by remember { mutableDoubleStateOf(System.currentTimeMillis() / 1000.0) }
   LaunchedEffect(isAuthenticated, selectedTier, guestExpiresAtEpochSec) {
     if (isAuthenticated && selectedTier == 3 && guestExpiresAtEpochSec != null && guestExpiresAtEpochSec > 0.0) {
@@ -423,6 +430,10 @@ fun HomeScreenTab(
       textPrimary = textPrimary,
       textSecondary = textSecondary,
       onSetHouseMode = onSetHouseMode,
+      awayPolicy = awayPolicy,
+      showConfigButton = (selectedTier == 1),
+      onOpenAwayConfig = { showAwayConfigDialog = true },
+      isGuestLockedByAway = isGuestLockedByAway,
     )
 
     // Khối 3: Card "Thiết bị"
@@ -512,7 +523,12 @@ fun HomeScreenTab(
         val isOn = deviceStates[dev.serverId] == true
         val lockedOffline = !boardOnline && (dev.serverId in offlineLockedDevices)
         val devOnline = boardOnline && (deviceBoardOnline[dev.serverId] != false) && !lockedOffline
-        val devLastSeen = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
+        val effectiveOnline = devOnline && !isGuestLockedByAway
+        val devLastSeen = if (isGuestLockedByAway && devOnline) {
+          "Khóa khi Vắng nhà"
+        } else {
+          deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
+        }
         DeviceRowCard(
           dev = dev,
           isOn = isOn,
@@ -521,7 +537,7 @@ fun HomeScreenTab(
           textPrimary = textPrimary,
           textSecondary = textSecondary,
           onToggle = { newValue -> onToggleDevice(dev, newValue) },
-          boardOnline = devOnline,
+          boardOnline = effectiveOnline,
           lastSeenVi = devLastSeen,
           onOfflineTap = { onDeviceOfflineTap(dev) },
         )
@@ -632,6 +648,23 @@ fun HomeScreenTab(
           Text(text = "D5 · $soundEventCount sự kiện", color = textSecondary, fontSize = 11.sp)
         }
       }
+    }
+
+    if (showAwayConfigDialog) {
+      AwayPolicyConfigDialog(
+        currentPolicy = awayPolicy,
+        devices = devices,
+        accentCyan = accentCyan,
+        cardBg = cardBg,
+        cardBorder = cardBorder,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        onDismiss = { showAwayConfigDialog = false },
+        onSave = { next ->
+          showAwayConfigDialog = false
+          onSaveAwayPolicy(next)
+        },
+      )
     }
   }
 }

@@ -114,6 +114,59 @@ from backend.voice_config import (
 )
 
 
+DEFAULT_AWAY_POLICY: dict[str, Any] = {
+    "lock_guest_tier3": True,
+    "auto_close_devices": [
+        "main_door",
+        "living_room_light",
+        "bedroom_light",
+        "speaker_amp",
+    ],
+}
+
+VALID_AWAY_DEVICE_IDS: tuple[str, ...] = (
+    "main_door",
+    "living_room_light",
+    "bedroom_light",
+    "speaker_amp",
+    "garden_pump",
+    "alarm_siren",
+)
+
+
+def normalize_away_policy(raw: Any) -> dict[str, Any]:
+    """Chuẩn hóa cấu hình chế độ Vắng nhà (away_policy), giữ list rỗng tường minh."""
+    if not isinstance(raw, dict) or not raw:
+        return {
+            "lock_guest_tier3": bool(DEFAULT_AWAY_POLICY["lock_guest_tier3"]),
+            "auto_close_devices": list(DEFAULT_AWAY_POLICY["auto_close_devices"]),
+        }
+    lock_raw = raw.get("lock_guest_tier3")
+    if lock_raw is None:
+        lock_guest = bool(DEFAULT_AWAY_POLICY["lock_guest_tier3"])
+    elif isinstance(lock_raw, str):
+        lock_guest = lock_raw.strip().lower() not in ("false", "0", "no", "off", "")
+    else:
+        lock_guest = bool(lock_raw)
+
+    if "auto_close_devices" in raw and isinstance(raw.get("auto_close_devices"), (list, tuple, set)):
+        valid_set = set(VALID_AWAY_DEVICE_IDS)
+        dedup: list[str] = []
+        seen: set[str] = set()
+        for item in raw.get("auto_close_devices") or []:
+            did = str(item or "").strip()
+            if did in valid_set and did not in seen:
+                seen.add(did)
+                dedup.append(did)
+        auto_close = dedup
+    else:
+        auto_close = list(DEFAULT_AWAY_POLICY["auto_close_devices"])
+    return {
+        "lock_guest_tier3": lock_guest,
+        "auto_close_devices": auto_close,
+    }
+
+
 class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin):
     """Lõi điều hành trung tâm Smart Home: tích hợp 3 Mixin (Voice RBAC, Bể 1 Timers, Bể 2 Rules) và Actuation MQTT."""
 
@@ -157,6 +210,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
         self.server_connected: bool = True
         self.pump_manual_override_off: bool = False
         self.house_mode: str = "HOME"
+        self.away_policy: dict[str, Any] = normalize_away_policy(None)
         self._compound_eval_depth: int = 0
         self._explicit_test_user_set: bool = False
         self.board_health: BoardHealthTracker = BoardHealthTracker(node_id="esp8266_node_01")
@@ -223,6 +277,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
         object.__setattr__(view, "server_connected", root.server_connected)
         object.__setattr__(view, "pump_manual_override_off", root.pump_manual_override_off)
         object.__setattr__(view, "house_mode", getattr(root, "house_mode", "HOME"))
+        object.__setattr__(view, "away_policy", normalize_away_policy(getattr(root, "away_policy", None)))
         object.__setattr__(view, "_compound_eval_depth", 0)
         object.__setattr__(view, "board_health", root.board_health)
         object.__setattr__(view, "mqtt_bridge", root.mqtt_bridge)
@@ -572,6 +627,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             "server_connected": bool(self.server_connected),
             "pump_manual_override_off": bool(getattr(self, "pump_manual_override_off", False)),
             "house_mode": str(getattr(self, "house_mode", "HOME") or "HOME"),
+            "away_policy": normalize_away_policy(getattr(self, "away_policy", None)),
             "devices": {
                 k: {
                     "id": str(v.get("id", k)),
@@ -611,6 +667,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             root.server_connected = self.server_connected
             root.pump_manual_override_off = getattr(self, "pump_manual_override_off", False)
             root.house_mode = getattr(self, "house_mode", getattr(root, "house_mode", "HOME"))
+            root.away_policy = normalize_away_policy(getattr(self, "away_policy", getattr(root, "away_policy", None)))
             saved = root.persist_to_shared_store()
             self._last_synced_seq = root._last_synced_seq
             self._last_synced_ts_ns = root._last_synced_ts_ns
@@ -666,6 +723,8 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 hm_val = str(shared.get("house_mode") or "HOME").strip().upper()
                 if hm_val in ("HOME", "AWAY"):
                     self.house_mode = hm_val
+            if "away_policy" in shared and not dirty:
+                self.away_policy = normalize_away_policy(shared.get("away_policy"))
 
             remote_rev = int(shared.get("revision_seq", 0) or 0)
             local_rev = int(self._last_synced_seq or 0)
@@ -820,6 +879,7 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             self.server_connected = root.server_connected
             self.pump_manual_override_off = getattr(root, "pump_manual_override_off", False)
             self.house_mode = getattr(root, "house_mode", "HOME")
+            self.away_policy = normalize_away_policy(getattr(root, "away_policy", None))
             self._last_synced_seq = root._last_synced_seq
             self._last_synced_ts_ns = root._last_synced_ts_ns
             return ok
@@ -866,12 +926,14 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 self.server_connected = root.server_connected
                 self.pump_manual_override_off = getattr(root, "pump_manual_override_off", False)
                 self.house_mode = getattr(root, "house_mode", "HOME")
+                self.away_policy = normalize_away_policy(getattr(root, "away_policy", None))
                 try:
                     yield
                 finally:
                     root.server_connected = self.server_connected
                     root.pump_manual_override_off = getattr(self, "pump_manual_override_off", False)
                     root.house_mode = getattr(self, "house_mode", getattr(root, "house_mode", "HOME"))
+                    root.away_policy = normalize_away_policy(getattr(self, "away_policy", getattr(root, "away_policy", None)))
             return
         is_outer = (self._mutation_depth == 0)
         if is_outer:
@@ -1245,6 +1307,16 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             })
 
         actor_role = ROLE_MAP.get(tier, "UNKNOWN")
+        root_eng = getattr(self, "_root_engine", self)
+        cur_hm = str(getattr(root_eng, "house_mode", getattr(self, "house_mode", "HOME")) or "HOME").strip().upper()
+        cur_ap = normalize_away_policy(getattr(root_eng, "away_policy", getattr(self, "away_policy", None)))
+        if tier == 3 and cur_hm == "AWAY" and bool(cur_ap.get("lock_guest_tier3", True)):
+            return PermissionCheckResult({
+                "allowed": False,
+                "reason": "Ngôi nhà đang ở chế độ Vắng nhà, quyền điều khiển của Khách (Tầng 3) tạm thời bị khóa.",
+                "tier": tier,
+                "role": actor_role,
+            })
 
         if actor_user_id is not None:
             uid_lookup = str(actor_user_id).strip()
@@ -1412,6 +1484,8 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 if root is not self:
                     self.server_connected = root.server_connected
                     self.pump_manual_override_off = getattr(root, "pump_manual_override_off", False)
+                    self.house_mode = getattr(root, "house_mode", "HOME")
+                    self.away_policy = normalize_away_policy(getattr(root, "away_policy", None))
                     self._last_synced_seq = root._last_synced_seq
                     self._last_synced_ts_ns = root._last_synced_ts_ns
 
@@ -1442,6 +1516,8 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 if root is not self:
                     root.server_connected = self.server_connected
                     root.pump_manual_override_off = getattr(self, "pump_manual_override_off", False)
+                    root.house_mode = getattr(self, "house_mode", getattr(root, "house_mode", "HOME"))
+                    root.away_policy = normalize_away_policy(getattr(self, "away_policy", getattr(root, "away_policy", None)))
                     if getattr(self, "_state_dirty_in_tx", False):
                         root._state_dirty_in_tx = True
                         self._state_dirty_in_tx = False
@@ -1544,10 +1620,14 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 if root is not self:
                     self.server_connected = root.server_connected
                     self.pump_manual_override_off = getattr(root, "pump_manual_override_off", False)
+                    self.house_mode = getattr(root, "house_mode", "HOME")
+                    self.away_policy = normalize_away_policy(getattr(root, "away_policy", None))
                 res = mutate_fn(root)
                 if root is not self:
                     self.server_connected = root.server_connected
                     self.pump_manual_override_off = getattr(root, "pump_manual_override_off", False)
+                    self.house_mode = getattr(root, "house_mode", "HOME")
+                    self.away_policy = normalize_away_policy(getattr(root, "away_policy", None))
                 root.persist_to_shared_store()
                 if root is not self:
                     self._last_synced_seq = root._last_synced_seq
@@ -1565,6 +1645,8 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
                 if root is not self:
                     self.server_connected = root.server_connected
                     self.pump_manual_override_off = getattr(root, "pump_manual_override_off", False)
+                    self.house_mode = getattr(root, "house_mode", "HOME")
+                    self.away_policy = normalize_away_policy(getattr(root, "away_policy", None))
                 payload = root._build_shared_state_payload()
                 try:
                     ok_cas, committed = backend.compare_and_swap(
@@ -2704,6 +2786,88 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             "exact_spoken_reply": spoken,
         }
 
+    async def update_away_policy(
+        self,
+        *,
+        lock_guest_tier3: bool | None = None,
+        auto_close_devices: list[str] | None = None,
+        add_devices: list[str] | None = None,
+        remove_devices: list[str] | None = None,
+        actor_name: str = "",
+        actor_tier: int = 1,
+    ) -> dict[str, Any]:
+        """Cập nhật cấu hình chế độ Vắng nhà (away_policy), lưu bền vững và phát sự kiện."""
+        root = getattr(self, "_root_engine", self)
+        cur = normalize_away_policy(getattr(root, "away_policy", getattr(self, "away_policy", None)))
+        next_lock = bool(cur["lock_guest_tier3"]) if lock_guest_tier3 is None else bool(lock_guest_tier3)
+        valid_set = set(VALID_AWAY_DEVICE_IDS)
+        if auto_close_devices is not None:
+            next_devs: list[str] = []
+            seen: set[str] = set()
+            for item in auto_close_devices:
+                did = str(item or "").strip()
+                if did in valid_set and did not in seen:
+                    seen.add(did)
+                    next_devs.append(did)
+        else:
+            next_devs = list(cur["auto_close_devices"])
+
+        if add_devices:
+            for item in add_devices:
+                did = str(item or "").strip()
+                if did in valid_set and did not in next_devs:
+                    next_devs.append(did)
+        if remove_devices:
+            rem_set = {str(item or "").strip() for item in remove_devices}
+            next_devs = [d for d in next_devs if d not in rem_set]
+
+        updated = normalize_away_policy({
+            "lock_guest_tier3": next_lock,
+            "auto_close_devices": next_devs,
+        })
+        root.away_policy = updated
+        self.away_policy = updated
+        self.persist_to_shared_store()
+
+        from backend.auth.tier_permissions import DEVICE_LABELS_VI
+
+        parts: list[str] = []
+        if lock_guest_tier3 is not None:
+            parts.append(
+                "khóa quyền Khách (Cấp 3)" if updated["lock_guest_tier3"] else "mở quyền Khách (Cấp 3)"
+            )
+        if updated["auto_close_devices"]:
+            names_vi = ", ".join(DEVICE_LABELS_VI.get(d, d) for d in updated["auto_close_devices"])
+            parts.append(f"tự đóng/tắt: {names_vi}")
+        else:
+            parts.append("không tự đóng/tắt thiết bị nào")
+        if lock_guest_tier3 is None:
+            lock_txt = "khóa quyền Khách (Cấp 3)" if updated["lock_guest_tier3"] else "mở quyền Khách (Cấp 3)"
+            spoken = f"Đã cập nhật chế độ Vắng nhà: {'; '.join(parts)}; {lock_txt}."
+        else:
+            spoken = f"Đã cập nhật chế độ Vắng nhà: {'; '.join(parts)}."
+
+        append_audit_log(
+            "AUTOMATION",
+            "away_policy_updated",
+            f"Cập nhật cấu hình Vắng nhà: lock_guest_tier3={updated['lock_guest_tier3']}, auto_close_devices={updated['auto_close_devices']}",
+            user_name=actor_name or self.get_current_user_name(),
+            tier=int(actor_tier or self.current_tier),
+            details={"away_policy": updated},
+        )
+        await self.emit({
+            "type": "away_policy_updated",
+            "away_policy": updated,
+            "message": spoken,
+        })
+        await self.emit({"type": "state_snapshot", "snapshot": self.get_snapshot(sync=False)})
+        return {
+            "ok": True,
+            "away_policy": updated,
+            "reply": spoken,
+            "exact_spoken_reply": spoken,
+        }
+
     async def set_house_mode(
         self,
         mode: str,
@@ -2718,9 +2882,38 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             return {"ok": False, "error": "Chế độ nhà chỉ hỗ trợ HOME hoặc AWAY."}
         root = getattr(self, "_root_engine", self)
         old_mode = str(getattr(root, "house_mode", "HOME") or "HOME").upper()
+        ap = normalize_away_policy(getattr(root, "away_policy", getattr(self, "away_policy", None)))
         root.house_mode = norm_mode
+        root.away_policy = ap
         self.house_mode = norm_mode
+        self.away_policy = ap
         self.persist_to_shared_store()
+
+        closed_ids: list[str] = []
+        closed_names: list[str] = []
+        if norm_mode == "AWAY":
+            from backend.auth.tier_permissions import DEVICE_LABELS_VI
+
+            for dev_id in ap["auto_close_devices"]:
+                act = "close" if dev_id == "main_door" else "turn_off"
+                res_dev = await self.execute_device_action(
+                    dev_id,
+                    act,
+                    source="away_mode_policy",
+                    bypass_rbac=True,
+                    trigger_chains=False,
+                    request_tier=1,
+                    request_user_name=actor_name or "Hệ thống Vắng nhà",
+                    request_role="ADMIN",
+                )
+                if isinstance(res_dev, dict) and res_dev.get("ok"):
+                    closed_ids.append(dev_id)
+                    dev_label = str(
+                        (self.devices.get(dev_id) or {}).get("name")
+                        or DEVICE_LABELS_VI.get(dev_id, dev_id)
+                    )
+                    closed_names.append(dev_label)
+
         triggered: list[dict[str, Any]] = []
         try:
             from backend.automation_engine import evaluate_compound_rules
@@ -2729,20 +2922,42 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
         except Exception:
             triggered = []
         mode_vi = "Vắng nhà" if norm_mode == "AWAY" else "Ở nhà"
-        spoken = f"Đã chuyển sang chế độ {mode_vi}."
+        if norm_mode == "AWAY":
+            detail_parts: list[str] = []
+            if closed_names:
+                detail_parts.append(f"đã đóng/tắt {', '.join(closed_names)}")
+            if ap["lock_guest_tier3"]:
+                detail_parts.append("đã khóa quyền điều khiển Khách (Cấp 3)")
+            if detail_parts:
+                spoken = f"Đã chuyển sang chế độ Vắng nhà: {'; '.join(detail_parts)}."
+            else:
+                spoken = "Đã chuyển sang chế độ Vắng nhà."
+        else:
+            if ap["lock_guest_tier3"]:
+                spoken = "Đã chuyển sang chế độ Ở nhà; đã mở lại quyền điều khiển Khách (Cấp 3)."
+            else:
+                spoken = "Đã chuyển sang chế độ Ở nhà."
         append_audit_log(
             "AUTOMATION",
             "house_mode_changed",
             f"Đổi chế độ nhà {old_mode} -> {norm_mode} ({mode_vi})",
             user_name=actor_name or self.get_current_user_name(),
             tier=int(actor_tier or self.current_tier),
-            details={"old_mode": old_mode, "house_mode": norm_mode, "source": source},
+            details={
+                "old_mode": old_mode,
+                "house_mode": norm_mode,
+                "source": source,
+                "away_policy": ap,
+                "closed_devices": closed_ids,
+            },
         )
         await self.emit(
             {
                 "type": "house_mode_changed",
                 "old_mode": old_mode,
                 "house_mode": norm_mode,
+                "away_policy": ap,
+                "closed_devices": closed_ids,
                 "message": spoken,
                 "source": source,
             }
@@ -2752,6 +2967,8 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
             "ok": True,
             "house_mode": norm_mode,
             "mode_vi": mode_vi,
+            "away_policy": ap,
+            "closed_devices": closed_ids,
             "triggered_actions": triggered,
             "reply": spoken,
             "exact_spoken_reply": spoken,

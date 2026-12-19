@@ -497,6 +497,9 @@ class EngineRulesMixin:
             "automation_rules": db_rules,
             "compound_rules": db_compound_rules,
             "house_mode": str(getattr(getattr(self, "_root_engine", self), "house_mode", "HOME") or "HOME"),
+            "away_policy": __import__("backend.rule_engine", fromlist=["normalize_away_policy"]).normalize_away_policy(
+                getattr(getattr(self, "_root_engine", self), "away_policy", None)
+            ),
             "custom_commands": db_scenes,
             "scenes": db_scenes,
             "sensors": self.read_all_sensors() if hasattr(self, "read_all_sensors") else {},

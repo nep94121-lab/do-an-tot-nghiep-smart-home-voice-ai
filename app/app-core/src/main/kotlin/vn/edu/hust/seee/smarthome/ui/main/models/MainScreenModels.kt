@@ -259,6 +259,16 @@ data class CapturedVoiceSample(
   val pcm16kBase64: String,
 )
 
+data class AwayPolicyConfig(
+  val lockGuestTier3: Boolean = true,
+  val autoCloseDevices: List<String> = listOf(
+    "main_door",
+    "living_room_light",
+    "bedroom_light",
+    "speaker_amp",
+  ),
+)
+
 data class BoardHealthState(
   val nodeId: String = "esp8266_node_01",
   val online: Boolean = true,

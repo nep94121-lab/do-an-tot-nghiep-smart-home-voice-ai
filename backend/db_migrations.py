@@ -155,6 +155,8 @@ CREATE TABLE IF NOT EXISTS system_state_meta (
     dht11_json TEXT NOT NULL DEFAULT '{}',
     soil_moisture_json TEXT NOT NULL DEFAULT '{}',
     sound_json TEXT NOT NULL DEFAULT '{}',
+    house_mode TEXT NOT NULL DEFAULT 'HOME',
+    away_policy_json TEXT NOT NULL DEFAULT '{}',
     updated_at REAL NOT NULL DEFAULT 0
 );
 
@@ -988,6 +990,8 @@ def apply_schema_migrations(conn: sqlite3.Connection) -> int:
     _ensure_column(conn, "devices", "room", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "devices", "device_type", "TEXT NOT NULL DEFAULT 'switch'")
     _ensure_column(conn, "system_state_meta", "sound_json", "TEXT NOT NULL DEFAULT '{}'")
+    _ensure_column(conn, "system_state_meta", "house_mode", "TEXT NOT NULL DEFAULT 'HOME'")
+    _ensure_column(conn, "system_state_meta", "away_policy_json", "TEXT NOT NULL DEFAULT '{}'")
     _ensure_column(conn, "schedules", "weekdays", "TEXT NOT NULL DEFAULT ''")
     conn.executescript(
         """

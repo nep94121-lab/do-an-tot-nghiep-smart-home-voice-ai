@@ -912,7 +912,7 @@ class SqliteStateBackend:
         meta = conn.execute(
             """
             SELECT revision_seq, revision_ts_ns, server_connected, pump_manual_override_off,
-                   dht11_json, soil_moisture_json, sound_json, updated_at
+                   dht11_json, soil_moisture_json, sound_json, house_mode, away_policy_json, updated_at
             FROM system_state_meta WHERE id = 1
             """
         ).fetchone()
@@ -987,6 +987,14 @@ class SqliteStateBackend:
                 out["sound_telemetry"] = snd
         except Exception:
             pass
+        hm_raw = str(meta["house_mode"] or "HOME").strip().upper()
+        out["house_mode"] = hm_raw if hm_raw in ("HOME", "AWAY") else "HOME"
+        try:
+            ap = json.loads(str(meta["away_policy_json"] or "{}"))
+            if isinstance(ap, dict) and ap:
+                out["away_policy"] = ap
+        except Exception:
+            pass
         return out
 
     def _write_snapshot_in_tx(self, conn: Any, snap: dict[str, Any]) -> None:
@@ -998,12 +1006,18 @@ class SqliteStateBackend:
         dht_obj = snap.get("dht11_telemetry") or {}
         soil_obj = snap.get("soil_moisture_telemetry") or {}
         sound_obj = snap.get("sound_telemetry") or {}
+        hm_val = str(snap.get("house_mode") or "HOME").strip().upper()
+        if hm_val not in ("HOME", "AWAY"):
+            hm_val = "HOME"
+        ap_obj = snap.get("away_policy")
+        ap_json = json.dumps(ap_obj, ensure_ascii=False) if isinstance(ap_obj, dict) else "{}"
         conn.execute(
             """
             INSERT INTO system_state_meta (
                 id, revision_seq, revision_ts_ns, server_connected, pump_manual_override_off,
-                dht_temp_c, dht_hum_pct, soil_moisture_pct, dht11_json, soil_moisture_json, sound_json, updated_at
-            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                dht_temp_c, dht_hum_pct, soil_moisture_pct, dht11_json, soil_moisture_json, sound_json,
+                house_mode, away_policy_json, updated_at
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 revision_seq = excluded.revision_seq,
                 revision_ts_ns = excluded.revision_ts_ns,
@@ -1015,6 +1029,8 @@ class SqliteStateBackend:
                 dht11_json = excluded.dht11_json,
                 soil_moisture_json = excluded.soil_moisture_json,
                 sound_json = excluded.sound_json,
+                house_mode = excluded.house_mode,
+                away_policy_json = excluded.away_policy_json,
                 updated_at = excluded.updated_at
             """,
             (
@@ -1028,6 +1044,8 @@ class SqliteStateBackend:
                 json.dumps(dht_obj, ensure_ascii=False) if isinstance(dht_obj, dict) else "{}",
                 json.dumps(soil_obj, ensure_ascii=False) if isinstance(soil_obj, dict) else "{}",
                 json.dumps(sound_obj, ensure_ascii=False) if isinstance(sound_obj, dict) else "{}",
+                hm_val,
+                ap_json,
                 now,
             ),
         )
@@ -1309,6 +1327,16 @@ def build_default_shared_state_payload() -> dict[str, Any]:
         "revision_ts_ns": 0,
         "server_connected": True,
         "pump_manual_override_off": False,
+        "house_mode": "HOME",
+        "away_policy": {
+            "lock_guest_tier3": True,
+            "auto_close_devices": [
+                "main_door",
+                "living_room_light",
+                "bedroom_light",
+                "speaker_amp",
+            ],
+        },
         "devices": {
             k: dict(v, updated_at=now) for k, v in DEFAULT_DEVICES.items()
         },

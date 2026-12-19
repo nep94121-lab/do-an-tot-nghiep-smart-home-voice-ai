@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -28,6 +31,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +54,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import vn.edu.hust.seee.smarthome.ui.main.LineIcon
+import vn.edu.hust.seee.smarthome.ui.main.models.AwayPolicyConfig
 import vn.edu.hust.seee.smarthome.ui.main.models.HardwareDevice
 import vn.edu.hust.seee.smarthome.ui.main.models.PendingAutomationConfirmation
 
@@ -373,8 +378,20 @@ fun HouseModeCard(
   textSecondary: Color,
   onSetHouseMode: (String) -> Unit,
   modifier: Modifier = Modifier,
+  awayPolicy: AwayPolicyConfig = AwayPolicyConfig(),
+  showConfigButton: Boolean = false,
+  onOpenAwayConfig: () -> Unit = {},
+  isGuestLockedByAway: Boolean = false,
 ) {
   val normMode = houseMode.trim().uppercase().let { if (it == "AWAY") "AWAY" else "HOME" }
+  val awaySummaryText = remember(normMode, awayPolicy) {
+    if (normMode == "AWAY") {
+      val guestClause = if (awayPolicy.lockGuestTier3) " · Khóa Khách Cấp 3" else " · Cho phép Khách Cấp 3"
+      "Tự đóng/tắt ${awayPolicy.autoCloseDevices.size} thiết bị$guestClause"
+    } else {
+      "Ở nhà: giữ sinh hoạt bình thường, tạm tắt luật đi vắng."
+    }
+  }
   Column(
     modifier = modifier
       .fillMaxWidth()
@@ -394,27 +411,61 @@ fun HouseModeCard(
         color = textPrimary,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f, fill = false).padding(end = 6.dp),
       )
-      Text(
-        text = if (normMode == "AWAY") "Vắng nhà (AWAY)" else "Ở nhà (HOME)",
-        color = if (normMode == "AWAY") Color(0xFF9D6825) else accentCyan,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-          .clip(RoundedCornerShape(999.dp))
-          .background(if (normMode == "AWAY") Color(0xFFF6EFE4) else Color(0xFFE6F3F2))
-          .padding(horizontal = 10.dp, vertical = 3.dp),
-      )
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        if (showConfigButton) {
+          Text(
+            text = "Cấu hình",
+            color = accentCyan,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier
+              .clip(RoundedCornerShape(999.dp))
+              .background(Color(0xFFE6F3F2))
+              .border(1.dp, accentCyan.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+              .clickable { onOpenAwayConfig() }
+              .padding(horizontal = 10.dp, vertical = 3.dp),
+          )
+        }
+        Text(
+          text = if (normMode == "AWAY") "Vắng nhà (AWAY)" else "Ở nhà (HOME)",
+          color = if (normMode == "AWAY") Color(0xFF9D6825) else accentCyan,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
+          maxLines = 1,
+          modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (normMode == "AWAY") Color(0xFFF6EFE4) else Color(0xFFE6F3F2))
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+        )
+      }
     }
     Text(
-      text = if (normMode == "AWAY") {
-        "Vắng nhà: tự kích hoạt các luật an ninh / tắt thiết bị khi ra ngoài."
-      } else {
-        "Ở nhà: giữ sinh hoạt bình thường, tạm tắt luật khi đi vắng."
-      },
+      text = awaySummaryText,
       color = textSecondary,
       fontSize = 11.sp,
     )
+    if (isGuestLockedByAway) {
+      Text(
+        text = "Nhà đang ở chế độ Vắng nhà · Quyền điều khiển Khách tạm khóa.",
+        color = Color(0xFF9D6825),
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(10.dp))
+          .background(Color(0xFFF6EFE4))
+          .border(1.dp, Color(0xFF9D6825).copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+          .padding(horizontal = 10.dp, vertical = 7.dp),
+      )
+    }
     if (canEdit) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -467,6 +518,177 @@ fun HouseModeCard(
       )
     }
   }
+}
+
+@Composable
+fun AwayPolicyConfigDialog(
+  currentPolicy: AwayPolicyConfig,
+  devices: List<HardwareDevice>,
+  accentCyan: Color,
+  cardBg: Color,
+  cardBorder: Color,
+  textPrimary: Color,
+  textSecondary: Color,
+  onDismiss: () -> Unit,
+  onSave: (AwayPolicyConfig) -> Unit,
+) {
+  var lockGuestTier3 by remember(currentPolicy) { mutableStateOf(currentPolicy.lockGuestTier3) }
+  var selectedAutoClose by remember(currentPolicy) {
+    mutableStateOf(currentPolicy.autoCloseDevices.toSet())
+  }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = cardBg,
+    title = {
+      Text(
+        text = "Cấu hình chế độ Vắng nhà",
+        color = textPrimary,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+      )
+    },
+    text = {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .heightIn(max = 420.dp)
+          .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFFF5F7F7))
+            .border(1.dp, cardBorder, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Khóa toàn bộ Khách (Cấp 3) khi Vắng nhà",
+            color = textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+          )
+          Switch(
+            checked = lockGuestTier3,
+            onCheckedChange = { lockGuestTier3 = it },
+            colors = SwitchDefaults.colors(
+              checkedThumbColor = Color.White,
+              checkedTrackColor = accentCyan,
+              uncheckedThumbColor = textSecondary,
+              uncheckedTrackColor = cardBorder,
+            ),
+          )
+        }
+
+        Text(
+          text = "Thiết bị tự đóng / tắt khi bật Vắng nhà:",
+          color = textPrimary,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          devices.forEach { dev ->
+            val enabled = dev.serverId in selectedAutoClose
+            val actionLabel = when {
+              !enabled -> "Giữ nguyên"
+              dev.serverId == "main_door" -> "Tự đóng"
+              else -> "Tự tắt"
+            }
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (enabled) Color(0xFFF8FCFC) else Color(0xFFF5F7F7))
+                .border(1.dp, if (enabled) Color(0xFFB9DEDB) else cardBorder, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Column(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+              ) {
+                Text(
+                  text = dev.name,
+                  color = textPrimary,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Medium,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                if (dev.gpioLabel.isNotBlank()) {
+                  Text(
+                    text = dev.gpioLabel,
+                    color = textSecondary,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+                Text(
+                  text = actionLabel,
+                  color = if (enabled) accentCyan else textSecondary,
+                  fontSize = 11.sp,
+                  fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
+                )
+              }
+              Switch(
+                checked = enabled,
+                onCheckedChange = { checked ->
+                  selectedAutoClose = if (checked) {
+                    selectedAutoClose + dev.serverId
+                  } else {
+                    selectedAutoClose - dev.serverId
+                  }
+                },
+                colors = SwitchDefaults.colors(
+                  checkedThumbColor = Color.White,
+                  checkedTrackColor = accentCyan,
+                  uncheckedThumbColor = textSecondary,
+                  uncheckedTrackColor = cardBorder,
+                ),
+              )
+            }
+          }
+        }
+
+        Text(
+          text = "Cảm biến môi trường & an ninh luôn hoạt động 24/7. Muốn thêm luật theo cảm biến/giờ, mở tab Tự động hoặc nói với Trợ lý AI.",
+          color = textSecondary,
+          fontSize = 11.sp,
+        )
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = {
+          val orderedIds = devices.map { it.serverId }.filter { it in selectedAutoClose } +
+            selectedAutoClose.filter { id -> devices.none { it.serverId == id } }
+          onSave(
+            AwayPolicyConfig(
+              lockGuestTier3 = lockGuestTier3,
+              autoCloseDevices = orderedIds,
+            )
+          )
+        },
+        colors = ButtonDefaults.buttonColors(containerColor = accentCyan, contentColor = Color.White),
+        shape = RoundedCornerShape(10.dp),
+      ) {
+        Text("Lưu cấu hình", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text("Hủy", color = textSecondary, fontSize = 13.sp)
+      }
+    },
+  )
 }
 
 @Composable

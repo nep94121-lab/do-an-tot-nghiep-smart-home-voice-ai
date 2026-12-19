@@ -327,14 +327,73 @@ async def api_get_house_mode(request: Request) -> JSONResponse:
     sess, err = _require_auth(request)
     if err is not None:
         return err
-    mode = str(getattr(getattr(_REST_ENGINE, "_root_engine", _REST_ENGINE), "house_mode", "HOME") or "HOME")
+    from backend.rule_engine import normalize_away_policy
+
+    root_eng = getattr(_REST_ENGINE, "_root_engine", _REST_ENGINE)
+    mode = str(getattr(root_eng, "house_mode", "HOME") or "HOME")
+    away_policy = normalize_away_policy(getattr(root_eng, "away_policy", None))
     return JSONResponse(
         {
             "ok": True,
             "house_mode": mode,
             "mode_vi": "Vắng nhà" if mode == "AWAY" else "Ở nhà",
+            "away_policy": away_policy,
         }
     )
+
+
+@router.post("/api/house_mode/policy")
+@router.put("/api/house_mode/policy")
+async def api_update_away_policy(request: Request, payload: dict[str, Any] = Body(default={})) -> JSONResponse:
+    body = payload if isinstance(payload, dict) else {}
+    sess, err = _require_auth(request, body)
+    if err is not None:
+        return err
+    if int(getattr(sess, "tier", 3) or 3) != 1:
+        msg = "Chỉ Chủ nhà (Cấp 1) mới được cấu hình chế độ Vắng nhà."
+        append_audit_log(
+            "SECURITY",
+            "away_policy_rbac_blocked",
+            f"RBAC Chặn Cấp {getattr(sess, 'tier', 3)} ({getattr(sess, 'display_name', '')}) sửa cấu hình Vắng nhà",
+            user_name=str(getattr(sess, "display_name", "") or ""),
+            tier=int(getattr(sess, "tier", 3) or 3),
+        )
+        return JSONResponse(
+            {
+                "ok": False,
+                "rbac_blocked": True,
+                "error": msg,
+                "exact_spoken_reply": msg,
+            },
+            status_code=403,
+        )
+    lock_arg: bool | None = None
+    if "lock_guest_tier3" in body and body.get("lock_guest_tier3") is not None:
+        raw_lock = body.get("lock_guest_tier3")
+        if isinstance(raw_lock, str):
+            lock_arg = raw_lock.strip().lower() not in ("false", "0", "no", "off", "")
+        else:
+            lock_arg = bool(raw_lock)
+    auto_close_arg: list[str] | None = None
+    if "auto_close_devices" in body and isinstance(body.get("auto_close_devices"), list):
+        auto_close_arg = [str(x) for x in body["auto_close_devices"]]
+    add_arg: list[str] | None = None
+    if "add_devices" in body and isinstance(body.get("add_devices"), list):
+        add_arg = [str(x) for x in body["add_devices"]]
+    rem_arg: list[str] | None = None
+    if "remove_devices" in body and isinstance(body.get("remove_devices"), list):
+        rem_arg = [str(x) for x in body["remove_devices"]]
+    res = await _REST_ENGINE.update_away_policy(
+        lock_guest_tier3=lock_arg,
+        auto_close_devices=auto_close_arg,
+        add_devices=add_arg,
+        remove_devices=rem_arg,
+        actor_name=str(sess.display_name),
+        actor_tier=int(sess.tier),
+    )
+    await broadcast_rest_state_to_bridges()
+    res["snapshot"] = _REST_ENGINE.get_snapshot(session=sess, sync=False)
+    return JSONResponse(res)
 
 
 @router.post("/api/house_mode")

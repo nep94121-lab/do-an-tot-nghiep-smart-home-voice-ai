@@ -369,6 +369,8 @@ _DIRECT_SESSION_ONLY_WS_EVENTS = frozenset({
 
 _PUBLIC_AUTHENTICATED_WS_EVENTS = frozenset({
     "server_mode_changed",
+    "house_mode_changed",
+    "away_policy_updated",
 })
 
 _POOL_DATA_KEYS = frozenset({

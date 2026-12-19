@@ -526,6 +526,55 @@ def _parse_compound_rule_text(text: str) -> dict[str, Any] | None:
     }
 
 
+_AWAY_DEVICE_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("living_room_light", ("den phong khach", "den khach")),
+    ("bedroom_light", ("den phong ngu", "den ngu")),
+    ("speaker_amp", ("nguon mach loa", "mach loa", "nguon loa", "pam8403", "loa")),
+    ("garden_pump", ("may bom tuoi cay", "may bom", "bom nuoc", "bom vuon", "tuoi cay", "bom")),
+    ("alarm_siren", ("coi bao dong", "bao dong", "coi hu", "coi")),
+    ("main_door", ("cua chinh", "cua lon", "cua nha", "cua ra vao", "cua sat", "cua")),
+)
+
+
+def _extract_away_policy_devices(norm_text: str) -> list[str]:
+    found: list[str] = []
+    padded_t = f" {norm_text} "
+    for dev_id, keywords in _AWAY_DEVICE_KEYWORDS:
+        for kw in keywords:
+            if f" {kw} " in padded_t:
+                if dev_id not in found:
+                    found.append(dev_id)
+                break
+    return found
+
+
+def _parse_away_policy_command(norm: str) -> dict[str, Any] | None:
+    """Parse Vietnamese away-mode policy configuration utterances before house-mode/rule parsers."""
+    padded = f" {norm} "
+    if " vang nha " not in padded:
+        return None
+    if " thi " in padded or "->" in norm:
+        return None
+
+    args: dict[str, Any] = {}
+    if re.search(
+        r"\b(?:mo\s+khoa|khong\s+khoa|bo\s+khoa|cho\s+phep|cho)\s+(?:quyen\s+)?(?:dieu\s+khien\s+)?(?:khach|cap\s*3|tang\s*3)\b",
+        norm,
+    ) or re.search(r"\bkhach\s+(?:van\s+)?duoc\s+(?:dieu\s+khien|dung)\b", norm):
+        args["lock_guest_tier3"] = False
+    elif re.search(r"\b(?:khoa|cam|chan)\s+(?:quyen\s+)?(?:dieu\s+khien\s+)?(?:khach|cap\s*3|tang\s*3)\b", norm):
+        args["lock_guest_tier3"] = True
+
+    devs = _extract_away_policy_devices(norm)
+    if devs:
+        if re.search(r"\b(?:khong\s+(?:tu\s+)?(?:tat|dong)|giu(?:\s+nguyen)?|bo(?:\s+bot)?|loai(?:\s+bo)?|tru)\b", norm):
+            args["remove_devices"] = devs
+        elif re.search(r"\b(?:tat\s+them|dong\s+them|cung\s+(?:tat|dong)|them|tu\s+(?:tat|dong))\b", norm):
+            args["add_devices"] = devs
+
+    return args if args else None
+
+
 async def process_compound_nlu_command(
     *,
     text: str,
@@ -572,6 +621,20 @@ async def process_compound_nlu_command(
                 "exact_spoken_reply": msg,
             },
         }
+
+    # 2b. Fast-path: Vietnamese away-mode policy configuration (runs BEFORE house_mode & rule cue guards)
+    if not _MACRO_CREATION_PREFIX_RE.match(norm_safe) and not _SPOKEN_CUSTOM_COMMAND_TRIGGER_RE.match(norm_safe):
+        away_pol_args = _parse_away_policy_command(norm)
+        if away_pol_args is not None:
+            res_ap = await dispatch_tool(
+                "configure_away_mode",
+                away_pol_args,
+                engine=engine,
+                session=session,
+                source=source,
+                session_key=session_key,
+            )
+            return _to_handled_result(res_ap)
 
     # 3. Direct house presence mode commands (skip if it's a rule, custom-command CRUD, or matches an existing custom command)
     is_custom_cmd_mgmt = bool(

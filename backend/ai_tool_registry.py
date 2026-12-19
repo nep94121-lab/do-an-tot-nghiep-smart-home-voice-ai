@@ -251,6 +251,36 @@ TOOL_REGISTRY: tuple[ToolSpec, ...] = (
         requires_confirmation=False,
         category="presence",
     ),
+    ToolSpec(
+        name="configure_away_mode",
+        description="Cấu hình chính sách chế độ Vắng nhà (AWAY): khóa/mở quyền Khách (Cấp 3) và danh sách thiết bị tự đóng/tắt khi bật Vắng nhà (chỉ Chủ nhà Cấp 1).",
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "lock_guest_tier3": {
+                    "type": "BOOLEAN",
+                    "description": "True để khóa quyền điều khiển của Khách (Cấp 3) khi ở chế độ Vắng nhà.",
+                },
+                "auto_close_devices": {
+                    "type": "ARRAY",
+                    "items": {"type": "STRING", "enum": DEVICE_ENUM},
+                    "description": "Danh sách đầy đủ mã thiết bị tự động đóng/tắt khi chuyển sang Vắng nhà.",
+                },
+                "add_devices": {
+                    "type": "ARRAY",
+                    "items": {"type": "STRING", "enum": DEVICE_ENUM},
+                    "description": "Các thiết bị cần thêm vào danh sách tự đóng/tắt khi Vắng nhà.",
+                },
+                "remove_devices": {
+                    "type": "ARRAY",
+                    "items": {"type": "STRING", "enum": DEVICE_ENUM},
+                    "description": "Các thiết bị cần bỏ khỏi danh sách tự đóng/tắt khi Vắng nhà.",
+                },
+            },
+        },
+        requires_confirmation=False,
+        category="presence",
+    ),
     # --- Timers ---
     ToolSpec(
         name="create_timer",
@@ -1459,6 +1489,55 @@ async def dispatch_tool(
             {
                 **res_hm,
                 "kind": "house_mode_updated",
+                "executed": True,
+                "requires_confirmation": False,
+                "snapshot": engine.get_snapshot(session=session, sync=False),
+            },
+            status_code=200,
+        )
+
+    if name == "configure_away_mode":
+        if tier >= 2:
+            return _err_resp(
+                "Chỉ Chủ nhà (Cấp 1) mới được cấu hình chế độ Vắng nhà.",
+                status_code=403,
+                rbac_blocked=True,
+            )
+        lock_arg: bool | None = None
+        if "lock_guest_tier3" in tool_args and tool_args.get("lock_guest_tier3") is not None:
+            raw_l = tool_args.get("lock_guest_tier3")
+            lock_arg = (
+                raw_l.strip().lower() not in ("false", "0", "no", "off", "")
+                if isinstance(raw_l, str)
+                else bool(raw_l)
+            )
+        ac_arg = (
+            [str(x) for x in tool_args["auto_close_devices"]]
+            if "auto_close_devices" in tool_args and isinstance(tool_args.get("auto_close_devices"), list)
+            else None
+        )
+        add_arg = (
+            [str(x) for x in tool_args["add_devices"]]
+            if "add_devices" in tool_args and isinstance(tool_args.get("add_devices"), list)
+            else None
+        )
+        rem_arg = (
+            [str(x) for x in tool_args["remove_devices"]]
+            if "remove_devices" in tool_args and isinstance(tool_args.get("remove_devices"), list)
+            else None
+        )
+        res_ap = await engine.update_away_policy(
+            lock_guest_tier3=lock_arg,
+            auto_close_devices=ac_arg,
+            add_devices=add_arg,
+            remove_devices=rem_arg,
+            actor_name=user_name,
+            actor_tier=tier,
+        )
+        return _wrap_payload(
+            {
+                **res_ap,
+                "kind": "away_policy_updated",
                 "executed": True,
                 "requires_confirmation": False,
                 "snapshot": engine.get_snapshot(session=session, sync=False),

@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import vn.edu.hust.seee.smarthome.ui.main.models.AuditLogEntry
 import vn.edu.hust.seee.smarthome.ui.main.models.AutomationRuleItem
+import vn.edu.hust.seee.smarthome.ui.main.models.AwayPolicyConfig
 import vn.edu.hust.seee.smarthome.ui.main.models.BoardHealthState
 import vn.edu.hust.seee.smarthome.ui.main.models.ClockScheduleItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CompoundActionItem
@@ -42,6 +43,7 @@ data class ParsedSnapshot(
   val automationRules: List<AutomationRuleItem>?,
   val compoundRules: List<CompoundRuleItem>?,
   val customScenes: List<CustomSceneItem>?,
+  val awayPolicy: AwayPolicyConfig? = null,
 )
 
 data class ParsedLogsDashboard(
@@ -209,6 +211,7 @@ object SnapshotParser {
     val rules = root.optJSONArray("automation_rules")?.let { parseRules(it) }
     val compoundRules = root.optJSONArray("compound_rules")?.let { parseCompoundRules(it) }
     val scenes = (root.optJSONArray("scenes") ?: root.optJSONArray("custom_commands"))?.let { parseScenes(it) }
+    val awayPolicy = parseAwayPolicy(root.optJSONObject("away_policy"))
 
     return ParsedSnapshot(
       authenticated = authenticated,
@@ -233,6 +236,29 @@ object SnapshotParser {
       automationRules = rules,
       compoundRules = compoundRules,
       customScenes = scenes,
+      awayPolicy = awayPolicy,
+    )
+  }
+
+  fun parseAwayPolicy(obj: JSONObject?): AwayPolicyConfig? {
+    if (obj == null) return null
+    val defaults = AwayPolicyConfig()
+    val lockGuest = obj.optBoolean("lock_guest_tier3", defaults.lockGuestTier3)
+    val autoClose = if (obj.has("auto_close_devices") && !obj.isNull("auto_close_devices")) {
+      val arr = obj.optJSONArray("auto_close_devices")
+      if (arr != null) {
+        (0 until arr.length()).mapNotNull { idx ->
+          arr.optString(idx, "").trim().takeIf { it.isNotEmpty() }
+        }
+      } else {
+        defaults.autoCloseDevices
+      }
+    } else {
+      defaults.autoCloseDevices
+    }
+    return AwayPolicyConfig(
+      lockGuestTier3 = lockGuest,
+      autoCloseDevices = autoClose,
     )
   }
 

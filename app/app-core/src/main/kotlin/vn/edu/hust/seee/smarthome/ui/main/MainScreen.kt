@@ -84,6 +84,7 @@ import vn.edu.hust.seee.smarthome.data.VoiceAudioEngine
 import vn.edu.hust.seee.smarthome.ui.main.components.BottomTabItem
 import vn.edu.hust.seee.smarthome.ui.main.models.AuditLogEntry
 import vn.edu.hust.seee.smarthome.ui.main.models.AutomationRuleItem
+import vn.edu.hust.seee.smarthome.ui.main.models.AwayPolicyConfig
 import vn.edu.hust.seee.smarthome.ui.main.models.BoardHealthState
 import vn.edu.hust.seee.smarthome.ui.main.models.ClockScheduleItem
 import vn.edu.hust.seee.smarthome.ui.main.models.CompoundActionItem
@@ -166,6 +167,7 @@ fun MainScreen(
   var lastSyncTime by remember { mutableStateOf("--:--:--") }
   var boardHealth by remember { mutableStateOf(BoardHealthState()) }
   var houseMode by remember { mutableStateOf("HOME") }
+  var awayPolicy by remember { mutableStateOf(AwayPolicyConfig()) }
   val offlineLockedDevices = remember { mutableStateListOf("main_door", "alarm_siren") }
   val deviceBoardOnline = remember { mutableStateMapOf<String, Boolean>() }
   val deviceLastSeenVi = remember { mutableStateMapOf<String, String>() }
@@ -346,6 +348,7 @@ fun MainScreen(
     activeSpeakerName = "Chưa đăng nhập"
     serverSynced = false
     houseMode = "HOME"
+    awayPolicy = AwayPolicyConfig()
     allowedDeviceIds.clear()
     for (k in deviceStates.keys.toList()) {
       deviceStates[k] = false
@@ -531,6 +534,9 @@ fun MainScreen(
       }
       if (!parsed.houseMode.isNullOrBlank()) {
         houseMode = parsed.houseMode
+      }
+      parsed.awayPolicy?.let { nextPolicy ->
+        awayPolicy = nextPolicy
       }
       var resyncTriggered = forceBoardResync
       parsed.boardHealth?.let { nextBh ->
@@ -1217,6 +1223,36 @@ fun MainScreen(
     }
   }
 
+  fun saveAwayPolicy(next: AwayPolicyConfig) {
+    val prevPolicy = awayPolicy
+    awayPolicy = next
+    val payload = JSONObject().apply {
+      put("lock_guest_tier3", next.lockGuestTier3)
+      put("auto_close_devices", JSONArray(next.autoCloseDevices))
+    }.toString()
+    scope.launch(Dispatchers.IO) {
+      val res = httpClient.request("/api/house_mode/policy", "POST", payload)
+      withContext(Dispatchers.Main) {
+        val json = res?.jsonOrNull()
+        if (res != null && res.isSuccess && (json?.optBoolean("ok", true) == true)) {
+          val polObj = json?.optJSONObject("away_policy") ?: json?.takeIf { it.has("lock_guest_tier3") }
+          SnapshotParser.parseAwayPolicy(polObj)?.let { serverPolicy ->
+            awayPolicy = serverPolicy
+          }
+          showAutomationFeedback("Đã lưu cấu hình chế độ Vắng nhà.", isError = false)
+          if (json?.has("snapshot") == true) {
+            scope.launch { applyServerSnapshotJson(res.body) }
+          }
+        } else {
+          awayPolicy = prevPolicy
+          val err = json?.optString("error").orEmpty()
+            .ifBlank { "Không thể lưu cấu hình chế độ Vắng nhà." }
+          showAutomationFeedback(err, isError = true)
+        }
+      }
+    }
+  }
+
   fun resetAutomation(scopeName: String) {
     val payload = JSONObject().apply { put("scope", scopeName) }
     executeAutomationRequest(
@@ -1527,6 +1563,12 @@ fun MainScreen(
                   val nextMode = msg.optString("house_mode", "").uppercase(Locale.ROOT)
                   if (nextMode == "HOME" || nextMode == "AWAY") {
                     scope.launch(Dispatchers.Main) { houseMode = nextMode }
+                  }
+                }
+                "away_policy_updated" -> {
+                  val polObj = msg.optJSONObject("away_policy") ?: msg
+                  SnapshotParser.parseAwayPolicy(polObj)?.let { nextPol ->
+                    scope.launch(Dispatchers.Main) { awayPolicy = nextPol }
                   }
                 }
                 "input_transcription" -> {
@@ -2585,6 +2627,12 @@ fun MainScreen(
   }
 
   fun handleDeviceOfflineTap(dev: HardwareDevice) {
+    val isGuestLockedByAway = selectedTier == 3 && houseMode.equals("AWAY", true) && awayPolicy.lockGuestTier3
+    val devOnlineNow = boardHealth.online && (deviceBoardOnline[dev.serverId] != false)
+    if (isGuestLockedByAway && devOnlineNow) {
+      showAutomationFeedback("Nhà đang ở chế độ Vắng nhà, quyền Khách (Cấp 3) tạm khóa.", isError = true)
+      return
+    }
     val ls = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardHealth.lastSeenVi }
     val msg = if (ls.isNotBlank()) {
       "${dev.name} hiện đang mất kết nối (lần cuối: $ls), chưa thể điều khiển qua máy chủ."
@@ -2597,8 +2645,11 @@ fun MainScreen(
   fun handleToggleDevice(dev: HardwareDevice, newValue: Boolean) {
     val isLockedOffline = !boardHealth.online && (dev.serverId in offlineLockedDevices)
     val devOnlineNow = boardHealth.online && (deviceBoardOnline[dev.serverId] != false) && serverSynced && isOnlineMode
+    val isGuestLockedByAway = selectedTier == 3 && houseMode.equals("AWAY", true) && awayPolicy.lockGuestTier3
     if (!isAuthenticated) {
       showAutomationFeedback("Vui lòng đăng nhập để điều khiển thiết bị.", isError = true)
+    } else if (isGuestLockedByAway) {
+      showAutomationFeedback("Nhà đang ở chế độ Vắng nhà, quyền Khách (Cấp 3) tạm khóa.", isError = true)
     } else if (!devOnlineNow || isLockedOffline) {
       handleDeviceOfflineTap(dev)
     } else if (dev.tier1Only && selectedTier != 1) {
@@ -2915,6 +2966,8 @@ fun MainScreen(
             guestExpiresAtEpochSec = guestSessionExpiresAtEpochSec,
             guestDurationLabel = guestSessionDurationLabel,
             guestName = guestSessionName,
+            awayPolicy = awayPolicy,
+            onSaveAwayPolicy = { saveAwayPolicy(it) },
           )
           1 -> DevicesScreenTab(
             devices = visibleDevices,

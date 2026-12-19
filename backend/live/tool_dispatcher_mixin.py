@@ -428,6 +428,7 @@ class LiveToolDispatcherMixin:
             "delete_automation_rule",
             "reset_automations",
             "set_house_mode",
+            "configure_away_mode",
             "get_ui_guidance",
         )
         if name in {"control_device", "set_device", "run_custom_scene", "execute_alias_rule"}:
