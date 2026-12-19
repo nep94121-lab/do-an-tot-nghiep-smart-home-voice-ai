@@ -61,6 +61,42 @@
     let latestSnap = null;
     let showAllDevices = true;
     let selectedRoomFilter = 'all';
+    let currentHouseMode = 'HOME';
+    let currentAwayPolicy = { lock_guest_tier3: true, auto_close_devices: ['main_door','living_room_light','bedroom_light','speaker_amp'] };
+    const AWAY_DEVICE_IDS = ['main_door', 'living_room_light', 'bedroom_light', 'speaker_amp', 'garden_pump', 'alarm_siren'];
+    let _mobileAwayPolicyCloseTimer = null;
+
+    function normalizeMobileAwayPolicy(raw) {
+      const fallbackDevs = ['main_door', 'living_room_light', 'bedroom_light', 'speaker_amp'];
+      if (!raw || typeof raw !== 'object') {
+        return {
+          lock_guest_tier3: Boolean(currentAwayPolicy && currentAwayPolicy.lock_guest_tier3 !== undefined ? currentAwayPolicy.lock_guest_tier3 : true),
+          auto_close_devices: Array.isArray(currentAwayPolicy && currentAwayPolicy.auto_close_devices)
+            ? currentAwayPolicy.auto_close_devices.slice()
+            : fallbackDevs.slice(),
+        };
+      }
+      const lockVal = (raw.lock_guest_tier3 === undefined || raw.lock_guest_tier3 === null)
+        ? true
+        : (typeof raw.lock_guest_tier3 === 'string'
+          ? !['false', '0', 'no', 'off', ''].includes(raw.lock_guest_tier3.trim().toLowerCase())
+          : Boolean(raw.lock_guest_tier3));
+      let devs;
+      if (Array.isArray(raw.auto_close_devices)) {
+        const seen = new Set();
+        devs = [];
+        raw.auto_close_devices.forEach((item) => {
+          const id = String(item || '').trim();
+          if (AWAY_DEVICE_IDS.includes(id) && !seen.has(id)) {
+            seen.add(id);
+            devs.push(id);
+          }
+        });
+      } else {
+        devs = fallbackDevs.slice();
+      }
+      return { lock_guest_tier3: lockVal, auto_close_devices: devs };
+    }
     const pendingDeviceMutations = new Map();
     const MUTATION_GUARD_WINDOW_MS = 4000;
     const MOBILE_DEVICE_DEBOUNCE_MS = 20;
@@ -2589,8 +2625,11 @@
         }
       }
 
+      if (snap.away_policy && typeof snap.away_policy === 'object') {
+        currentAwayPolicy = normalizeMobileAwayPolicy(snap.away_policy);
+      }
       if (typeof renderMobileHouseMode === 'function') {
-        renderMobileHouseMode(snap.house_mode || 'HOME');
+        renderMobileHouseMode(snap.house_mode || 'HOME', snap.away_policy, snap.current_tier);
       }
 
       if (typeof renderMobileAutomation === 'function') {
@@ -2598,14 +2637,147 @@
       }
     }
 
-    function renderMobileHouseMode(rawMode) {
-      const mode = String(rawMode || 'HOME').toUpperCase() === 'AWAY' ? 'AWAY' : 'HOME';
+    function renderMobileHouseMode(rawMode, rawPolicy, rawTier) {
+      const mode = String(rawMode || currentHouseMode || 'HOME').toUpperCase() === 'AWAY' ? 'AWAY' : 'HOME';
+      currentHouseMode = mode;
+      if (rawPolicy && typeof rawPolicy === 'object') {
+        currentAwayPolicy = normalizeMobileAwayPolicy(rawPolicy);
+      }
+      let resolvedTier = 0;
+      if (rawTier !== undefined && rawTier !== null && rawTier !== '') {
+        resolvedTier = Number(rawTier) || 0;
+      } else if (latestSnap && latestSnap.current_tier !== undefined && latestSnap.current_tier !== null && latestSnap.current_tier !== '') {
+        resolvedTier = Number(latestSnap.current_tier) || 0;
+      } else if (mobileTier !== undefined && mobileTier !== null) {
+        resolvedTier = Number(mobileTier) || 0;
+      }
+
       const badge = document.getElementById('mobileHouseModeBadge');
       const btnHome = document.getElementById('mobileBtnHouseHome');
       const btnAway = document.getElementById('mobileBtnHouseAway');
+      const btnCfg = document.getElementById('mobileBtnAwayConfig');
+      const summaryEl = document.getElementById('mobileAwayPolicySummary');
+      const guestBanner = document.getElementById('mobileAwayGuestLockBanner');
+
       if (badge) badge.textContent = mode === 'AWAY' ? 'Vắng nhà (AWAY)' : 'Ở nhà (HOME)';
       if (btnHome && btnHome.classList) btnHome.classList.toggle('accent', mode === 'HOME');
       if (btnAway && btnAway.classList) btnAway.classList.toggle('accent', mode === 'AWAY');
+      if (btnCfg) btnCfg.hidden = !(mode === 'AWAY' && resolvedTier === 1);
+      if (summaryEl) {
+        if (mode === 'AWAY') {
+          const count = Array.isArray(currentAwayPolicy.auto_close_devices) ? currentAwayPolicy.auto_close_devices.length : 0;
+          const lockTxt = currentAwayPolicy.lock_guest_tier3 ? 'Khóa Khách Cấp 3' : 'Cho phép Khách Cấp 3';
+          summaryEl.textContent = count > 0
+            ? `Tự đóng/tắt ${count} thiết bị · ${lockTxt}.`
+            : `Không tự đóng/tắt thiết bị · ${lockTxt}.`;
+        } else {
+          summaryEl.textContent = 'Ở nhà: giữ sinh hoạt bình thường, tạm tắt luật đi vắng.';
+        }
+      }
+      if (guestBanner) {
+        guestBanner.hidden = !(resolvedTier === 3 && mode === 'AWAY' && Boolean(currentAwayPolicy.lock_guest_tier3));
+      }
+    }
+
+    function setMobileAwayPolicyFeedback(msg, isError = false, isSuccess = false) {
+      const fb = document.getElementById('mobileAwayPolicyFeedback');
+      if (!fb) return;
+      if (!msg) {
+        fb.hidden = true;
+        fb.textContent = '';
+        return;
+      }
+      fb.hidden = false;
+      fb.textContent = String(msg);
+      if (isError) {
+        fb.style.background = '#fef2f2';
+        fb.style.border = '1px solid #fecaca';
+        fb.style.color = '#991b1b';
+      } else if (isSuccess) {
+        fb.style.background = '#ecfdf5';
+        fb.style.border = '1px solid #a7f3d0';
+        fb.style.color = '#065f46';
+      } else {
+        fb.style.background = 'var(--bg)';
+        fb.style.border = '1px solid var(--line)';
+        fb.style.color = 'var(--text)';
+      }
+    }
+
+    function openMobileAwayPolicyModal() {
+      const modal = document.getElementById('mobileAwayPolicyModal');
+      if (!modal) return;
+      if (_mobileAwayPolicyCloseTimer) {
+        clearTimeout(_mobileAwayPolicyCloseTimer);
+        _mobileAwayPolicyCloseTimer = null;
+      }
+      const lockEl = document.getElementById('mobileAwayLockTier3');
+      if (lockEl) lockEl.checked = Boolean(currentAwayPolicy.lock_guest_tier3);
+      const selected = new Set(Array.isArray(currentAwayPolicy.auto_close_devices) ? currentAwayPolicy.auto_close_devices : []);
+      modal.querySelectorAll('input[name="mobileAwayDevice"]').forEach((cb) => {
+        cb.checked = selected.has(cb.value);
+      });
+      setMobileAwayPolicyFeedback('');
+      modal.hidden = false;
+    }
+
+    function closeMobileAwayPolicyModal() {
+      if (_mobileAwayPolicyCloseTimer) {
+        clearTimeout(_mobileAwayPolicyCloseTimer);
+        _mobileAwayPolicyCloseTimer = null;
+      }
+      const modal = document.getElementById('mobileAwayPolicyModal');
+      if (modal) modal.hidden = true;
+      setMobileAwayPolicyFeedback('');
+    }
+
+    async function saveMobileAwayPolicy() {
+      const modal = document.getElementById('mobileAwayPolicyModal');
+      if (!modal) return false;
+      const saveBtn = document.getElementById('mobileBtnSaveAwayPolicy');
+      const lockEl = document.getElementById('mobileAwayLockTier3');
+      const lock_guest_tier3 = Boolean(lockEl && lockEl.checked);
+      const auto_close_devices = Array.from(modal.querySelectorAll('input[name="mobileAwayDevice"]:checked'))
+        .map((cb) => String(cb.value || '').trim())
+        .filter((id) => AWAY_DEVICE_IDS.includes(id));
+
+      if (saveBtn) saveBtn.disabled = true;
+      setMobileAwayPolicyFeedback('Đang lưu cấu hình...', false, false);
+      try {
+        const res = await fetch('/api/house_mode/policy', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lock_guest_tier3, auto_close_devices }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          setMobileAwayPolicyFeedback(data.error || 'Không thể lưu cấu hình Vắng nhà.', true, false);
+          return false;
+        }
+        currentAwayPolicy = normalizeMobileAwayPolicy(data.away_policy || { lock_guest_tier3, auto_close_devices });
+        if (data.snapshot) {
+          renderState(data.snapshot);
+        } else {
+          if (latestSnap) {
+            latestSnap = Object.assign({}, latestSnap, { away_policy: currentAwayPolicy });
+          }
+          renderMobileHouseMode(currentHouseMode, currentAwayPolicy, latestSnap && latestSnap.current_tier);
+        }
+        setMobileAwayPolicyFeedback(data.reply || 'Đã lưu cấu hình chế độ Vắng nhà.', false, true);
+        addLog('Cập nhật cấu hình Vắng nhà', 'device', 'Thành công');
+        if (_mobileAwayPolicyCloseTimer) clearTimeout(_mobileAwayPolicyCloseTimer);
+        _mobileAwayPolicyCloseTimer = setTimeout(() => {
+          _mobileAwayPolicyCloseTimer = null;
+          closeMobileAwayPolicyModal();
+        }, 700);
+        return true;
+      } catch (_err) {
+        setMobileAwayPolicyFeedback('Lỗi kết nối khi lưu cấu hình Vắng nhà.', true, false);
+        return false;
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
     }
 
     async function setMobileHouseMode(targetMode) {
@@ -2622,7 +2794,10 @@
           showMobileActionError(data.error || 'Không thể đổi chế độ nhà.', false);
           return false;
         }
-        renderMobileHouseMode(data.house_mode || mode);
+        if (data.away_policy && typeof data.away_policy === 'object') {
+          currentAwayPolicy = normalizeMobileAwayPolicy(data.away_policy);
+        }
+        renderMobileHouseMode(data.house_mode || mode, data.away_policy, data.snapshot && data.snapshot.current_tier);
         if (data.snapshot) renderState(data.snapshot);
         addLog(`Chế độ nhà: ${mode}`, 'device', 'Thành công');
         return true;
@@ -2634,6 +2809,9 @@
     if (typeof window !== 'undefined') {
       window.renderMobileHouseMode = renderMobileHouseMode;
       window.setMobileHouseMode = setMobileHouseMode;
+      window.openMobileAwayPolicyModal = openMobileAwayPolicyModal;
+      window.closeMobileAwayPolicyModal = closeMobileAwayPolicyModal;
+      window.saveMobileAwayPolicy = saveMobileAwayPolicy;
     }
 
     async function toggleDev(devId, explicitTargetState = null) {
@@ -4209,7 +4387,23 @@
         }
         if (msg.type === 'state_snapshot') renderState(msg.snapshot);
         if (msg.type === 'house_mode_changed' && msg.house_mode) {
-          renderMobileHouseMode(msg.house_mode);
+          if (msg.away_policy && typeof msg.away_policy === 'object') {
+            currentAwayPolicy = normalizeMobileAwayPolicy(msg.away_policy);
+          }
+          if (latestSnap) {
+            latestSnap = Object.assign({}, latestSnap, {
+              house_mode: msg.house_mode,
+              away_policy: currentAwayPolicy,
+            });
+          }
+          renderMobileHouseMode(msg.house_mode, msg.away_policy, latestSnap && latestSnap.current_tier);
+        }
+        if (msg.type === 'away_policy_updated' && msg.away_policy) {
+          currentAwayPolicy = normalizeMobileAwayPolicy(msg.away_policy);
+          if (latestSnap) {
+            latestSnap = Object.assign({}, latestSnap, { away_policy: currentAwayPolicy });
+          }
+          renderMobileHouseMode(currentHouseMode, currentAwayPolicy, latestSnap && latestSnap.current_tier);
         }
         if (msg.type === 'device_updated' && msg.device_id) {
           const devId = msg.device_id;
@@ -4766,3 +4960,6 @@ window.manualQrCodeInput = manualQrCodeInput;
 window.processQrHandshake = processQrHandshake;
 window.initMobileApp = initMobileApp;
 window.connectMobileWebSocket = connectMobileWebSocket;
+window.openMobileAwayPolicyModal = openMobileAwayPolicyModal;
+window.closeMobileAwayPolicyModal = closeMobileAwayPolicyModal;
+window.saveMobileAwayPolicy = saveMobileAwayPolicy;

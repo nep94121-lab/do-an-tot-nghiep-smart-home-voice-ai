@@ -97,11 +97,27 @@
     weekly: "Theo thứ",
   };
 
+  const AWAY_DEVICE_OPTIONS = [
+    { id: "main_door", label: "Cửa chính" },
+    { id: "living_room_light", label: "Đèn phòng khách" },
+    { id: "bedroom_light", label: "Đèn phòng ngủ" },
+    { id: "speaker_amp", label: "Nguồn mạch loa PAM8403" },
+    { id: "garden_pump", label: "Máy bơm tưới cây" },
+    { id: "alarm_siren", label: "Còi báo động" },
+  ];
+  const AWAY_DEVICE_ID_SET = new Set(AWAY_DEVICE_OPTIONS.map((d) => d.id));
+  const DEFAULT_AWAY_CLOSE_DEVICES = ["main_door", "living_room_light", "bedroom_light", "speaker_amp"];
+  let _awayPolicyCloseTimer = null;
+
   // ==================== MODULE STATE ====================
   const state = {
     registry: null,
     activeTab: "all",
     houseMode: "HOME",
+    awayPolicy: {
+      lock_guest_tier3: true,
+      auto_close_devices: DEFAULT_AWAY_CLOSE_DEVICES.slice(),
+    },
     tier: 1,
     currentUserId: "",
     currentUserName: "",
@@ -120,6 +136,40 @@
     pendingAiConfirm: null,
     authState: "unknown", // "ok" | "unauth" | "guest"
   };
+
+  function normalizeAwayPolicy(raw) {
+    if (!raw || typeof raw !== "object") {
+      return {
+        lock_guest_tier3: Boolean(state.awayPolicy ? state.awayPolicy.lock_guest_tier3 : true),
+        auto_close_devices:
+          state.awayPolicy && Array.isArray(state.awayPolicy.auto_close_devices)
+            ? state.awayPolicy.auto_close_devices.slice()
+            : DEFAULT_AWAY_CLOSE_DEVICES.slice(),
+      };
+    }
+    const lockRaw = raw.lock_guest_tier3;
+    const lockGuest =
+      lockRaw === undefined || lockRaw === null
+        ? true
+        : typeof lockRaw === "string"
+          ? !["false", "0", "no", "off", ""].includes(lockRaw.trim().toLowerCase())
+          : Boolean(lockRaw);
+    let devs;
+    if (Array.isArray(raw.auto_close_devices)) {
+      const seen = new Set();
+      devs = [];
+      raw.auto_close_devices.forEach((item) => {
+        const id = String(item || "").trim();
+        if (AWAY_DEVICE_ID_SET.has(id) && !seen.has(id)) {
+          seen.add(id);
+          devs.push(id);
+        }
+      });
+    } else {
+      devs = DEFAULT_AWAY_CLOSE_DEVICES.slice();
+    }
+    return { lock_guest_tier3: lockGuest, auto_close_devices: devs };
+  }
 
   // ==================== UTILITIES ====================
   function escapeHtml(str) {
@@ -492,6 +542,10 @@
     if (hm === "HOME" || hm === "AWAY") {
       state.houseMode = hm;
     }
+    const rawAwayPolicy = data.away_policy || (data.system_policies && data.system_policies.away_policy);
+    if (rawAwayPolicy && typeof rawAwayPolicy === "object") {
+      state.awayPolicy = normalizeAwayPolicy(rawAwayPolicy);
+    }
     if (Array.isArray(data.timers)) {
       const nowMs = Date.now();
       state.timers = data.timers.map((t) => {
@@ -547,12 +601,34 @@
         hideAuthNotice();
         updateConnectionBadge(true, "Đã kết nối");
         ingestAutomationData(data);
+        if (!data.away_policy) {
+          fetchHouseModePolicy();
+        }
         return data;
       }
     } catch (_) {
       updateConnectionBadge(false, "Mất kết nối");
     }
     return null;
+  }
+
+  async function fetchHouseModePolicy() {
+    try {
+      const res = await apiFetch("/api/house_mode");
+      if (!res || !res.ok) return null;
+      const data = await res.json().catch(() => null);
+      if (data && data.ok !== false) {
+        const hm = String(data.house_mode || "").toUpperCase();
+        if (hm === "HOME" || hm === "AWAY") state.houseMode = hm;
+        if (data.away_policy && typeof data.away_policy === "object") {
+          state.awayPolicy = normalizeAwayPolicy(data.away_policy);
+        }
+        renderHouseModeUI();
+      }
+      return data;
+    } catch (_) {
+      return null;
+    }
   }
 
   async function fetchSessionBadge() {
@@ -579,6 +655,7 @@
           const el = q(sel);
           if (el) el.hidden = isGuestTier3;
         });
+        renderHouseModeUI();
       } else {
         badge.textContent = "Chưa đăng nhập";
         if (window.SmartHomeNavGuard && typeof window.SmartHomeNavGuard.applyNavAuthState === "function") {
@@ -635,6 +712,23 @@
       const handleEventPayload = (raw) => {
         try {
           const parsed = JSON.parse(raw);
+          const evType = String((parsed && (parsed.type || parsed.event)) || "").toLowerCase();
+          if (evType === "away_policy_updated" && parsed && parsed.away_policy && typeof parsed.away_policy === "object") {
+            state.awayPolicy = normalizeAwayPolicy(parsed.away_policy);
+            renderHouseModeUI();
+            return;
+          }
+          if (evType === "house_mode_changed" && parsed) {
+            const nextHm = String(parsed.house_mode || parsed.mode || "").toUpperCase();
+            if (nextHm === "HOME" || nextHm === "AWAY") {
+              state.houseMode = nextHm;
+            }
+            if (parsed.away_policy && typeof parsed.away_policy === "object") {
+              state.awayPolicy = normalizeAwayPolicy(parsed.away_policy);
+            }
+            renderHouseModeUI();
+            return;
+          }
           const snap = (parsed && parsed.snapshot) || parsed;
           if (
             snap &&
@@ -642,12 +736,12 @@
               Array.isArray(snap.schedules) ||
               Array.isArray(snap.automation_rules) ||
               Array.isArray(snap.custom_commands) ||
-              snap.house_mode)
+              snap.house_mode ||
+              snap.away_policy)
           ) {
             ingestAutomationData(snap);
             return;
           }
-          const evType = String((parsed && (parsed.type || parsed.event)) || "").toLowerCase();
           if (
             evType.includes("timer") ||
             evType.includes("schedule") ||
@@ -655,6 +749,7 @@
             evType.includes("scene") ||
             evType.includes("auto") ||
             evType.includes("house_mode") ||
+            evType.includes("away_policy") ||
             evType.includes("snapshot") ||
             evType.includes("device")
           ) {
@@ -664,7 +759,7 @@
       };
 
       es.onmessage = (ev) => handleEventPayload(ev.data);
-      ["snapshot", "state", "automation_updated", "timer_fired", "rule_fired", "house_mode_changed", "device_update"].forEach(
+      ["snapshot", "state", "state_snapshot", "automation_updated", "timer_fired", "rule_fired", "house_mode_changed", "away_policy_updated", "device_update"].forEach(
         (evName) => {
           es.addEventListener(evName, (ev) => handleEventPayload(ev.data));
         }
@@ -701,6 +796,163 @@
       dashBtn.setAttribute("data-mode", state.houseMode);
       dashBtn.textContent = shortModeText;
       dashBtn.classList.toggle("accent", !isAway);
+    }
+
+    const showAwayConfig = state.houseMode === "AWAY" && Number(state.tier) === 1;
+    const dashCfgBtn = q("#dashBtnAwayConfig");
+    if (dashCfgBtn) dashCfgBtn.hidden = !showAwayConfig;
+    const autoCfgBtn = q("#btnAutoAwayConfig");
+    if (autoCfgBtn) autoCfgBtn.hidden = !showAwayConfig;
+  }
+
+  function ensureAwayPolicyModalInDom() {
+    let modal = document.getElementById("awayPolicyModal");
+    if (modal) return modal;
+    const tpl = document.createElement("div");
+    const devRows = AWAY_DEVICE_OPTIONS.map(
+      (d) => `
+        <label class="auto-toggle-line" style="padding:8px 10px;border:1px solid var(--line);border-radius:10px;">
+          <input type="checkbox" name="awayPolicyDevice" value="${escapeHtml(d.id)}">
+          <span>${escapeHtml(d.label)}</span>
+        </label>`
+    ).join("");
+    tpl.innerHTML = `
+      <div id="awayPolicyModal" class="auto-modal-backdrop hidden" hidden>
+        <div class="auto-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="awayPolicyModalTitle" style="max-width:460px;">
+          <div class="auto-modal-header">
+            <h3 id="awayPolicyModalTitle">Cấu hình chế độ Vắng nhà</h3>
+            <button type="button" class="btn-close" id="btnAwayPolicyModalClose" aria-label="Đóng hộp thoại">&times;</button>
+          </div>
+          <form id="awayPolicyModalForm" class="auto-modal-body" novalidate>
+            <label class="auto-toggle-line" style="padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--page);">
+              <input type="checkbox" id="chkAwayLockTier3">
+              <span>Khóa toàn bộ Khách (Cấp 3) khi Vắng nhà</span>
+            </label>
+            <div class="auto-field">
+              <span class="auto-field-label">Thiết bị tự đóng / tắt khi bật Vắng nhà</span>
+              <div style="display:grid;gap:6px;">${devRows}</div>
+            </div>
+            <p style="margin:0;font-size:12px;color:var(--muted);">Cảm biến môi trường &amp; an ninh luôn hoạt động 24/7.</p>
+            <div id="awayPolicyModalFeedback" class="auto-modal-feedback" role="status" aria-live="polite" hidden></div>
+          </form>
+          <div class="auto-modal-footer">
+            <button type="button" class="btn btn-secondary" id="btnAwayPolicyCancel" style="min-height:42px;">Hủy</button>
+            <button type="button" class="btn btn-primary" id="btnAwayPolicySave" style="min-height:42px;">Lưu cấu hình</button>
+          </div>
+        </div>
+      </div>
+    `;
+    modal = tpl.firstElementChild;
+    document.body.appendChild(modal);
+
+    const closeBtn = modal.querySelector("#btnAwayPolicyModalClose");
+    const cancelBtn = modal.querySelector("#btnAwayPolicyCancel");
+    const saveBtn = modal.querySelector("#btnAwayPolicySave");
+    const form = modal.querySelector("#awayPolicyModalForm");
+    if (closeBtn) closeBtn.addEventListener("click", closeAwayPolicyModal);
+    if (cancelBtn) cancelBtn.addEventListener("click", closeAwayPolicyModal);
+    if (saveBtn) saveBtn.addEventListener("click", saveAwayPolicy);
+    if (form) {
+      form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        saveAwayPolicy();
+      });
+    }
+    modal.addEventListener("click", (ev) => {
+      if (ev.target === modal) closeAwayPolicyModal();
+    });
+    return modal;
+  }
+
+  function setAwayPolicyFeedback(msg, kind) {
+    const fb = document.getElementById("awayPolicyModalFeedback");
+    if (!fb) return;
+    if (!msg) {
+      fb.hidden = true;
+      fb.textContent = "";
+      fb.className = "auto-modal-feedback";
+      return;
+    }
+    fb.hidden = false;
+    fb.textContent = String(msg);
+    fb.className = `auto-modal-feedback ${kind === "error" ? "is-error" : kind === "ok" ? "is-ok" : ""}`;
+  }
+
+  function openAwayPolicyModal() {
+    const modal = ensureAwayPolicyModalInDom();
+    if (!modal) return;
+    if (_awayPolicyCloseTimer) {
+      clearTimeout(_awayPolicyCloseTimer);
+      _awayPolicyCloseTimer = null;
+    }
+    const lockEl = modal.querySelector("#chkAwayLockTier3");
+    if (lockEl) lockEl.checked = Boolean(state.awayPolicy && state.awayPolicy.lock_guest_tier3);
+    const selected = new Set(
+      state.awayPolicy && Array.isArray(state.awayPolicy.auto_close_devices)
+        ? state.awayPolicy.auto_close_devices
+        : DEFAULT_AWAY_CLOSE_DEVICES
+    );
+    modal.querySelectorAll('input[name="awayPolicyDevice"]').forEach((cb) => {
+      cb.checked = selected.has(cb.value);
+    });
+    setAwayPolicyFeedback("", "");
+    modal.hidden = false;
+    modal.classList.remove("hidden");
+  }
+
+  function closeAwayPolicyModal() {
+    if (_awayPolicyCloseTimer) {
+      clearTimeout(_awayPolicyCloseTimer);
+      _awayPolicyCloseTimer = null;
+    }
+    const modal = document.getElementById("awayPolicyModal");
+    if (!modal) return;
+    setAwayPolicyFeedback("", "");
+    modal.hidden = true;
+    modal.classList.add("hidden");
+  }
+
+  async function saveAwayPolicy() {
+    const modal = document.getElementById("awayPolicyModal");
+    if (!modal) return false;
+    const saveBtn = modal.querySelector("#btnAwayPolicySave");
+    const lockEl = modal.querySelector("#chkAwayLockTier3");
+    const lock_guest_tier3 = Boolean(lockEl && lockEl.checked);
+    const auto_close_devices = Array.from(modal.querySelectorAll('input[name="awayPolicyDevice"]:checked'))
+      .map((cb) => String(cb.value || "").trim())
+      .filter((id) => AWAY_DEVICE_ID_SET.has(id));
+
+    if (saveBtn) saveBtn.disabled = true;
+    setAwayPolicyFeedback("Đang lưu cấu hình...", "");
+    try {
+      const res = await apiFetch("/api/house_mode/policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lock_guest_tier3, auto_close_devices }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        setAwayPolicyFeedback(data.error || "Không thể lưu cấu hình Vắng nhà.", "error");
+        return false;
+      }
+      state.awayPolicy = normalizeAwayPolicy(data.away_policy || { lock_guest_tier3, auto_close_devices });
+      if (data.snapshot) {
+        ingestAutomationData(data.snapshot);
+      } else {
+        renderHouseModeUI();
+      }
+      setAwayPolicyFeedback(data.reply || "Đã lưu cấu hình chế độ Vắng nhà.", "ok");
+      if (_awayPolicyCloseTimer) clearTimeout(_awayPolicyCloseTimer);
+      _awayPolicyCloseTimer = setTimeout(() => {
+        _awayPolicyCloseTimer = null;
+        closeAwayPolicyModal();
+      }, 700);
+      return true;
+    } catch (err) {
+      setAwayPolicyFeedback(`Lỗi kết nối máy chủ: ${err}`, "error");
+      return false;
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
     }
   }
 
@@ -2019,6 +2271,9 @@
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok !== false) {
         state.houseMode = String(data.house_mode || data.mode || nextMode).toUpperCase() === "AWAY" ? "AWAY" : "HOME";
+        if (data.away_policy && typeof data.away_policy === "object") {
+          state.awayPolicy = normalizeAwayPolicy(data.away_policy);
+        }
         if (data.snapshot) ingestAutomationData(data.snapshot);
         else renderHouseModeUI();
       }
@@ -2273,9 +2528,13 @@
         return;
       }
 
-      // House mode toggle
+      // House mode toggle & away policy config modal
       if (target.closest("#btnToggleHouseMode") || target.closest("#dashHouseModePill")) {
         toggleHouseMode();
+        return;
+      }
+      if (target.closest("#dashBtnAwayConfig") || target.closest("#btnAutoAwayConfig")) {
+        openAwayPolicyModal();
         return;
       }
 
@@ -2322,6 +2581,11 @@
 
     document.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
+        const awayModal = document.getElementById("awayPolicyModal");
+        if (awayModal && !awayModal.hidden && !awayModal.classList.contains("hidden")) {
+          closeAwayPolicyModal();
+          return;
+        }
         const modal = getModalRoot();
         if (modal && !modal.hidden && !modal.classList.contains("hidden")) {
           closeModal();
@@ -2374,6 +2638,9 @@
     refresh: fetchAutomationState,
     openModal,
     closeModal,
+    openAwayPolicyModal,
+    closeAwayPolicyModal,
+    saveAwayPolicy,
     getState: () => state,
   };
 

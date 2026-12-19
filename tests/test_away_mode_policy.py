@@ -439,3 +439,37 @@ def test_tier2_reset_all_isolated_to_own_automations_and_blocks_clear_all_users(
     assert t1_id in ids_after, f"Owner timer {t1_id} was wrongly deleted by Tier 2 reset! Remaining={ids_after}"
     assert t2_id not in ids_after, f"Tier 2 timer {t2_id} should have been deleted by its own reset! Remaining={ids_after}"
 
+
+def test_web_mobile_and_desktop_expose_away_policy_ui(isolated_away_env: dict[str, Any]) -> None:
+    """Verify /app, /, /automation and JS bundles expose away_policy UI controls and wiring."""
+    client: TestClient = isolated_away_env["client"]
+
+    r_app = client.get("/app")
+    assert r_app.status_code == 200
+    assert "mobileBtnAwayConfig" in r_app.text
+    assert "mobileAwayPolicyModal" in r_app.text
+    assert "mobileAwayGuestLockBanner" in r_app.text
+
+    r_home = client.get("/")
+    assert r_home.status_code == 200
+    assert "dashBtnAwayConfig" in r_home.text
+
+    r_auto = client.get("/automation")
+    assert r_auto.status_code == 200
+    assert "btnAutoAwayConfig" in r_auto.text
+
+    r_mob_js = client.get("/static/js/mobile_app.js")
+    if r_mob_js.status_code == 404:
+        r_mob_js = client.get("/js/mobile_app.js")
+    assert r_mob_js.status_code == 200
+    assert "/api/house_mode/policy" in r_mob_js.text
+    assert "away_policy_updated" in r_mob_js.text
+
+    r_auto_js = client.get("/static/js/automation_panel.js")
+    if r_auto_js.status_code == 404:
+        r_auto_js = client.get("/js/automation_panel.js")
+    assert r_auto_js.status_code == 200
+    assert "/api/house_mode/policy" in r_auto_js.text
+    assert "away_policy_updated" in r_auto_js.text
+
+

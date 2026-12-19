@@ -240,7 +240,10 @@
             </div>
             <div class="dash-auto-mode-row">
               <span class="dash-auto-mode-label">Chế độ nhà hiện tại</span>
-              <button type="button" class="btn-mini accent" id="dashHouseModePill" data-mode="HOME" title="Chuyển chế độ Ở nhà / Vắng nhà">Ở nhà</button>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn-mini accent" id="dashHouseModePill" data-mode="HOME" title="Chuyển chế độ Ở nhà / Vắng nhà">Ở nhà</button>
+                <button type="button" class="btn-mini" id="dashBtnAwayConfig" hidden>Cấu hình Vắng nhà</button>
+              </div>
             </div>
             <div id="desktopAutoFormPanel" class="auto-form-panel" hidden>
               <select id="autoKindSelect" class="auto-select" aria-label="Loại tự động hóa">
