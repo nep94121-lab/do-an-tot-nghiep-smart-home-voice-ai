@@ -364,3 +364,78 @@ def test_vietnamese_nlu_configures_away_policy(isolated_away_env: dict[str, Any]
         assert engine.away_policy["lock_guest_tier3"] is True
 
     asyncio.run(_run())
+
+
+def test_tier2_reset_all_isolated_to_own_automations_and_blocks_clear_all_users(
+    isolated_away_env: dict[str, Any],
+) -> None:
+    client: TestClient = isolated_away_env["client"]
+
+    def _create_confirmed_timer(headers: dict[str, str], device_id: str, seconds: int) -> str:
+        stage = client.post(
+            "/api/timers",
+            json={"device_id": device_id, "action": "turn_on", "seconds": seconds},
+            headers=headers,
+        )
+        assert stage.status_code == 200, stage.text
+        st_js = stage.json()
+        tok = st_js.get("confirm_token") or ""
+        assert tok, f"Missing confirm_token on timer stage: {st_js}"
+        done = client.post(
+            "/api/timers",
+            json={"device_id": device_id, "action": "turn_on", "seconds": seconds, "confirm_token": tok},
+            headers=headers,
+        )
+        assert done.status_code == 200, done.text
+        d_js = done.json()
+        assert d_js.get("executed") is True, d_js
+        tid = d_js.get("timer_id") or (d_js.get("timer") or {}).get("id") or (d_js.get("timer") or {}).get("timer_id")
+        if not tid:
+            rows = client.get("/api/timers", headers=headers).json().get("timers", [])
+            matched = [r for r in rows if r.get("device_id") == device_id]
+            assert matched, f"Timer for {device_id} not found in {rows}"
+            tid = matched[-1].get("timer_id") or matched[-1].get("id")
+        assert tid
+        return str(tid)
+
+    # Tier 1 creates a timer at +600s; Tier 2 creates a timer at +1800s (avoids Tier 1 time conflict)
+    t1_id = _create_confirmed_timer(OWNER_HEADERS, "living_room_light", 600)
+    t2_id = _create_confirmed_timer(FAMILY_HEADERS, "bedroom_light", 1800)
+
+    # Tier 2 is strictly blocked on clear_all_users=True, scope=factory, and scope=devices
+    for payload in (
+        {"scope": "all", "clear_all_users": True},
+        {"scope": "factory"},
+        {"scope": "devices"},
+    ):
+        r_deny = client.post("/api/automation/reset", json=payload, headers=FAMILY_HEADERS)
+        assert r_deny.status_code == 403, f"Expected 403 for {payload}: {r_deny.status_code} {r_deny.text}"
+        assert r_deny.json().get("rbac_blocked") is True
+
+    # Tier 2 scope=all requires 2-step confirmation first (nothing executed yet)
+    r_stage = client.post("/api/automation/reset", json={"scope": "all"}, headers=FAMILY_HEADERS)
+    assert r_stage.status_code == 200, r_stage.text
+    stage_js = r_stage.json()
+    assert stage_js["requires_confirmation"] is True
+    assert stage_js["executed"] is False
+    confirm_token = stage_js.get("confirm_token") or ""
+    assert confirm_token
+
+    timers_before = client.get("/api/timers", headers=OWNER_HEADERS).json()["timers"]
+    ids_before = {str(t.get("timer_id") or t.get("id")) for t in timers_before}
+    assert t1_id in ids_before and t2_id in ids_before
+
+    # Confirm step 2 as Tier 2 -> ONLY Tier 2's timer is deleted; Tier 1's timer stays intact
+    r_confirm = client.post(
+        "/api/automation/reset",
+        json={"scope": "all", "confirmed": True, "confirm_token": confirm_token},
+        headers=FAMILY_HEADERS,
+    )
+    assert r_confirm.status_code == 200, r_confirm.text
+    assert r_confirm.json()["executed"] is True
+
+    timers_after = client.get("/api/timers", headers=OWNER_HEADERS).json()["timers"]
+    ids_after = {str(t.get("timer_id") or t.get("id")) for t in timers_after}
+    assert t1_id in ids_after, f"Owner timer {t1_id} was wrongly deleted by Tier 2 reset! Remaining={ids_after}"
+    assert t2_id not in ids_after, f"Tier 2 timer {t2_id} should have been deleted by its own reset! Remaining={ids_after}"
+
