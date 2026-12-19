@@ -1814,6 +1814,19 @@ def parse_direct_device_intents_vi(
     # Split into punctuation/sentence/contrast segments so negated/keep-unchanged clauses exclude only their target device;
     # a pure utterance-wide cancellation/deferral clause with no target device aborts the whole utterance.
     pre_segments = re.split(r"\s*(?:,|;|\.{2,}|…|\.(?=\s)|\bchứ\b|\bnhưng\b)\s*", seg_prep, flags=re.IGNORECASE)
+    _SUB_CONJ_RE = re.compile(r"\s+(?:\bvà\b|\bva\b|\bcòn\b|\bcon\b|\brồi\b|\broi\b)\s+", flags=re.IGNORECASE)
+    expanded_pre_segments: list[str] = []
+    for _seg in pre_segments:
+        _seg_s = _seg.strip(" .!?…")
+        if not _seg_s:
+            continue
+        if _CLAUSE_NEGATED_OR_KEEP_RE.search(_seg_s) or _NEGATED_OR_RHETORICAL_DIRECT_RE.search(_seg_s):
+            _sub_parts = [p.strip(" .!?…") for p in _SUB_CONJ_RE.split(_seg_s) if p.strip(" .!?…")]
+            if len(_sub_parts) >= 2:
+                expanded_pre_segments.extend(_sub_parts)
+                continue
+        expanded_pre_segments.append(_seg_s)
+    pre_segments = expanded_pre_segments
     kept_segments: list[str] = []
     for seg in pre_segments:
         seg_s = seg.strip(" .!?…")

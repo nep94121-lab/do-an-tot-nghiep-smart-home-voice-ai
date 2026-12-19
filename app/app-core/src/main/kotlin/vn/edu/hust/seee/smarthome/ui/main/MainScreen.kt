@@ -340,10 +340,14 @@ fun MainScreen(
     voiceAudioEngine.stopMicCapture()
     voiceAudioEngine.stopPlaybackImmediately()
     isListeningMic = false
+    echoGuardActive = false
+    micErrorState = false
+    micRmsLevel = 0f
     httpClient.clearSession()
     reconciler.reset()
 
     activeSessionToken = ""
+    authEmail = ""
     selectedTier = 0
     activeSpeakerName = "Chưa đăng nhập"
     serverSynced = false
@@ -2016,6 +2020,7 @@ fun MainScreen(
             gName.ifBlank { if (tierVal == 2) "Gia đình (QR)" else "Khách mời (QR)" }
           }
           selectedTier = tierVal
+          authEmail = ""
           activeSpeakerName = dispName
           guestSessionExpiresAtEpochSec = expAt
           guestSessionDurationLabel = durLabel
@@ -2522,6 +2527,8 @@ fun MainScreen(
   fun stopLiveMicRecognition() {
     if (!isListeningMic && !voiceAudioEngine.isRecording()) return
     isListeningMic = false
+    echoGuardActive = false
+    micRmsLevel = 0f
     voiceAudioEngine.stopMicCapture()
     if (wsConnected && wsGeminiConnected && sentAnyWsMicChunk && wsEndSentForTurn.compareAndSet(false, true)) {
       activeVoiceTurnStartMs = System.currentTimeMillis()
@@ -2585,6 +2592,9 @@ fun MainScreen(
       },
       onUtteranceEnded = { capturedPcm ->
         scope.launch(Dispatchers.Main) {
+          echoGuardActive = false
+          micRmsLevel = 0f
+          micErrorState = false
           hasVoiceCommandResult = true
           lastSpokenText = "Đang nhận dạng giọng nói..."
           speakerReply = "Đang xử lý..."
@@ -2617,6 +2627,8 @@ fun MainScreen(
       onError = { errMsg ->
         scope.launch(Dispatchers.Main) {
           isListeningMic = false
+          echoGuardActive = false
+          micRmsLevel = 0f
           hasVoiceCommandResult = true
           micErrorState = true
           speakerReply = errMsg

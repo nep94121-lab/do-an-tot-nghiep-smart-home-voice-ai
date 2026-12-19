@@ -111,19 +111,26 @@ fun DeviceRowCard(
   textSecondary: Color,
   onToggle: (Boolean) -> Unit,
   boardOnline: Boolean = true,
+  awayLocked: Boolean = false,
   lastSeenVi: String = "",
   onOfflineTap: () -> Unit = {},
 ) {
   val offlineRed = Color(0xFFC83E3B)
   val offlineBg = Color(0xFFFEF5F5)
   val offlineBorder = Color(0xFFEBC8C7)
+  val awayAmber = Color(0xFF9D6825)
+  val awayBg = Color(0xFFF6EFE4)
+  val awayBorder = Color(0xFFE0C8A4)
+  val isBlocked = !boardOnline || awayLocked
   val rowBg = when {
     !boardOnline -> offlineBg
+    awayLocked -> awayBg
     isOn -> Color(0xFFF8FCFC)
     else -> Color(0xFFF5F7F7)
   }
   val rowBorder = when {
     !boardOnline -> offlineBorder
+    awayLocked -> awayBorder
     isOn -> Color(0xFFB9DEDB)
     else -> cardBorder
   }
@@ -144,7 +151,7 @@ fun DeviceRowCard(
       .clip(RoundedCornerShape(12.dp))
       .background(rowBg)
       .border(1.dp, rowBorder, RoundedCornerShape(12.dp))
-      .then(if (!boardOnline) Modifier.clickable { onOfflineTap() } else Modifier)
+      .then(if (isBlocked) Modifier.clickable { onOfflineTap() } else Modifier)
       .padding(horizontal = 10.dp, vertical = 7.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
@@ -158,7 +165,15 @@ fun DeviceRowCard(
           .border(1.dp, rowBorder, RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center,
       ) {
-        LineIcon(dev.icon, if (boardOnline) accentCyan else offlineRed, 16)
+        LineIcon(
+          dev.icon,
+          when {
+            !boardOnline -> offlineRed
+            awayLocked -> awayAmber
+            else -> accentCyan
+          },
+          16,
+        )
       }
       Spacer(modifier = Modifier.width(8.dp))
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -188,6 +203,19 @@ fun DeviceRowCard(
                 .border(1.dp, offlineBorder, RoundedCornerShape(999.dp))
                 .padding(horizontal = 6.dp, vertical = 1.dp),
             )
+          } else if (awayLocked) {
+            Text(
+              text = "Tạm khóa",
+              color = awayAmber,
+              fontSize = 10.sp,
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+              modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0xFFFCF7EE))
+                .border(1.dp, awayBorder, RoundedCornerShape(999.dp))
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+            )
           }
         }
         Text(
@@ -207,28 +235,42 @@ fun DeviceRowCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
+        } else if (awayLocked) {
+          Text(
+            text = "Đang khóa khi Vắng nhà",
+            color = awayAmber,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
         }
       }
     }
 
-    Switch(
-      checked = isOn,
-      onCheckedChange = { newVal ->
-        if (boardOnline) onToggle(newVal) else onOfflineTap()
-      },
-      enabled = boardOnline,
-      modifier = Modifier.heightIn(min = 38.dp),
-      colors = SwitchDefaults.colors(
-        checkedThumbColor = Color.White,
-        checkedTrackColor = accentCyan,
-        uncheckedThumbColor = textSecondary,
-        uncheckedTrackColor = cardBorder,
-        disabledCheckedThumbColor = Color.White.copy(alpha = 0.7f),
-        disabledCheckedTrackColor = accentCyan.copy(alpha = 0.35f),
-        disabledUncheckedThumbColor = textSecondary.copy(alpha = 0.55f),
-        disabledUncheckedTrackColor = cardBorder.copy(alpha = 0.6f),
-      ),
-    )
+    Box(
+      modifier = if (isBlocked) Modifier.clickable { onOfflineTap() } else Modifier,
+      contentAlignment = Alignment.Center,
+    ) {
+      Switch(
+        checked = isOn,
+        onCheckedChange = { newVal ->
+          if (!isBlocked) onToggle(newVal) else onOfflineTap()
+        },
+        enabled = !isBlocked,
+        modifier = Modifier.heightIn(min = 38.dp),
+        colors = SwitchDefaults.colors(
+          checkedThumbColor = Color.White,
+          checkedTrackColor = accentCyan,
+          uncheckedThumbColor = textSecondary,
+          uncheckedTrackColor = cardBorder,
+          disabledCheckedThumbColor = Color.White.copy(alpha = 0.7f),
+          disabledCheckedTrackColor = accentCyan.copy(alpha = 0.35f),
+          disabledUncheckedThumbColor = textSecondary.copy(alpha = 0.55f),
+          disabledUncheckedTrackColor = cardBorder.copy(alpha = 0.6f),
+        ),
+      )
+    }
   }
 }
 

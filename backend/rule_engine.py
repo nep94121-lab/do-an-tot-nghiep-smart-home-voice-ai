@@ -2896,6 +2896,10 @@ class SmartHomeEngine(EngineVoiceRbacMixin, EngineTimersMixin, EngineRulesMixin)
 
             for dev_id in ap["auto_close_devices"]:
                 act = "close" if dev_id == "main_door" else "turn_off"
+                desired_state = "CLOSED" if dev_id == "main_door" else "OFF"
+                cur_state = str((root.devices.get(dev_id) or self.devices.get(dev_id) or {}).get("state") or "").strip().upper()
+                if cur_state == desired_state:
+                    continue
                 res_dev = await self.execute_device_action(
                     dev_id,
                     act,

@@ -229,12 +229,21 @@ fun AccountScreenTab(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text(if (selectedTier == 3 && guestSessionName.isNotBlank()) "Khách" else "Email", color = textSecondary, fontSize = 13.sp)
+            Text(
+              text = if ((selectedTier == 2 || selectedTier == 3) && authEmail.isBlank()) {
+                if (selectedTier == 3) "Khách" else "Thành viên"
+              } else {
+                "Email"
+              },
+              color = textSecondary,
+              fontSize = 13.sp,
+            )
             Text(
               text = when {
                 !isAuthenticated -> "Chưa đăng nhập"
-                selectedTier == 3 && guestSessionName.isNotBlank() -> guestSessionName
                 authEmail.isNotBlank() -> authEmail
+                guestSessionName.isNotBlank() -> guestSessionName
+                selectedTier == 2 -> "Phiên QR gia đình"
                 else -> "Phiên QR khách"
               },
               color = textPrimary,

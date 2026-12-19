@@ -327,6 +327,7 @@ class VoiceAudioEngine(
         onError(e.message ?: "Lỗi thu âm micro.")
       } finally {
         recordingActive.set(false)
+        onRmsLevel(0f, false)
         try { recorder?.stop() } catch (_: Exception) {}
         try { agc?.release() } catch (_: Exception) {}
         try { recorder?.release() } catch (_: Exception) {}

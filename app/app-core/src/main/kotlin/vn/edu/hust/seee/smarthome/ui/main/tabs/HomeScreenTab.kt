@@ -523,12 +523,7 @@ fun HomeScreenTab(
         val isOn = deviceStates[dev.serverId] == true
         val lockedOffline = !boardOnline && (dev.serverId in offlineLockedDevices)
         val devOnline = boardOnline && (deviceBoardOnline[dev.serverId] != false) && !lockedOffline
-        val effectiveOnline = devOnline && !isGuestLockedByAway
-        val devLastSeen = if (isGuestLockedByAway && devOnline) {
-          "Khóa khi Vắng nhà"
-        } else {
-          deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
-        }
+        val devLastSeen = deviceLastSeenVi[dev.serverId].orEmpty().ifBlank { boardLastSeenVi }
         DeviceRowCard(
           dev = dev,
           isOn = isOn,
@@ -537,7 +532,8 @@ fun HomeScreenTab(
           textPrimary = textPrimary,
           textSecondary = textSecondary,
           onToggle = { newValue -> onToggleDevice(dev, newValue) },
-          boardOnline = effectiveOnline,
+          boardOnline = devOnline,
+          awayLocked = isGuestLockedByAway && devOnline,
           lastSeenVi = devLastSeen,
           onOfflineTap = { onDeviceOfflineTap(dev) },
         )
