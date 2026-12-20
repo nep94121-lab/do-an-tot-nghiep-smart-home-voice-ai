@@ -5,7 +5,7 @@
  * Bypass: /api/*, /ws, and all non-GET requests
  */
 
-const CACHE_NAME = 'smarthome-cache-v3';
+const CACHE_NAME = 'smarthome-cache-v4';
 
 const SHELL_ASSETS = [
   '/offline.html',
@@ -16,7 +16,9 @@ const SHELL_ASSETS = [
   '/static/js/voice_command.js',
   '/static/js/app.js',
   '/static/js/mobile_app.js',
-  '/favicon.ico'
+  '/favicon.ico',
+  '/static/icons/favicon.svg',
+  '/static/icons/icon-192.png'
 ];
 
 // 1. Install Event: Precache static assets and skip waiting

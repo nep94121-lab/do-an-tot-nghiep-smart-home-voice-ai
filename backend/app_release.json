@@ -1,0 +1,12 @@
+{
+  "version_code": 3,
+  "version_name": "1.2",
+  "apk_filename": "SmartHomeVoiceAI-latest.apk",
+  "download_path": "/static/downloads/SmartHomeVoiceAI-latest.apk",
+  "sha256": "cce739e85ef36d1662c1d771dc253c03f07a50edf1fc30be9c8c0ccc7ed77031",
+  "size_bytes": 15939444,
+  "min_supported_version_code": 1,
+  "force_update": false,
+  "released_at": "2026-12-20T22:14:59+07:00",
+  "notes": "Đồng bộ bộ icon & favicon mới; thêm tự động kiểm tra và tải cập nhật ứng dụng ngay trong app (SHA-256)."
+}

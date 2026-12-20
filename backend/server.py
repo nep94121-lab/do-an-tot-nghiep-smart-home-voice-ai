@@ -709,6 +709,9 @@ async def hardware_usb_flash_guide_doc() -> Response:
 
 @app.get("/favicon.ico")
 async def favicon() -> Response:
+    fav_path = STATIC_DIR / "favicon.ico"
+    if fav_path.is_file():
+        return FileResponse(fav_path, media_type="image/x-icon")
     return Response(status_code=204)
 
 
@@ -830,6 +833,45 @@ def _resolve_deployment_version_info() -> dict[str, Any]:
 async def api_version() -> JSONResponse:
     """Trả về mã băm commit SHA triển khai hiện tại (Deployment SHA Proof)."""
     return JSONResponse(_resolve_deployment_version_info())
+
+
+@app.get("/api/app/latest")
+async def api_app_latest(request: Request) -> JSONResponse:
+    """Metadata công khai để ứng dụng Android tự kiểm tra và tải bản cập nhật APK."""
+    meta_path = ROOT / "backend" / "app_release.json"
+    if not meta_path.is_file():
+        return JSONResponse({"ok": False, "error": "Chưa có thông tin bản phát hành APK."}, status_code=404)
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": f"Không đọc được cấu hình bản phát hành: {exc}"}, status_code=500)
+    apk_filename = str(meta.get("apk_filename") or "SmartHomeVoiceAI-latest.apk").strip()
+    download_path = str(meta.get("download_path") or f"/static/downloads/{apk_filename}").strip()
+    if not download_path.startswith("/"):
+        download_path = "/" + download_path
+    apk_file = STATIC_DIR / "downloads" / apk_filename
+    exists = apk_file.is_file()
+    size_bytes = int(apk_file.stat().st_size) if exists else int(meta.get("size_bytes") or 0)
+    base_url = str(request.base_url).rstrip("/")
+    fwd_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    if fwd_proto == "https" and base_url.startswith("http://"):
+        base_url = "https://" + base_url[len("http://"):]
+    apk_url = base_url + download_path
+    return JSONResponse({
+        "ok": True,
+        "version_code": int(meta.get("version_code") or 1),
+        "version_name": str(meta.get("version_name") or "1.0"),
+        "apk_filename": apk_filename,
+        "apk_url": apk_url,
+        "download_path": download_path,
+        "available": exists,
+        "size_bytes": size_bytes,
+        "sha256": str(meta.get("sha256") or ""),
+        "min_supported_version_code": int(meta.get("min_supported_version_code") or 1),
+        "force_update": bool(meta.get("force_update", False)),
+        "released_at": str(meta.get("released_at") or ""),
+        "notes": str(meta.get("notes") or ""),
+    })
 
 
 @app.get("/api/health")

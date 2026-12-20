@@ -75,12 +75,14 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
+import vn.edu.hust.seee.smarthome.data.AppUpdater
 import vn.edu.hust.seee.smarthome.data.DeviceSyncReconciler
 import vn.edu.hust.seee.smarthome.data.HttpApiResult
 import vn.edu.hust.seee.smarthome.data.ReconciledDeviceInput
 import vn.edu.hust.seee.smarthome.data.ServerHttpClient
 import vn.edu.hust.seee.smarthome.data.SnapshotParser
 import vn.edu.hust.seee.smarthome.data.VoiceAudioEngine
+import vn.edu.hust.seee.smarthome.ui.main.components.AppUpdateHost
 import vn.edu.hust.seee.smarthome.ui.main.components.BottomTabItem
 import vn.edu.hust.seee.smarthome.ui.main.models.AuditLogEntry
 import vn.edu.hust.seee.smarthome.ui.main.models.AutomationRuleItem
@@ -259,6 +261,9 @@ fun MainScreen(
   val snackbarHostState = remember { SnackbarHostState() }
   var automationStatusMessage by remember { mutableStateOf("") }
   var automationStatusIsError by remember { mutableStateOf(false) }
+
+  val installedVersion = remember { AppUpdater.getInstalledVersion(context) }
+  var manualUpdateCheckTick by remember { mutableIntStateOf(0) }
 
   val deviceStates = remember {
     mutableStateMapOf(
@@ -3183,6 +3188,8 @@ fun MainScreen(
               }
             },
             onQrCodeScanned = { code -> redeemGuestQrCode(code) },
+            appVersionLabel = "v${installedVersion.versionName}",
+            onCheckAppUpdate = { manualUpdateCheckTick += 1 },
             accentCyan = accentCyan,
             accentRed = accentRed,
             cardBg = cardBg,
@@ -3267,6 +3274,18 @@ fun MainScreen(
         },
       )
     }
+
+    AppUpdateHost(
+      serverBaseUrl = activeWorkingBaseState.ifBlank { serverBaseUrl.ifBlank { ServerHttpClient.DEFAULT_PRIMARY_BASE } },
+      isOnlineMode = isOnlineMode,
+      manualCheckTrigger = manualUpdateCheckTick,
+      cardBg = cardBg,
+      textPrimary = textPrimary,
+      textSecondary = textSecondary,
+      accentCyan = accentCyan,
+      accentRed = accentRed,
+      onFeedback = { msg, isErr -> showAutomationFeedback(msg, isError = isErr) },
+    )
 
     pendingConfirmation?.let { pending ->
       AlertDialog(

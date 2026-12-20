@@ -473,3 +473,21 @@ def test_web_mobile_and_desktop_expose_away_policy_ui(isolated_away_env: dict[st
     assert "away_policy_updated" in r_auto_js.text
 
 
+def test_app_latest_update_metadata_and_favicon_endpoint(isolated_away_env: dict[str, Any]) -> None:
+    """Verify public /api/app/latest metadata endpoint and /favicon.ico binary response."""
+    client: TestClient = isolated_away_env["client"]
+
+    r = client.get("/api/app/latest")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ok"] is True
+    assert int(data["version_code"]) >= 3
+    assert data["version_name"]
+    assert data["apk_url"].endswith("/static/downloads/SmartHomeVoiceAI-latest.apk")
+
+    r_fav = client.get("/favicon.ico")
+    assert r_fav.status_code == 200
+    assert r_fav.content[:4] == b"\x00\x00\x01\x00"
+
+
+

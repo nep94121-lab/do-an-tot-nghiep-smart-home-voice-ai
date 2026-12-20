@@ -164,6 +164,8 @@ fun AccountScreenTab(
   onRefreshLogsDashboard: () -> Unit = {},
   onAddKnowledgeEntry: (topic: String, keywords: String, content: String, minTier: Int) -> Unit = { _, _, _, _ -> },
   voiceTelemetry: VoiceLatencyTelemetry = VoiceLatencyTelemetry(),
+  appVersionLabel: String = "",
+  onCheckAppUpdate: () -> Unit = {},
 ) {
   var nowEpochSec by remember { mutableDoubleStateOf(System.currentTimeMillis() / 1000.0) }
   LaunchedEffect(accountSubScreen, isAuthenticated, selectedTier, guestSessionExpiresAtEpochSec, guestInviteExpiresAtEpochSec, guestInvitesList.size) {
@@ -306,6 +308,13 @@ fun AccountScreenTab(
           MenuLinkItem("Cài đặt máy chủ (${activeWorkingBase.ifBlank { serverBaseUrl.ifBlank { "Mặc định" } }})", textPrimary, textSecondary) {
             onNavigateSubScreen("settings")
           }
+          Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(cardBorder))
+          MenuLinkItem(
+            title = if (appVersionLabel.isNotBlank()) "Kiểm tra cập nhật ($appVersionLabel)" else "Kiểm tra cập nhật ứng dụng",
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            onClick = onCheckAppUpdate,
+          )
 
           if (isAuthenticated && selectedTier == 1) {
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(cardBorder))

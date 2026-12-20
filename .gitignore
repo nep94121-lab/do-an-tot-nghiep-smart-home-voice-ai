@@ -70,3 +70,6 @@ desktop.ini
 .coverage
 htmlcov/
 .agents/teamwork/**/*.log
+# Local served APK downloads (published separately, not committed as large binaries)
+web/downloads/
+
