@@ -102,6 +102,7 @@ fun HomeScreenTab(
   guestName: String = "",
   awayPolicy: AwayPolicyConfig = AwayPolicyConfig(),
   onSaveAwayPolicy: (AwayPolicyConfig) -> Unit = {},
+  onOpen3dViewer: () -> Unit = {},
 ) {
   var showAwayConfigDialog by remember { mutableStateOf(false) }
   val isGuestLockedByAway = selectedTier == 3 && houseMode.equals("AWAY", true) && awayPolicy.lockGuestTier3
@@ -469,16 +470,36 @@ fun HomeScreenTab(
           fontSize = 15.sp,
           fontWeight = FontWeight.SemiBold,
         )
-        Text(
-          text = "$activeDevicesCount/$totalDevs đang bật",
-          color = if (boardOnline) accentCyan else accentRed,
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Medium,
-          modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (boardOnline) Color(0xFFE6F3F2) else Color(0xFFFDECEC))
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-        )
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Box(
+            modifier = Modifier
+              .clip(RoundedCornerShape(999.dp))
+              .background(Color(0xFFE6F3F2))
+              .border(1.dp, accentCyan.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+              .clickable { onOpen3dViewer() }
+              .padding(horizontal = 10.dp, vertical = 3.dp),
+          ) {
+            Text(
+              text = "Xem 3D",
+              color = accentCyan,
+              fontSize = 11.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
+          Text(
+            text = "$activeDevicesCount/$totalDevs đang bật",
+            color = if (boardOnline) accentCyan else accentRed,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+              .clip(RoundedCornerShape(999.dp))
+              .background(if (boardOnline) Color(0xFFE6F3F2) else Color(0xFFFDECEC))
+              .padding(horizontal = 10.dp, vertical = 3.dp),
+          )
+        }
       }
 
       Row(

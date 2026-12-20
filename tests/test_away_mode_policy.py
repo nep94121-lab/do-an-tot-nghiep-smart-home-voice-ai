@@ -490,4 +490,16 @@ def test_app_latest_update_metadata_and_favicon_endpoint(isolated_away_env: dict
     assert r_fav.content[:4] == b"\x00\x00\x01\x00"
 
 
+def test_view3d_standalone_page_serves_model_viewer(isolated_away_env: dict[str, Any]) -> None:
+    """Verify /view3d serves lightweight WebView-ready 3D house viewer."""
+    client: TestClient = isolated_away_env["client"]
+    r = client.get("/view3d")
+    assert r.status_code == 200
+    assert "house3dViewport" in r.text
+    assert "/static/house3d.js" in r.text
+    assert "/static/vendor/three.min.js" in r.text
+    assert "/static/vendor/GLTFLoader.js" in r.text
+
+
+
 

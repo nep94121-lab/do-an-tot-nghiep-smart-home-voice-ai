@@ -373,6 +373,12 @@ async def mobile_app_index(request: Request) -> Response:
     return _serve_cached_html(request, MOBILE_APP_DIR / "index.html")
 
 
+@app.get("/view3d")
+async def view3d_page(request: Request) -> Response:
+    """Trang xem mô hình 3D gọn tối ưu cho WebView điện thoại Android."""
+    return _serve_cached_html(request, STATIC_DIR / "view3d.html")
+
+
 @app.get("/mobile")
 async def mobile_redirect() -> RedirectResponse:
     """Chuyển hướng 307 từ /mobile về ứng dụng /app."""

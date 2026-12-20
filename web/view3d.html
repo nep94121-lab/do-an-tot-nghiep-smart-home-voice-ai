@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#066f77">
+  <title>Mô hình 3D · Nhà thông minh</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icons/favicon.svg?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v=2">
+  <link rel="shortcut icon" href="/static/favicon.ico?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png?v=2">
+  <style>
+    :root {
+      --accent: #066f77;
+      --accent-soft: #e6f3f2;
+      --ink: #172b31;
+      --muted: #55676d;
+      --line: #d9e4e6;
+      --bg: #eef4f4;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+    }
+    .viewer-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+    .viewer-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom: 1px solid var(--line);
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .viewer-toolbar::-webkit-scrollbar { display: none; }
+    .cam-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .cam-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .viewport-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background: linear-gradient(180deg, #dce9eb 0%, #eef4f4 55%, #dfe8e9 100%);
+      overflow: hidden;
+    }
+    #house3dViewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #house3dViewport canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    #house3dLabels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .house3d-pin, .module-pin, .device-pin {
+      position: absolute;
+      pointer-events: auto;
+      transform: translate(-50%, -100%);
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(6, 111, 119, 0.35);
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 500;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+      white-space: nowrap;
+    }
+    .house3d-pin .pin-state, .module-pin .pin-state, .device-pin .pin-state {
+      color: var(--accent);
+      font-weight: 600;
+      margin-left: 4px;
+    }
+    .status-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--line);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .status-pill.err {
+      color: #b42318;
+      border-color: #f4c7c3;
+      background: #fef2f2;
+    }
+    .hint-bar {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(23, 43, 49, 0.72);
+      color: #fff;
+      font-size: 11px;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 4;
+    }
+  </style>
+</head>
+<body>
+  <div class="viewer-shell">
+    <div class="viewer-toolbar" role="toolbar" aria-label="Góc nhìn mô hình 3D">
+      <button type="button" class="cam-btn active" data-cam="overview">Toàn cảnh</button>
+      <button type="button" class="cam-btn" data-cam="living">Phòng khách</button>
+      <button type="button" class="cam-btn" data-cam="bedroom">Phòng ngủ</button>
+      <button type="button" class="cam-btn" data-cam="door">Cửa chính</button>
+      <button type="button" class="cam-btn" data-cam="garden">Sân vườn</button>
+      <button type="button" class="cam-btn" data-cam="board">Mạch ESP</button>
+      <button type="button" class="cam-btn" data-cam="rotate">Tự xoay</button>
+      <button type="button" class="cam-btn active" id="btnToggle3dLabels" aria-pressed="true">Ẩn nhãn</button>
+    </div>
+    <div class="viewport-wrap">
+      <div id="statusPill" class="status-pill">Đang tải mô hình 3D…</div>
+      <div id="house3dViewport" role="img" aria-label="Mô hình ngôi nhà thông minh 3D">
+        <div id="house3dLabels"></div>
+      </div>
+      <div class="hint-bar">Kéo để xoay · Chụm 2 ngón phóng to · Chạm thiết bị để bật/tắt</div>
+    </div>
+  </div>
+
+  <script src="/static/vendor/three.min.js"></script>
+  <script src="/static/vendor/GLTFLoader.js"></script>
+  <script src="/static/house3d.js?v=3.1"></script>
+  <script>
+    (function () {
+      const statusEl = document.getElementById("statusPill");
+      const params = new URLSearchParams(window.location.search);
+      const token = (params.get("token") || "").trim();
+
+      function setStatus(msg, isErr) {
+        if (!statusEl) return;
+        statusEl.textContent = msg;
+        statusEl.classList.toggle("err", Boolean(isErr));
+      }
+
+      function authHeaders(extra) {
+        const h = Object.assign({}, extra || {});
+        if (token) {
+          h["Authorization"] = "Bearer " + token;
+          h["X-Session-Token"] = token;
+        }
+        return h;
+      }
+
+      async function toggleDevice(deviceId) {
+        try {
+          const res = await fetch("/api/device_control", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ device_id: deviceId, action: "toggle" }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || data.ok === false) {
+            setStatus(data.error || "Không có quyền điều khiển thiết bị này.", true);
+            return;
+          }
+          if (data.snapshot) applySnapshot(data.snapshot);
+          else fetchState();
+        } catch (_e) {
+          setStatus("Mất kết nối máy chủ.", true);
+        }
+      }
+
+      function applySnapshot(snap) {
+        if (!snap || !window.SmartHome3D) return;
+        const devs = Array.isArray(snap.devices)
+          ? snap.devices
+          : (snap.devices && typeof snap.devices === "object" ? Object.values(snap.devices) : []);
+        if (devs.length > 0 && typeof window.SmartHome3D.updateDevices === "function") {
+          window.SmartHome3D.updateDevices(devs, snap.mqtt || {}, true);
+        }
+        if (typeof window.SmartHome3D.updateSensors === "function") {
+          window.SmartHome3D.updateSensors(snap.mqtt || {}, true);
+        }
+      }
+
+      async function fetchState() {
+        try {
+          const res = await fetch("/api/state", {
+            credentials: "same-origin",
+            headers: authHeaders(),
+            cache: "no-store",
+          });
+          if (!res.ok) {
+            setStatus(res.status === 401 ? "Cần đăng nhập để đồng bộ 3D." : "Không tải được trạng thái.", true);
+            return;
+          }
+          const snap = await res.json();
+          applySnapshot(snap);
+          setStatus("Đồng bộ trực tuyến", false);
+        } catch (_e) {
+          setStatus("Mất kết nối máy chủ", true);
+        }
+      }
+
+      let ws = null;
+      function connectWs() {
+        try {
+          const proto = window.location.protocol === "https:" ? "wss://" : "ws://";
+          const qs = token ? ("?token=" + encodeURIComponent(token)) : "";
+          ws = new WebSocket(proto + window.location.host + "/ws" + qs);
+          ws.onopen = () => setStatus("Đồng bộ trực tuyến (WS)", false);
+          ws.onmessage = (ev) => {
+            try {
+              const msg = JSON.parse(ev.data);
+              if (msg && (msg.type === "state_snapshot" || msg.type === "state")) {
+                applySnapshot(msg.snapshot || msg);
+              } else if (msg && msg.devices) {
+                applySnapshot(msg);
+              } else if (msg && (msg.type === "device_update" || msg.type === "house_mode_changed")) {
+                fetchState();
+              }
+            } catch (_e) {}
+          };
+          ws.onclose = () => {
+            setTimeout(connectWs, 3000);
+          };
+        } catch (_e) {}
+      }
+
+      function wireToolbar() {
+        const buttons = document.querySelectorAll(".cam-btn[data-cam]");
+        buttons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const view = btn.getAttribute("data-cam");
+            buttons.forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            if (window.SmartHome3D && typeof window.SmartHome3D.setCameraView === "function") {
+              window.SmartHome3D.setCameraView(view);
+            }
+          });
+        });
+        const lblBtn = document.getElementById("btnToggle3dLabels");
+        if (lblBtn) {
+          lblBtn.addEventListener("click", () => {
+            if (window.SmartHome3D && typeof window.SmartHome3D.toggleLabelsVisible === "function") {
+              window.SmartHome3D.toggleLabelsVisible();
+              const vis = Boolean(window.SmartHome3D.areLabelsVisible && window.SmartHome3D.areLabelsVisible());
+              lblBtn.classList.toggle("active", vis);
+              lblBtn.setAttribute("aria-pressed", String(vis));
+              lblBtn.textContent = vis ? "Ẩn nhãn" : "Hiện nhãn";
+            }
+          });
+        }
+      }
+
+      window.addEventListener("load", () => {
+        wireToolbar();
+        if (!window.SmartHome3D || typeof window.SmartHome3D.init !== "function") {
+          setStatus("Không tải được bộ dựng 3D.", true);
+          return;
+        }
+        try {
+          window.SmartHome3D.init("house3dViewport", "house3dLabels", toggleDevice);
+          setStatus("Đang đồng bộ trạng thái…", false);
+          fetchState();
+          connectWs();
+          setInterval(fetchState, 6000);
+        } catch (err) {
+          setStatus("Thiết bị không hỗ trợ WebGL 3D.", true);
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        if (window.SmartHome3D && typeof window.SmartHome3D.onResize === "function") {
+          window.SmartHome3D.onResize();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

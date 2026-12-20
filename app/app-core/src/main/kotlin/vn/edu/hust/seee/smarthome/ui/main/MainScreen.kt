@@ -84,6 +84,7 @@ import vn.edu.hust.seee.smarthome.data.SnapshotParser
 import vn.edu.hust.seee.smarthome.data.VoiceAudioEngine
 import vn.edu.hust.seee.smarthome.ui.main.components.AppUpdateHost
 import vn.edu.hust.seee.smarthome.ui.main.components.BottomTabItem
+import vn.edu.hust.seee.smarthome.ui.main.components.House3dViewerDialog
 import vn.edu.hust.seee.smarthome.ui.main.models.AuditLogEntry
 import vn.edu.hust.seee.smarthome.ui.main.models.AutomationRuleItem
 import vn.edu.hust.seee.smarthome.ui.main.models.AwayPolicyConfig
@@ -264,6 +265,7 @@ fun MainScreen(
 
   val installedVersion = remember { AppUpdater.getInstalledVersion(context) }
   var manualUpdateCheckTick by remember { mutableIntStateOf(0) }
+  var show3dViewer by remember { mutableStateOf(false) }
 
   val deviceStates = remember {
     mutableStateMapOf(
@@ -2985,6 +2987,7 @@ fun MainScreen(
             guestName = guestSessionName,
             awayPolicy = awayPolicy,
             onSaveAwayPolicy = { saveAwayPolicy(it) },
+            onOpen3dViewer = { show3dViewer = true },
           )
           1 -> DevicesScreenTab(
             devices = visibleDevices,
@@ -3271,6 +3274,22 @@ fun MainScreen(
         onTtsToggle = {
           ttsEnabled = it
           if (!it) voiceAudioEngine.stopPlaybackImmediately()
+        },
+      )
+    }
+
+    if (show3dViewer) {
+      House3dViewerDialog(
+        serverBaseUrl = activeWorkingBaseState.ifBlank { serverBaseUrl.ifBlank { ServerHttpClient.DEFAULT_PRIMARY_BASE } },
+        sessionToken = activeSessionToken,
+        accentCyan = accentCyan,
+        cardBg = cardBg,
+        cardBorder = cardBorder,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        onDismiss = {
+          show3dViewer = false
+          scope.launch { syncServerState() }
         },
       )
     }
