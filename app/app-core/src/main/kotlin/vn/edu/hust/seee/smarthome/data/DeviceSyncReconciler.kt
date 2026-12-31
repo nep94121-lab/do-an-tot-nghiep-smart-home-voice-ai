@@ -10,6 +10,7 @@ data class DeviceToggleIntent(
   val requestId: String,
   val targetState: String,
   val action: String,
+  val clientTsMs: Long = System.currentTimeMillis(),
 )
 
 data class ReconciledDeviceInput(
@@ -18,6 +19,7 @@ data class ReconciledDeviceInput(
   val version: Long,
   val lastClientSeq: Long,
   val lastClientId: String,
+  val lastClientTsMs: Long = 0L,
 )
 
 private data class DeviceControlTracker(
@@ -42,6 +44,15 @@ class DeviceSyncReconciler(
 ) {
   private val trackers = LinkedHashMap<String, DeviceControlTracker>()
   private var lastRevisionSeq: Long = 0L
+  private var maxObservedServerTsMs: Long = 0L
+  private var lastSentTsMs: Long = 0L
+
+  @Synchronized
+  fun observeServerTimestampMs(tsMs: Long) {
+    if (tsMs > maxObservedServerTsMs) {
+      maxObservedServerTsMs = tsMs
+    }
+  }
 
   @Synchronized
   fun beginToggleIntent(
@@ -54,6 +65,8 @@ class DeviceSyncReconciler(
     tracker.desiredOn = desiredOn
     tracker.pendingCount += 1
     tracker.pendingExpiresAtMs = nowMs + 4500L
+    val safeTsMs = maxOf(nowMs, maxObservedServerTsMs + 50L, lastSentTsMs + 1L)
+    lastSentTsMs = safeTsMs
     val targetState = if (deviceId == "main_door") {
       if (desiredOn) "OPEN" else "CLOSED"
     } else {
@@ -73,6 +86,7 @@ class DeviceSyncReconciler(
       requestId = reqId,
       targetState = targetState,
       action = action,
+      clientTsMs = safeTsMs,
     )
   }
 
@@ -84,7 +98,9 @@ class DeviceSyncReconciler(
     serverState: String? = null,
     deviceVersion: Long = 0L,
     revisionSeq: Long = 0L,
+    serverTimestampMs: Long = 0L,
   ): Boolean? {
+    observeServerTimestampMs(serverTimestampMs)
     val tracker = trackers.getOrPut(deviceId) { DeviceControlTracker() }
     if (tracker.pendingCount > 0) {
       tracker.pendingCount -= 1
@@ -118,7 +134,9 @@ class DeviceSyncReconciler(
     devices: List<ReconciledDeviceInput>,
     forceBoardResync: Boolean = false,
     nowMs: Long = System.currentTimeMillis(),
+    serverTimestampMs: Long = 0L,
   ): Map<String, Boolean> {
+    observeServerTimestampMs(serverTimestampMs)
     val isStaleRevision = !forceBoardResync &&
       revisionSeq > 0L &&
       lastRevisionSeq > 0L &&
@@ -129,6 +147,7 @@ class DeviceSyncReconciler(
 
     val result = LinkedHashMap<String, Boolean>()
     for (dev in devices) {
+      observeServerTimestampMs(dev.lastClientTsMs)
       val tracker = trackers.getOrPut(dev.id) {
         val initOn = isStateActive(dev.state)
         DeviceControlTracker(desiredOn = initOn, confirmedOn = initOn)
@@ -210,6 +229,8 @@ class DeviceSyncReconciler(
   fun reset() {
     trackers.clear()
     lastRevisionSeq = 0L
+    maxObservedServerTsMs = 0L
+    lastSentTsMs = 0L
   }
 
   companion object {

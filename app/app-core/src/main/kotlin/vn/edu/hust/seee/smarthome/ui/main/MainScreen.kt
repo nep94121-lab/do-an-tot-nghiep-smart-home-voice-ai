@@ -281,14 +281,7 @@ fun MainScreen(
   val devices = remember { SnapshotParser.canonicalHardwareDevices() }
 
   val reconciler = remember {
-    val savedClientId = offlinePrefs.getString("android_client_id", "").orEmpty()
-    if (savedClientId.isNotBlank()) {
-      DeviceSyncReconciler(savedClientId)
-    } else {
-      DeviceSyncReconciler().also {
-        offlinePrefs.edit().putString("android_client_id", it.clientId).apply()
-      }
-    }
+    DeviceSyncReconciler()
   }
   val initialServerBaseUrl = serverBaseUrl
   val initialSessionToken = activeSessionToken
@@ -570,6 +563,7 @@ fun MainScreen(
           revisionSeq = parsed.revisionSeq,
           devices = parsed.devices,
           forceBoardResync = resyncTriggered,
+          serverTimestampMs = parsed.serverTimestampMs,
         )
         for ((id, isOn) in reconciled) {
           if (deviceStates.containsKey(id)) {
@@ -1560,11 +1554,14 @@ fun MainScreen(
                   val devVer = msg.optLong("version", 0L)
                   val cSeq = msg.optLong("last_client_seq", 0L)
                   val cId = msg.optString("last_client_id", "").trim()
+                  val revTsNs = msg.optLong("revision_ts_ns", 0L)
+                  val cTsMs = msg.optLong("last_client_ts_ms", 0L)
                   if (devId.isNotEmpty() && newState.isNotEmpty()) {
                     scope.launch(Dispatchers.Main) {
                       val rec = reconciler.reconcileSnapshot(
                         revisionSeq = revSeq,
-                        devices = listOf(ReconciledDeviceInput(devId, newState, devVer, cSeq, cId)),
+                        devices = listOf(ReconciledDeviceInput(devId, newState, devVer, cSeq, cId, cTsMs)),
+                        serverTimestampMs = if (revTsNs > 0L) revTsNs / 1_000_000L else 0L,
                       )
                       rec[devId]?.let { if (deviceStates.containsKey(devId)) deviceStates[devId] = it }
                     }
@@ -2687,7 +2684,7 @@ fun MainScreen(
           put("client_id", intent.clientId)
           put("client_seq", intent.clientSeq)
           put("request_id", intent.requestId)
-          put("client_ts_ms", System.currentTimeMillis())
+          put("client_ts_ms", intent.clientTsMs)
           put("source", "android_app")
         }.toString()
         val res = httpClient.request("/api/device", "POST", payload)
@@ -2717,6 +2714,7 @@ fun MainScreen(
             )
           }
           val ok = res.isSuccess && json.optBoolean("ok", true) && !json.optBoolean("rbac_blocked", false) && !isBoardOfflineResp
+          val revTsNs = json.optLong("revision_ts_ns", 0L)
           val rollback = reconciler.onRestToggleResult(
             deviceId = dev.serverId,
             sentSeq = intent.clientSeq,
@@ -2724,6 +2722,7 @@ fun MainScreen(
             serverState = json.optString("state", "").ifBlank { null },
             deviceVersion = json.optLong("device_version", 0L),
             revisionSeq = json.optLong("revision_seq", 0L),
+            serverTimestampMs = if (revTsNs > 0L) revTsNs / 1_000_000L else 0L,
           )
           if (!ok) {
             if (rollback != null) deviceStates[dev.serverId] = rollback

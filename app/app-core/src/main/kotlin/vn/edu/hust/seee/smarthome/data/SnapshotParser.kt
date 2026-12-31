@@ -44,6 +44,7 @@ data class ParsedSnapshot(
   val compoundRules: List<CompoundRuleItem>?,
   val customScenes: List<CustomSceneItem>?,
   val awayPolicy: AwayPolicyConfig? = null,
+  val serverTimestampMs: Long = 0L,
 )
 
 data class ParsedLogsDashboard(
@@ -126,6 +127,8 @@ object SnapshotParser {
       root.optLong("revision_seq", 0L),
       root.optLong("state_revision", 0L),
     )
+    val revTsNs = root.optLong("revision_ts_ns", 0L)
+    val serverTimestampMs = if (revTsNs > 0L) revTsNs / 1_000_000L else 0L
     val houseMode = root.optString("house_mode", "").trim().uppercase(Locale.ROOT)
       .takeIf { it == "HOME" || it == "AWAY" }
 
@@ -175,6 +178,7 @@ object SnapshotParser {
             version = obj.optLong("version", 0L),
             lastClientSeq = obj.optLong("last_client_seq", 0L),
             lastClientId = obj.optString("last_client_id", "").trim(),
+            lastClientTsMs = obj.optLong("last_client_ts_ms", 0L),
           )
         )
         if (obj.has("board_online")) {
@@ -237,6 +241,7 @@ object SnapshotParser {
       compoundRules = compoundRules,
       customScenes = scenes,
       awayPolicy = awayPolicy,
+      serverTimestampMs = serverTimestampMs,
     )
   }
 

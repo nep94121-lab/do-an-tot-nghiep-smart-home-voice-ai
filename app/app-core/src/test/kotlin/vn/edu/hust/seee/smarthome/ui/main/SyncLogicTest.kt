@@ -173,4 +173,30 @@ class SyncLogicTest {
     assertTrue(triggered)
     assertFalse(guard.isPlaybackActive(nowMs = 1900L))
   }
+
+  @Test
+  fun deviceSyncReconciler_freshClientEpochAndClockSkewCompensation() {
+    val first = DeviceSyncReconciler()
+    val second = DeviceSyncReconciler()
+    assertTrue(first.clientId != second.clientId)
+    val i1 = first.beginToggleIntent("main_door", desiredOn = true, nowMs = 10_000L)
+    val i2 = second.beginToggleIntent("main_door", desiredOn = true, nowMs = 10_000L)
+    assertEquals(1L, i1.clientSeq)
+    assertEquals(1L, i2.clientSeq)
+
+    // Simulate server snapshot 5,000ms ahead of phone clock
+    val serverTsMs = 15_000L
+    second.reconcileSnapshot(
+      revisionSeq = 10L,
+      devices = listOf(
+        ReconciledDeviceInput("living_room_light", "OFF", version = 2L, lastClientSeq = 5L, lastClientId = "web_1", lastClientTsMs = serverTsMs),
+      ),
+      serverTimestampMs = serverTsMs,
+      nowMs = 10_000L,
+    )
+    val tap1 = second.beginToggleIntent("living_room_light", desiredOn = true, nowMs = 10_010L)
+    val tap2 = second.beginToggleIntent("living_room_light", desiredOn = false, nowMs = 10_020L)
+    assertTrue(tap1.clientTsMs > serverTsMs)
+    assertTrue(tap2.clientTsMs > tap1.clientTsMs)
+  }
 }

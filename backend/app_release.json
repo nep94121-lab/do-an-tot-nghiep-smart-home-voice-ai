@@ -1,12 +1,12 @@
 {
-  "version_code": 4,
-  "version_name": "1.3",
+  "version_code": 5,
+  "version_name": "1.4",
   "apk_filename": "SmartHomeVoiceAI-latest.apk",
   "download_path": "/static/downloads/SmartHomeVoiceAI-latest.apk",
-  "sha256": "1c9c901daced68fccc915435b11eccc177d04ae764087e3a9e56249f18b34ca2",
+  "sha256": "1dfa04e13864106a62c4b9d9471cd93eabf733489b410627b5d9e04cfe3d0ec4",
   "size_bytes": 15955832,
   "min_supported_version_code": 1,
   "force_update": false,
-  "released_at": "2026-12-20T23:18:45+07:00",
-  "notes": "Thêm nút Xem 3D ngay trong tab Nhà (mở mô hình nhà 3D đồng bộ trực tuyến qua WebView, xoay & chạm bật/tắt thiết bị)."
+  "released_at": "2026-12-31T18:22:08+07:00",
+  "notes": "Sửa lỗi công tắc trên App Android bật rồi tự tắt khi mở lại app (tạo client_id mới mỗi phiên & bù lệch đồng hồ client_ts_ms so với máy chủ)."
 }
