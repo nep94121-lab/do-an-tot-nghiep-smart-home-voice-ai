@@ -222,9 +222,9 @@ void setSpeakerAmpManual(bool on) {
   offlineFsm.syncHardwareState(DEV_SPEAKER_AMP, on, millis());
 }
 
-// Góc Servo SG90 cửa chính (đảo chiều quay mở vào phía trong nhà: đóng = 90°, mở = 0°)
-#define DOOR_SERVO_CLOSED_DEG 90
-#define DOOR_SERVO_OPEN_DEG   0
+// Góc Servo SG90 cửa chính (đóng = 0°, mở = 90°)
+#define DOOR_SERVO_CLOSED_DEG 0
+#define DOOR_SERVO_OPEN_DEG   90
 
 // Addendum A3: Khóa cứng mở cửa chính ngay tại tầng chấp hành Servo SG90 (D1) khi ngoại tuyến!
 bool setMainDoorState(bool openDoor) {
@@ -1087,7 +1087,7 @@ void setup() {
   pinMode(PIN_KY037_DO, INPUT);
   attachInterrupt(digitalPinToInterrupt(PIN_KY037_DO), onKy037Interrupt, KY037_TRIGGER_EDGE);
 
-  doorServo.attach(PIN_MAIN_DOOR_SERVO, 500, 2400, 1450);  // SG90 chuẩn: 500us (0° mở) <-> 1450us (90° đóng)
+  doorServo.attach(PIN_MAIN_DOOR_SERVO, 500, 2400, 500);  // SG90 chuẩn: 500us (0° đóng) <-> 1450us (90° mở)
   setMainDoorState(false);
 
   Serial.begin(115200);
