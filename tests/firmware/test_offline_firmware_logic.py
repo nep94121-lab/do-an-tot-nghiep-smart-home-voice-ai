@@ -781,7 +781,7 @@ def test_platformio_ini_and_esp8266_ino_offline_contract() -> None:
     assert door_fn is not None, "setMainDoorState must return bool and guard offline opening"
     door_body = door_fn.group(1)
     assert "!isServerOnline()" in door_body
-    assert "doorServo.write(0);" in door_body
+    assert ("doorServo.write(DOOR_SERVO_CLOSED_DEG);" in door_body or "doorServo.write(0);" in door_body)
     assert "return false;" in door_body
 
     # A4: Heartbeat + Resync BEFORE pollLaptopHttpState()

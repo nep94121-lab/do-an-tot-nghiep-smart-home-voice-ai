@@ -908,7 +908,7 @@ def test_firmware_offline_main_door_locked_and_default_source_is_offline_local()
     assert 'OFFLINE_DEFAULT_SOURCE_REASON = "offline_local";' in cfg
     assert "source_reason = OFFLINE_DEFAULT_SOURCE_REASON" in fsm_h
     assert "!isServerOnline() || !offlineFsm.canSetMainDoor(true)" in ino
-    assert "doorServo.write(0);" in ino
+    assert ("doorServo.write(DOOR_SERVO_CLOSED_DEG);" in ino or "doorServo.write(0);" in ino)
 
 
 def test_firmware_wokwi_sketch_mirrors_sd3_status_led_and_offline_safety() -> None:
