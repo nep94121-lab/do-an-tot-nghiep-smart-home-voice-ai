@@ -1083,7 +1083,7 @@ void setup() {
   pinMode(PIN_KY037_DO, INPUT);
   attachInterrupt(digitalPinToInterrupt(PIN_KY037_DO), onKy037Interrupt, KY037_TRIGGER_EDGE);
 
-  doorServo.attach(PIN_MAIN_DOOR_SERVO);
+  doorServo.attach(PIN_MAIN_DOOR_SERVO, 500, 2400);  // SG90 chuẩn: 500us (0°) -> 1450us (90°) -> 2400us (180°)
   setMainDoorState(false);
 
   Serial.begin(115200);
