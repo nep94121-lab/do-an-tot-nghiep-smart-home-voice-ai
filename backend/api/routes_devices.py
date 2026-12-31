@@ -181,8 +181,26 @@ async def api_get_state(request: Request) -> JSONResponse:
         _bh_hw, recovered_hw = _REST_ENGINE.record_board_heartbeat(persist=False)
         if recovered_hw:
             await broadcast_rest_state_to_bridges(sync_engine=False)
+        hw_snap = _REST_ENGINE.get_public_device_snapshot(sync=False)
+        # Keep hardware GET /api/state compact so ESP8266 avoids OOM on bloated client_seqs maps.
+        compact_devices = [
+            {"id": d.get("id"), "state": d.get("state")}
+            for d in (hw_snap.get("devices") or [])
+            if isinstance(d, dict) and d.get("id") is not None
+        ]
+        hw_payload = {
+            "ok": True,
+            "authenticated": False,
+            "public_only": True,
+            "revision_seq": hw_snap.get("revision_seq", 0),
+            "state_revision": hw_snap.get("state_revision", 0),
+            "server_connected": bool(hw_snap.get("server_connected", True)),
+            "offline_locked_devices": hw_snap.get("offline_locked_devices", ["main_door", "alarm_siren"]),
+            "board_health": hw_snap.get("board_health", {}),
+            "devices": compact_devices,
+        }
         return JSONResponse(
-            _REST_ENGINE.get_public_device_snapshot(sync=False),
+            hw_payload,
             headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
         )
     if sess.source == "invalid_token" and explicit_header_token:

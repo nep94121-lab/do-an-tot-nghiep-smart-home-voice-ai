@@ -1,7 +1,7 @@
 param(
     [string]$RepoRoot = "",
     [string]$EnvFile = (Join-Path $env:USERPROFILE ".smarthome_server\.env.production"),
-    [string]$ListenHost = "127.0.0.1",
+    [string]$ListenHost = "0.0.0.0",
     [int]$Port = 8088
 )
 
@@ -71,6 +71,7 @@ Set-Location $RepoRoot
 
 try {
     while ($true) {
+        Import-EnvProduction -Path $EnvFile
         Rotate-LogIfLarge -FilePath $runnerLog
         Rotate-LogIfLarge -FilePath $svcLog
         Rotate-LogIfLarge -FilePath $svcErrLog

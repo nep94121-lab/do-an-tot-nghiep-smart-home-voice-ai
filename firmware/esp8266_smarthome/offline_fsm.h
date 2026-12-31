@@ -315,7 +315,8 @@ class OfflineFsm {
     SafetyTripResult res{false, false};
 
     if (device_states_[DEV_GARDEN_PUMP] && pump_timer_active_ &&
-        (now_ms - pump_started_ms_ >= PUMP_MAX_CONTINUOUS_RUN_MS)) {
+        static_cast<long>(now_ms - pump_started_ms_) >=
+            static_cast<long>(PUMP_MAX_CONTINUOUS_RUN_MS)) {
       device_states_[DEV_GARDEN_PUMP] = false;
       pump_timer_active_ = false;
       pump_safety_locked_until_wet_ = true;
@@ -327,7 +328,8 @@ class OfflineFsm {
     }
 
     if (!server_online_ && device_states_[DEV_ALARM_SIREN] && siren_offline_timer_active_ &&
-        (now_ms - siren_started_ms_ >= SIREN_MAX_OFFLINE_RUN_MS)) {
+        static_cast<long>(now_ms - siren_started_ms_) >=
+            static_cast<long>(SIREN_MAX_OFFLINE_RUN_MS)) {
       device_states_[DEV_ALARM_SIREN] = false;
       siren_offline_timer_active_ = false;
       res.siren_tripped = true;

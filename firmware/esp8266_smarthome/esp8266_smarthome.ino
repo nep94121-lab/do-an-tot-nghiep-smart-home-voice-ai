@@ -402,6 +402,55 @@ void printSelfTestLine() {
   Serial.println(isServerOnline() ? 1 : 0);
 }
 
+void printHwDiagLine() {
+  int adc = analogRead(PIN_SOIL_MOISTURE);
+  float t = dht.readTemperature();
+  float h = dht.readHumidity();
+  Serial.print("HW_DIAG adc_raw=");
+  Serial.print(adc);
+  Serial.print(" soil_pct=");
+  Serial.print(constrain(map(adc, 1024, 300, 0, 100), 0, 100));
+  Serial.print(" dht_ok=");
+  Serial.print((!isnan(t) && !isnan(h)) ? 1 : 0);
+  Serial.print(" temp_c=");
+  Serial.print(isnan(t) ? -999.0f : t, 1);
+  Serial.print(" hum_pct=");
+  Serial.print(isnan(h) ? -999.0f : h, 1);
+  Serial.print(" D0=");
+  Serial.print(digitalRead(PIN_LIVING_LIGHT));
+  Serial.print(" D4=");
+  Serial.print(digitalRead(PIN_BEDROOM_LIGHT));
+  Serial.print(" D5=");
+  Serial.print(digitalRead(PIN_KY037_DO));
+  Serial.print(" D6=");
+  Serial.print(digitalRead(PIN_GARDEN_PUMP));
+  Serial.print(" D7=");
+  Serial.print(digitalRead(PIN_SPEAKER_AMP));
+  Serial.print(" D8=");
+  Serial.print(digitalRead(PIN_ALARM_SIREN));
+  Serial.print(" servo_deg=");
+  Serial.print(doorServo.read());
+  Serial.print(" heap=");
+  Serial.println(ESP.getFreeHeap());
+}
+
+void runSerialServoSweep() {
+  Serial.println("SERVO_TEST_START");
+  const int angles[5] = {0, 90, 0, 90, 0};
+  for (int i = 0; i < 5; ++i) {
+    doorServo.write(angles[i]);
+    Serial.print("SERVO_TEST_DEG=");
+    Serial.println(angles[i]);
+    unsigned long t0 = millis();
+    while (millis() - t0 < 700UL) {
+      offlineServer.handleClient();
+      yield();
+    }
+  }
+  setMainDoorState(false);
+  Serial.println("SERVO_TEST_DONE");
+}
+
 bool handleSerialProvisioningCommand(const String& rawCmd, unsigned long nowMs) {
   if (rawCmd == "WIFI_STATUS") {
     printWifiStatusLine();
@@ -409,6 +458,14 @@ bool handleSerialProvisioningCommand(const String& rawCmd, unsigned long nowMs) 
   }
   if (rawCmd == "SELF_TEST") {
     printSelfTestLine();
+    return true;
+  }
+  if (rawCmd == "HW_DIAG") {
+    printHwDiagLine();
+    return true;
+  }
+  if (rawCmd == "SERVO_TEST") {
+    runSerialServoSweep();
     return true;
   }
   if (rawCmd == "WIFI_CONFIG" || rawCmd.startsWith("WIFI_CONFIG ")) {
@@ -927,6 +984,17 @@ void pollLaptopHttpState(unsigned long nowMs) {
             applyActuatorTarget(id, st);
           }
         }
+      } else {
+        static unsigned long lastErrLogMs = 0;
+        if (nowMs - lastErrLogMs >= 10000UL) {
+          lastErrLogMs = nowMs;
+          Serial.print("[HTTP POLL] JSON err=");
+          Serial.print(err.c_str());
+          Serial.print(" len=");
+          Serial.print(payload.length());
+          Serial.print(" heap=");
+          Serial.println(ESP.getFreeHeap());
+        }
       }
     } else {
       httpServerReachable = false;
@@ -1093,8 +1161,8 @@ void loop() {
     pollLaptopHttpState(now);
   }
 
-  // 6. Cập nhật các bộ hẹn giờ an toàn cục bộ (Bơm tối đa 120s, Còi ngoại tuyến tối đa 30s)
-  SafetyTripResult trips = offlineFsm.tickSafetyTimers(now);
+  // 6. Cập nhật các bộ hẹn giờ an toàn cục bộ (dùng millis() mới tránh tràn âm khi handleClient() vừa cập nhật started_ms)
+  SafetyTripResult trips = offlineFsm.tickSafetyTimers(millis());
   if (trips.pump_tripped) {
     pumpAutoTriggered = false;
     setGardenPumpPin(false);

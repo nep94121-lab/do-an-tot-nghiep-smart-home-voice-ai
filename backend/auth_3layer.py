@@ -2005,7 +2005,12 @@ class ThreeLayerAuthManager(
 
             self._with_cas_accounts(_finish)
             if not gmail_res.get("sent_real_gmail"):
-                err_msg = gmail_res.get("error") or gmail_res.get("note") or "Không thể gửi email OTP đến hộp thư người dùng."
+                err_msg = (
+                    gmail_res.get("error")
+                    or gmail_res.get("note")
+                    or gmail_res.get("message")
+                    or "Không thể gửi email OTP đến hộp thư người dùng."
+                )
                 missing_sec = gmail_res.get("missing_secret")
                 self._log_event(
                     layer="Quên Mật Khẩu (Gmail OTP)",
