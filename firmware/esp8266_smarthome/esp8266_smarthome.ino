@@ -162,11 +162,14 @@ bool isServerOnline() {
   return (WiFi.status() == WL_CONNECTED && (mqtt.connected() || httpServerReachable));
 }
 
+int8_t statusLedOverride = -1;  // -1 = AUTO, 0 = FORCE OFF, 1 = FORCE ON (chẩn đoán Serial)
+
 void writeStatusLed(bool on) {
+  const bool effectiveOn = (statusLedOverride >= 0) ? (statusLedOverride != 0) : on;
   if (STATUS_LED_ACTIVE_HIGH) {
-    digitalWrite(PIN_STATUS_LED, on ? HIGH : LOW);
+    digitalWrite(PIN_STATUS_LED, effectiveOn ? HIGH : LOW);
   } else {
-    digitalWrite(PIN_STATUS_LED, on ? LOW : HIGH);
+    digitalWrite(PIN_STATUS_LED, effectiveOn ? LOW : HIGH);
   }
 }
 
@@ -432,6 +435,8 @@ void printHwDiagLine() {
   Serial.print(digitalRead(PIN_SPEAKER_AMP));
   Serial.print(" D8=");
   Serial.print(digitalRead(PIN_ALARM_SIREN));
+  Serial.print(" SD3=");
+  Serial.print(digitalRead(PIN_STATUS_LED));
   Serial.print(" servo_deg=");
   Serial.print(doorServo.read());
   Serial.print(" heap=");
@@ -470,6 +475,24 @@ bool handleSerialProvisioningCommand(const String& rawCmd, unsigned long nowMs) 
   }
   if (rawCmd == "SERVO_TEST") {
     runSerialServoSweep();
+    return true;
+  }
+  if (rawCmd == "STATUS_LED_ON") {
+    statusLedOverride = 1;
+    writeStatusLed(true);
+    Serial.println("STATUS_LED_OK mode=FORCE_ON gpio10=1");
+    return true;
+  }
+  if (rawCmd == "STATUS_LED_OFF") {
+    statusLedOverride = 0;
+    writeStatusLed(false);
+    Serial.println("STATUS_LED_OK mode=FORCE_OFF gpio10=0");
+    return true;
+  }
+  if (rawCmd == "STATUS_LED_AUTO") {
+    statusLedOverride = -1;
+    writeStatusLed(computeStatusLedOn(WiFi.status() == WL_CONNECTED, mqtt.connected() || httpServerReachable));
+    Serial.println("STATUS_LED_OK mode=AUTO");
     return true;
   }
   if (rawCmd == "WIFI_CONFIG" || rawCmd.startsWith("WIFI_CONFIG ")) {
