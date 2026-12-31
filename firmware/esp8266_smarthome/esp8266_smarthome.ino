@@ -1258,7 +1258,11 @@ void loop() {
 
     // Ngưỡng độ ẩm đất lấy từ SSOT `offline_safety_config.h`
     // (hợp đồng kiểm thử hồi quy: soilPct < 40.0f && !pumpAutoTriggered / soilPct >= 70.0f && pumpAutoTriggered)
-    if (!offlineFsm.isServerOnline()) {
+    // Chỉ chạy tự tưới cục bộ khi đã ngoại tuyến thực sự >= WIFI_AP_FALLBACK_AFTER_MS (15s),
+    // tránh nhá bật bơm lúc mạch mới khởi động / đang kết nối lại Wi-Fi & server (~3–7s đầu).
+    const bool trulyOffline = !offlineFsm.isServerOnline() &&
+        static_cast<long>(now - offlineFsm.offlineSinceMs()) >= static_cast<long>(WIFI_AP_FALLBACK_AFTER_MS);
+    if (trulyOffline) {
       if (soilPct < SOIL_PUMP_ON_THRESHOLD_PCT && !pumpAutoTriggered && !offlineFsm.isPumpSafetyLocked()) {
         pumpAutoTriggered = true;
         setGardenPumpPin(true);  // Đất khô < SOIL_PUMP_ON_THRESHOLD_PCT -> Tự bật Relay 1 Máy bơm (D6)
