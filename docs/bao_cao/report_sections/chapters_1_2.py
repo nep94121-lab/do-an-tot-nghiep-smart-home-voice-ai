@@ -11,8 +11,11 @@ def build_chapter_1(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     _ = assets_dir
     rb.add_chapter(1, "TỔNG QUAN VỀ ĐỀ TÀI", first_chapter=True)
     rb.add_para(
-        "Trong Chương 1, em trình bày bối cảnh thực tế và những hạn chế còn gặp ở các hệ thống nhà thông minh hiện nay. "
-        "Từ đó, chương xác định mục tiêu, phạm vi phần cứng – phần mềm của đồ án và phương pháp thực hiện xuyên suốt quá trình xây dựng hệ thống."
+        "Trong Chương 1, em trình bày bối cảnh thực tế và bốn nhóm hạn chế thường gặp ở các hệ thống nhà thông minh hiện nay, "
+        "bao gồm tương tác giọng nói tiếng Việt, phân quyền sử dụng trong hộ gia đình, độ ổn định phần cứng khi mất mạng "
+        "và tính bảo mật – trực quan trong giám sát. Từ các phân tích đó, chương xác định rõ mục tiêu, ranh giới giữa bản "
+        "thiết kế mạch in tham chiếu và cấu hình nguyên mẫu vật lý đã hàn lắp thực tế, đồng thời trình bày phương pháp "
+        "triển khai xuyên suốt từ phần cứng nhúng, máy chủ giọng nói đến ứng dụng Web 3D và Android."
     )
 
     rb.add_h2("1.1. Đặt vấn đề")
@@ -51,71 +54,79 @@ def build_chapter_1(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     )
     rb.add_para(
         "Từ những vấn đề thực tế nêu trên, em chọn thực hiện đề tài “Thiết kế và xây dựng hệ thống nhà thông minh điều khiển bằng giọng nói AI "
-        "tích hợp mô hình 3D và ứng dụng di động”. Đồ án hướng tới xây dựng một mô hình thử nghiệm điện áp thấp 5V DC hoàn chỉnh từ mạch điện tử, "
-        "chương trình nhúng đến máy chủ và giao diện người dùng, bảo đảm dễ vận hành, an toàn và có thể kiểm chứng rõ ràng từng chức năng."
+        "tích hợp mô hình 3D và ứng dụng di động”. Đồ án hướng tới xây dựng một nguyên mẫu thử nghiệm điện áp thấp 5V DC hoàn chỉnh từ mạch điện tử đã hàn mặt đồng, "
+        "chương trình nhúng nạp chạy thật đến máy chủ và giao diện người dùng, bảo đảm dễ vận hành, an toàn và có thể kiểm chứng rõ ràng từng chức năng."
     )
 
     rb.add_h2("1.2. Mục tiêu đề ra")
     rb.add_para(
         "Thay vì mở rộng dàn trải sang nhiều loại tải điện lưới 220V AC tiềm ẩn nguy cơ mất an toàn trong môi trường thử nghiệm, "
-        "em giới hạn phạm vi phần cứng ở cấu hình gọn và cố định để tập trung vào độ tin cậy. Hệ thống sử dụng một vi điều khiển "
-        "NodeMCU ESP8266 v2 (Amica) quản lý đúng 6 thiết bị chấp hành gồm đèn phòng khách, đèn phòng ngủ, cửa chính dùng động cơ servo SG90, "
-        "máy bơm tưới cây mini 5V, nguồn mạch khuếch đại loa PAM8403 và còi báo động 5V; đồng thời thu thập dữ liệu từ 3 cảm biến gồm "
-        "nhiệt độ – độ ẩm không khí DHT11, độ ẩm đất LM393/YL-69 và cảm biến âm thanh KY-037."
+        "em giới hạn phạm vi phần cứng ở mức điện áp thấp 5V DC / 3,3V DC sử dụng một vi điều khiển NodeMCU ESP8266 v2 Amica [1]. "
+        "Để bảo đảm mạch gọn, dễ sửa chữa và loại bỏ các mô-đun trùng lặp chức năng, đồ án phân biệt rõ giữa thiết kế mạch in tham chiếu đầy đủ "
+        "(15 cổng J1–J15 dự phòng cho mở rộng) và nguyên mẫu vật lý đã hàn lắp vận hành thực tế. Trên nguyên mẫu thật, em lắp và kiểm chứng "
+        "5 thiết bị chấp hành (cửa chính servo SG90 chân D1, đèn phòng khách D0 đấu Active-HIGH, đèn phòng ngủ D4/GPIO2 đấu Active-LOW, "
+        "máy bơm tưới cây qua Relay 1 chân D6 và còi báo động 5V lái bởi transistor NPN S9013 chân D8), 2 cảm biến (nhiệt độ – độ ẩm không khí DHT11 chân D2, "
+        "độ ẩm đất LM393/YL-69 chân A0) cùng 2 LED trạng thái (D3 xanh báo nguồn 5V, D4 STS đỏ trên SD3/GPIO10 báo mất kết nối ở chế độ flash DIO). "
+        "Các cổng âm thanh phần cứng gồm mạch khuếch đại PAM8403 (J11/J12), Relay 2 (J9/J10), loa 8 Ω và cảm biến âm thanh KY-037/KY-038 (J15) "
+        "được để trống dự phòng (DNP) trên bo mạch; toàn bộ thu – phát giọng nói chạy trực tiếp qua Web và ứng dụng Android nhằm tối ưu chất lượng âm thanh và loại bỏ dội tiếng tại chỗ."
     )
     rb.add_para(
-        "Về mạch điện tử, mục tiêu của em là loại bỏ hoàn toàn bảng cắm thử bằng cách thiết kế bo mạch trung tâm PCB Hub DIY v3.1 một lớp "
-        "(kích thước 100 × 80 × 1,6 mm, 53 footprints / 49 linh kiện hàn) đi dây trực tiếp tới các khối thiết bị và cảm biến theo hợp đồng chân cố định (10 chân thiết bị/cảm biến + 1 chân LED trạng thái SD3/GPIO10). Bo mạch tích hợp đầy đủ "
-        "9 tụ lọc nguồn (C1–C9), 2 diode dập xung ngược 1N4007 (D1, D2), LED báo mất kết nối D4 + R11 220 Ω và mạch lái transistor S8050 cho tải còi, bảo đảm không còn lỗi nguyên lý (ERC) "
-        "hay lỗi mạch in (DRC) và tránh xung đột các chân khởi động của ESP8266. Bên cạnh phần mạch điện, em cũng thiết kế thêm một vỏ mô hình nhà in 3D "
-        "làm khung bảo vệ và gá lắp cố định các cảm biến, đèn, cửa và máy bơm cho gọn gàng khi thử nghiệm."
+        "Về mạch điện tử, mục tiêu của em là loại bỏ bảng cắm thử (breadboard) bằng bo mạch trung tâm PCB Hub DIY v3.1 một lớp đồng đáy "
+        "(kích thước 100 × 80 × 1,6 mm, thiết kế gốc 53 footprints với 15 cổng nối dây có sẵn lỗ dự phòng mở rộng), cấp nguồn ngoài 5V 2A trực tiếp tại domino J1. "
+        "Trên bo mạch tích hợp đầy đủ các tụ lọc nguồn dung lượng lớn (470 µF cho nhánh servo và máy bơm), tụ lọc cao tần 100 nF, hai diode dập xung ngược 1N4007 (D1, D2), "
+        "LED đỏ báo mất kết nối D4 + R11 220 Ω và mạch lái transistor NPN S9013 cho tải còi, bảo đảm 0 lỗi kiểm tra nguyên lý (ERC) và mạch in (DRC), "
+        "đồng thời giữ an toàn cho các chân khởi động của ESP8266. Ngoài ra, mô hình nhà in 3D được thiết kế làm tài liệu tham chiếu cơ khí để bảo vệ và định vị các cụm linh kiện."
     )
     rb.add_para(
-        "Về điều khiển thông minh, hệ thống tích hợp dịch vụ nhận dạng và hội thoại giọng nói (Gemini Live) qua kết nối WebSocket hai chiều bằng tiếng Việt, "
+        "Về điều khiển thông minh, hệ thống tích hợp dịch vụ nhận dạng và hội thoại giọng nói hai chiều Gemini 3.8 Live (giọng đọc tiếng Việt Aoede) [2] "
+        "qua kết nối WebSocket kết hợp mô hình nhận dạng whisper_small cục bộ phục vụ kiểm thử và đối chiếu phụ đề, "
         "đi kèm bộ chống dội âm phía máy chủ để loa phát lại không gây kích hoạt nhầm micro. Trợ lý được cung cấp bộ hàm công cụ điều khiển thiết bị "
-        "theo nguyên tắc thực thi lệnh trước rồi phản hồi ngắn gọn. Người dùng cũng có thể dạy tổ hợp lệnh mới trực tiếp bằng lời nói "
+        "theo nguyên tắc thực thi lệnh trước rồi phản hồi ngắn gọn. Người dùng có thể dạy tổ hợp lệnh mới trực tiếp bằng lời nói "
         "(có bước hỏi xác nhận đúng một lần trước khi lưu), kết hợp sử dụng hai nhóm tự động hóa độc lập gồm hẹn giờ – lịch lặp và luật điều kiện theo cảm biến."
     )
     rb.add_para(
         "Về bảo mật và an toàn ngoại tuyến, hệ thống áp dụng phân quyền 3 tầng (Chủ nhà, Thành viên gia đình và Khách tạm thời đăng nhập bằng mã QR động có thời hạn) "
         "và kiểm tra quyền chặt phía máy chủ trên cả giao diện bấm nút lẫn lệnh giọng nói. Thông tin Wi-Fi và địa chỉ máy chủ được cấu hình động qua cổng USB Serial "
-        "và lưu trong bộ nhớ LittleFS của ESP8266 để không lộ mật khẩu trong mã nguồn. Khi mất mạng hoặc mất kết nối máy chủ, vi điều khiển tự chuyển sang chế độ ngoại tuyến an toàn, "
-        "khóa cứng cửa chính ở trạng thái đóng, ngắt bơm và còi, rồi tự đồng bộ lại trạng thái khi mạng ổn định."
+        "và lưu trong bộ nhớ LittleFS của ESP8266 để không lộ mật khẩu trong mã nguồn. Khi mất mạng hoặc mất kết nối máy chủ thực sự tối thiểu 15 giây, "
+        "vi điều khiển tự chuyển sang chế độ ngoại tuyến an toàn, khóa cứng cửa chính ở trạng thái đóng (0°), giới hạn thời gian bơm/còi, và tự đồng bộ lại trạng thái khi mạng ổn định."
     )
     rb.add_para(
-        "Về giao diện sử dụng, đồ án xây dựng trang Web hiển thị mô hình nhà 3D bằng Three.js phản ánh trực tiếp trạng thái hoạt động của từng thiết bị "
-        "cùng trang kiểm tra sơ đồ đấu nối /wokwi, đồng thời phát triển ứng dụng di động Android viết bằng Kotlin và Jetpack Compose hỗ trợ quét mã QR và điều khiển giọng nói. "
-        "Trong phạm vi thử nghiệm của đồ án, máy chủ chạy trên laptop cá nhân, hỗ trợ truy cập trong mạng nội bộ và qua Internet."
+        "Về giao diện sử dụng, đồ án xây dựng trang Web hiển thị mô hình nhà 3D bằng thư viện Three.js [3] phản ánh trực tiếp trạng thái hoạt động của từng thiết bị "
+        "cùng trang kiểm tra sơ đồ đấu nối /wokwi và khung xem 3D nhẹ /view3d, đồng thời phát triển ứng dụng di động Android viết bằng Kotlin và Jetpack Compose [4] "
+        "(bản phát hành v1.4, hỗ trợ cập nhật OTA qua máy chủ và quét mã QR). "
+        "Trong phạm vi thử nghiệm của đồ án, máy chủ v3.9.0 chạy trên laptop cá nhân, hỗ trợ truy cập trong mạng nội bộ và qua Internet."
     )
 
     rb.add_h2("1.3. Phương pháp thực hiện")
     rb.add_para(
-        "Để tránh tình trạng sơ đồ mạch, chương trình nhúng và giao diện phần mềm không khớp chân hoặc sai tên thiết bị trong quá trình làm, "
-        "em bắt đầu bằng việc lập một bảng quy ước phần cứng thống nhất cho cả 10 chân sử dụng trên NodeMCU ESP8266. Bảng quy ước này ghi rõ "
-        "chân kết nối, điện áp hoạt động, linh kiện bảo vệ và mã định danh từng thiết bị. Dựa trên đó, em thiết kế sơ đồ nguyên lý và bố trí mạch in "
-        "trên phần mềm KiCad, chạy kiểm tra ERC và DRC trước khi viết chương trình nhúng bằng PlatformIO."
-    )
-    rb.add_para(
-        "Ở tầng máy chủ, em chọn ngôn ngữ Python với nền tảng FastAPI chạy theo cơ chế bất đồng bộ (asyncio). Cách tổ chức này phù hợp khi máy chủ "
+        "Ở tầng máy chủ, em chọn ngôn ngữ Python với nền tảng FastAPI [5] chạy theo cơ chế bất đồng bộ (asyncio). Cách tổ chức này phù hợp khi máy chủ "
         "phải duy trì song song nhiều kết nối thời gian thực gồm luồng âm thanh WebSocket tới dịch vụ Gemini Live, kênh cập nhật giao diện SSE "
         "và giao tiếp MQTT/HTTP với vi điều khiển ESP8266. Toàn bộ dữ liệu tài khoản, phiên đăng nhập, lịch hẹn, luật tự động, lệnh tùy chỉnh "
-        "và nhật ký kiểm toán được lưu trên cơ sở dữ liệu SQLite bật chế độ ghi trước (WAL) để giảm tranh chấp khi nhiều yêu cầu truy cập cùng lúc."
+        "và nhật ký kiểm toán được lưu trên cơ sở dữ liệu SQLite bật chế độ ghi trước (WAL) [6] để giảm tranh chấp khi nhiều yêu cầu truy cập cùng lúc."
     )
     rb.add_para(
-        "Ở phía ứng dụng người dùng, trang Web được xây dựng bằng HTML, CSS, JavaScript kết hợp thư viện Three.js để dựng mô hình nhà 3D tương tác trực tiếp trên trình duyệt, "
-        "hỗ trợ cả màn hình máy tính và điện thoại. Ứng dụng Android được xây dựng bằng Kotlin và Jetpack Compose, dùng chung bộ giao tiếp REST API và WebSocket của máy chủ "
+        "Để tránh tình trạng sơ đồ mạch, chương trình nhúng và giao diện phần mềm không khớp chân hoặc sai tên thiết bị trong quá trình làm, "
+        "em bắt đầu bằng việc lập bảng quy ước phần cứng thống nhất cho toàn bộ chân sử dụng trên NodeMCU ESP8266, phân tách rõ chân đang lắp thật và chân dự phòng DNP. "
+        "Dựa trên đó, em thiết kế sơ đồ nguyên lý và bố trí mạch in một lớp trên phần mềm KiCad 10.0 [7], chạy kiểm tra ERC và DRC, gia công hàn mặt đồng trực tiếp "
+        "rồi viết và nạp chương trình nhúng bằng PlatformIO [8]."
+    )
+    rb.add_para(
+        "Ở phía ứng dụng người dùng, trang Web được xây dựng bằng HTML, CSS, JavaScript kết hợp thư viện Three.js [3] để dựng mô hình nhà 3D tương tác trực tiếp trên trình duyệt, "
+        "hỗ trợ cả màn hình máy tính và điện thoại. Ứng dụng Android được xây dựng bằng Kotlin và Jetpack Compose [4], dùng chung bộ giao tiếp REST API và WebSocket của máy chủ "
         "nhằm giữ hành vi điều khiển và kiểm soát phân quyền giống hệt trên nền Web."
     )
     rb.add_para(
         "Về kiểm chứng, em áp dụng cách kiểm thử theo từng lớp ngay sau khi hoàn thiện mỗi chức năng. Các phần logic quan trọng như máy trạng thái ngoại tuyến của firmware, "
         "kiểm tra ranh giới phân quyền 3 tầng, bộ lập lịch hẹn giờ, luật cảm biến và bộ lọc chống dội âm được kiểm tra bằng kịch bản tự động. "
-        "Giao diện Web và ứng dụng Android cũng được kiểm tra đầy đủ theo cả 3 vai trò người dùng để phát hiện sớm lỗi hiển thị và lỗi vượt quyền trước khi tổng hợp kết quả."
+        "Phần cứng thật được đo kiểm trực tiếp qua cổng Serial (lệnh HW_DIAG, STATUS_LED_ON/OFF/AUTO) và telemetry thời gian thực từ máy chủ "
+        "để phát hiện và vá triệt để các lỗi phát sinh thực tế như tràn bộ nhớ khi nhận JSON lớn, lệch đồng hồ đồng bộ trên Android hay trôi góc servo SG90."
     )
 
     rb.add_h2("1.4. Kết luận Chương 1")
     rb.add_para(
         "Chương 1 đã trình bày lý do chọn đề tài, phân tích bốn nhóm hạn chế thực tế của các hệ thống nhà thông minh hiện nay và xác định rõ mục tiêu, "
-        "phạm vi phần cứng 6 thiết bị – 3 cảm biến cùng phương pháp triển khai xuyên suốt từ bo mạch điện tử PCB-Direct đến máy chủ giọng nói và ứng dụng người dùng. "
+        "phạm vi phần cứng trên nguyên mẫu đã hàn lắp thực tế (5 thiết bị chấp hành, 2 cảm biến, 2 LED trạng thái trên PCB Hub DIY v3.1, lược bỏ 4 mô-đun âm thanh DNP) "
+        "cùng phương pháp triển khai xuyên suốt từ bo mạch điện tử đến máy chủ giọng nói và ứng dụng người dùng. "
         "So sánh chi tiết hệ thống với các sản phẩm nhà thông minh thương mại sẽ được trình bày ở Chương 4. "
         "Tiếp theo, Chương 2 sẽ khảo sát sâu hơn bài toán sử dụng trong hộ gia đình và đặc tả đầy đủ các yêu cầu chức năng, phân quyền cũng như yêu cầu phi chức năng của hệ thống."
     )
@@ -125,81 +136,88 @@ def build_chapter_2(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     sw_dir = assets_dir / "software"
     rb.add_chapter(2, "KHẢO SÁT VÀ PHÂN TÍCH YÊU CẦU")
     rb.add_para(
-        "Trong Chương 2, em khảo sát các tình huống sử dụng thực tế trong hộ gia đình, phân chia rõ ba nhóm người dùng và đặc tả bộ yêu cầu chức năng, "
-        "ma trận phân quyền 3 tầng RBAC cùng các yêu cầu phi chức năng làm cơ sở cho quá trình thiết kế."
+        "Trong Chương 2, em khảo sát các tình huống sử dụng thực tế trong hộ gia đình để phân tích cách thức tương tác của từng nhóm đối tượng "
+        "với hệ thống nhà thông minh. Dựa trên mô hình kiểm soát truy cập theo vai trò, chương phân tách rõ quyền hạn của ba nhóm người dùng "
+        "và vai trò của nút biên ESP8266, sau đó đặc tả bộ 14 yêu cầu chức năng, ma trận phân quyền 3 tầng RBAC kèm cơ chế mã QR động TOTP "
+        "và 6 nhóm yêu cầu phi chức năng làm cơ sở thiết kế chi tiết ở các chương sau."
     )
 
     rb.add_h2("2.1. Khảo sát bài toán và phân nhóm người dùng")
     rb.add_para(
         "Trong sinh hoạt hằng ngày, người dùng tương tác với thiết bị trong nhà theo ba bối cảnh quen thuộc: điều khiển tại chỗ bằng giọng nói rảnh tay "
-        "(khi đang nấu ăn, mang đồ hoặc chuẩn bị đi ngủ), theo dõi và điều khiển từ xa qua Internet (kiểm tra cửa chính, tưới cây khi vắng nhà), "
-        "và để hệ thống tự phản ứng theo cảm biến hoặc lịch trình (đất khô tự tưới, tiếng vỗ tay bật đèn)."
+        "trên điện thoại hoặc trình duyệt Web (khi đang nấu ăn, mang đồ hoặc chuẩn bị đi ngủ), theo dõi và điều khiển từ xa qua Internet "
+        "(kiểm tra cửa chính, tưới cây khi vắng nhà), và để hệ thống tự phản ứng theo cảm biến hoặc lịch trình (đất khô tự tưới, hẹn giờ tắt đèn)."
     )
     rb.add_para(
-        "Để tiện sử dụng mà vẫn giữ an toàn cho các thiết bị nhạy cảm, hệ thống chia người dùng thành ba nhóm vai trò tách biệt. "
-        "Chủ nhà (Cấp 1) có toàn quyền với cả 6 thiết bị chấp hành, bao gồm hai thiết bị an ninh là cửa chính (servo SG90, D1) và còi báo động (D8); "
-        "đồng thời quản lý lịch hẹn, luật tự động, lệnh tùy chỉnh, nhật ký hoạt động (/logs), tài khoản thành viên và mã QR cho khách."
+        "Để tiện sử dụng mà vẫn giữ an toàn cho các thiết bị nhạy cảm, hệ thống áp dụng mô hình kiểm soát truy cập theo vai trò (RBAC) theo hướng dẫn chuẩn NIST [9], "
+        "chia người dùng thành ba nhóm vai trò tách biệt. Chủ nhà (Cấp 1) có toàn quyền với cả 5 thiết bị chấp hành đang lắp thật, "
+        "bao gồm hai thiết bị an ninh là cửa chính (servo SG90, D1) và còi báo động (D8); đồng thời quản lý lịch hẹn, luật tự động, lệnh tùy chỉnh, "
+        "nhật ký hoạt động (/logs), tài khoản thành viên và mã QR cho khách."
     )
     rb.add_para(
-        "Thành viên gia đình (Cấp 2) sử dụng thường xuyên các tiện ích sinh hoạt gồm đèn phòng khách, đèn phòng ngủ, máy bơm tưới cây và nguồn mạch loa, "
-        "xem thông số cảm biến, trang sơ đồ đấu nối (/wokwi) và đặt hẹn giờ cơ bản. Hệ thống chặn cứng quyền đóng mở cửa chính, bật tắt còi báo động, "
-        "xem nhật ký hệ thống và quản trị tài khoản đối với nhóm này để tránh thao tác nhầm."
+        "Thành viên gia đình (Cấp 2) sử dụng thường xuyên các tiện ích sinh hoạt đang lắp gồm đèn phòng khách (D0), đèn phòng ngủ (D4) và máy bơm tưới cây (D6), "
+        "xem thông số 2 cảm biến thực tế (DHT11, độ ẩm đất), truy cập trang sơ đồ đấu nối (/wokwi) và đặt hẹn giờ cơ bản. "
+        "(Kênh điều khiển nguồn mạch loa dự phòng D7 vẫn được cấu hình sẵn ở tầng phần mềm cho kịch bản mở rộng nhưng hiện không lắp tải trên nguyên mẫu vật lý.) "
+        "Hệ thống chặn cứng quyền đóng mở cửa chính, bật tắt còi báo động, xem nhật ký hệ thống và quản trị tài khoản đối với nhóm này để tránh thao tác nhầm."
     )
     rb.add_para(
         "Khách tạm thời (Cấp 3) là người ghé chơi trong vài giờ nên không cần tài khoản cố định mà đăng nhập bằng mã QR động có thời hạn phiên (TTL). "
-        "Khách chỉ được bật tắt hai đèn và hỏi nhiệt độ, độ ẩm cơ bản; mọi lệnh chạm vào cửa, còi, bơm, loa hoặc trang cấu hình đều bị chặn ở cả giao diện lẫn máy chủ. "
+        "Khách chỉ được bật tắt hai đèn và hỏi nhiệt độ, độ ẩm cơ bản; mọi lệnh chạm vào cửa, còi, bơm hoặc trang cấu hình đều bị chặn ở cả giao diện lẫn máy chủ. "
         "Song song với ba nhóm người dùng, nút phần cứng NodeMCU ESP8266 đóng vai trò chấp hành lệnh, gửi dữ liệu cảm biến định kỳ và tự giữ trạng thái an toàn khi mất mạng."
     )
 
     rb.add_h2("2.2. Yêu cầu chức năng")
     rb.add_para(
-        "Bám sát cấu hình phần cứng 6 thiết bị chấp hành và 3 cảm biến, em tổng hợp 14 yêu cầu chức năng chính (FR-01 đến FR-14) trong Bảng 2.1."
+        "Bám sát cấu hình nguyên mẫu vật lý gồm 5 thiết bị chấp hành, 2 cảm biến hoạt động và 2 LED chỉ thị trạng thái (cùng khả năng mở rộng cho các cổng dự phòng), "
+        "em tổng hợp 14 yêu cầu chức năng chính (FR-01 đến FR-14) trong Bảng 2.1. Các yêu cầu về mã QR động và giao tiếp thời gian thực "
+        "tuân theo thuật toán TOTP RFC 6238 [10] và chuẩn giao thức WebSocket RFC 6455 [11]."
     )
     rb.add_table(
         "Đặc tả 14 nhóm yêu cầu chức năng của hệ thống",
         ["Mã YC", "Nhóm chức năng", "Mô tả yêu cầu chi tiết", "Phạm vi"],
         [
-            ("FR-01", "Điều khiển 6 thiết bị", "Bật/tắt đèn phòng khách (D0), đèn ngủ (D4), máy bơm (D6), nguồn loa PAM8403 (D7), còi báo động (D8); đóng/mở cửa servo SG90 (D1: 0°/90°).", "Web, App, Thoại, ESP8266"),
-            ("FR-02", "Giám sát 3 cảm biến", "Đọc và cập nhật liên tục nhiệt độ/độ ẩm không khí (DHT11, D2), độ ẩm đất 0–100% (LM393+YL-69, A0) và tiếng vỗ tay/âm thanh (KY-037, D5).", "ESP8266 → Máy chủ → UI"),
-            ("FR-03", "Giọng nói tiếng Việt", "Hội thoại hai chiều qua dịch vụ nhận dạng và hội thoại giọng nói (Gemini Live), thực thi lệnh thiết bị trước rồi phản hồi tiếng Việt ngắn gọn.", "Web, App, Máy chủ"),
-            ("FR-04", "Chống dội âm micro", "Chặn thu âm khi loa trợ lý đang phát (ServerEchoGuard) kết hợp nhận diện tiếng nói tiếng Việt để tránh trợ lý tự nghe lại giọng mình.", "Cầu nối âm thanh"),
-            ("FR-05", "Dạy lệnh tùy chỉnh", "Dạy tổ hợp lệnh mới bằng lời nói (ví dụ: 'Chế độ đi ngủ'); hỏi xác nhận đúng 1 lần trước khi lưu và chạy trực tiếp cho các lần sau.", "Trợ lý thoại + SQLite"),
+            ("FR-01", "Điều khiển 5 thiết bị", "Bật/tắt đèn phòng khách (D0 Active-HIGH), đèn ngủ (D4 Active-LOW), máy bơm (D6), còi báo động (D8 Q1 S9013); đóng/mở cửa servo SG90 (D1: 0°/90°). Kênh Relay 2/PAM8403 (D7) để dự phòng DNP.", "Web, App, Thoại, ESP8266"),
+            ("FR-02", "Giám sát 2 cảm biến", "Đọc và cập nhật liên tục nhiệt độ/độ ẩm không khí (DHT11, D2) và độ ẩm đất 0–100% (LM393+YL-69, A0). Cổng âm thanh KY-037 (D5) để dự phòng DNP.", "ESP8266 → Máy chủ → UI"),
+            ("FR-03", "Giọng nói tiếng Việt", "Hội thoại hai chiều qua WebSocket RFC 6455 [11] tới Gemini 3.8 Live (giọng Aoede), thực thi lệnh thiết bị trước rồi phản hồi tiếng Việt ngắn gọn.", "Web, App, Máy chủ"),
+            ("FR-04", "Chống dội âm micro", "Chặn thu âm khi loa trợ lý Web/App đang phát (ServerEchoGuard) kết hợp phát hiện hoạt động tiếng nói (VAD) để tránh trợ lý tự nghe lại giọng mình.", "Cầu nối âm thanh"),
+            ("FR-05", "Dạy lệnh tùy chỉnh", "Dạy tổ hợp lệnh mới bằng lời nói (ví dụ: 'Chế độ đi ngủ'); hỏi xác nhận đúng 1 lần khi tạo/trùng lặp trước khi lưu và chạy trực tiếp cho các lần sau.", "Trợ lý thoại + SQLite"),
             ("FR-06", "Hẹn giờ & lịch lặp", "Đặt hẹn đếm ngược hoặc theo mốc giờ (TimersPool), lặp một lần/hàng ngày/hàng tuần/hàng tháng; hỗ trợ sửa và hủy hẹn bằng thoại hoặc UI.", "Máy chủ, Web, App"),
-            ("FR-07", "Luật tự động hóa", "Cài đặt luật điều kiện theo cảm biến và trạng thái (RulesPool), gồm tự bật bơm khi độ ẩm đất < 40% và tắt khi >= 70% tránh bật tắt liên tục.", "Máy chủ, ESP8266"),
-            ("FR-08", "Xác thực nhiều lớp", "Đăng nhập mật khẩu băm an toàn, OTP email khi đăng ký/quên mật khẩu, mã PIN chủ nhà và giới hạn tần suất nhập sai.", "Máy chủ, Web, App"),
-            ("FR-09", "Phân quyền 3 tầng", "Kiểm tra quyền Cấp 1/2/3 phía máy chủ trên mọi REST API, WebSocket và hàm công cụ thoại; từ chối bằng câu tiếng Việt cố định nếu vượt quyền.", "Máy chủ + Thoại"),
-            ("FR-10", "Mã QR động cho Khách", "Sinh mã QR chứa chữ ký TOTP đổi mỗi 10 giây (chờ quét tối đa 180 giây), gắn thời hạn phiên (TTL) và cho phép Chủ nhà thu hồi ngay.", "Web, App QR, Máy chủ"),
-            ("FR-11", "Nhà 3D và /wokwi", "Hiển thị mô hình nhà 3D (Three.js) đồng bộ trạng thái đèn, cửa 90°, bơm nước; cung cấp trang /wokwi kiểm tra sơ đồ đấu nối PCB-Direct.", "Giao diện Web 3D"),
+            ("FR-07", "Luật tự động hóa", "Cài đặt luật điều kiện theo cảm biến và trạng thái (RulesPool, compound_rules), gồm tự bật bơm khi độ ẩm đất < 40% và tắt khi ≥ 70% tránh bật tắt liên tục.", "Máy chủ, ESP8266"),
+            ("FR-08", "Xác thực nhiều lớp", "Đăng nhập mật khẩu băm an toàn, OTP email qua Gmail thật (gws CLI + danh sách cho phép) khi đăng nhập Lớp 2/quên mật khẩu, mã PIN chủ nhà và giới hạn nhập sai.", "Máy chủ, Web, App"),
+            ("FR-09", "Phân quyền 3 tầng", "Kiểm tra quyền Cấp 1/2/3 theo chuẩn RBAC [9] phía máy chủ trên mọi REST API, WebSocket và hàm công cụ thoại; từ chối bằng câu tiếng Việt cố định nếu vượt quyền.", "Máy chủ + Thoại"),
+            ("FR-10", "Mã QR động cho Khách", "Sinh mã QR chứa chữ ký HMAC-SHA256 TOTP RFC 6238 [10] đổi mỗi 10 giây (chờ quét tối đa 180 giây), gắn thời hạn phiên (TTL) và cho phép Chủ nhà thu hồi ngay.", "Web, App QR, Máy chủ"),
+            ("FR-11", "Nhà 3D, /view3d & /wokwi", "Hiển thị mô hình nhà 3D (Three.js) đồng bộ trạng thái đèn, cửa 90°, bơm nước; cung cấp trang /view3d nhẹ cho WebView Android và /wokwi tra cứu đấu nối.", "Giao diện Web 3D & App"),
             ("FR-12", "Nhật ký & tra cứu", "Lưu lịch sử mọi lệnh thành công và bị từ chối kèm giờ UTC+7, tài khoản, nguồn lệnh; hỗ trợ xem trên /logs và hỏi lại qua giọng nói.", "SQLite WAL, /logs"),
-            ("FR-13", "Cấu hình Wi-Fi USB", "Nạp SSID, mật khẩu Wi-Fi và địa chỉ máy chủ qua cổng USB Serial lưu vào LittleFS (/wifi_config.json), không ghi cứng mật khẩu trong mã nguồn.", "Firmware ESP8266"),
-            ("FR-14", "Ngoại tuyến an toàn", "Khi mất mạng/máy chủ, ESP8266 chạy Offline FSM (A1–A4): phục vụ HTTP cục bộ, khóa cứng cửa chính (D1 = 0°), tắt bơm/còi và tự đồng bộ lại.", "Firmware ESP8266"),
+            ("FR-13", "Cấu hình Wi-Fi & chẩn đoán", "Nạp SSID, mật khẩu Wi-Fi và địa chỉ máy chủ qua cổng USB Serial lưu vào LittleFS (/wifi_config.json); hỗ trợ lệnh HW_DIAG và STATUS_LED_ON/OFF/AUTO.", "Firmware ESP8266"),
+            ("FR-14", "Ngoại tuyến an toàn", "Khi mất mạng/máy chủ thực sự ≥ 15 s, ESP8266 chạy Offline FSM (A1–A4): bật LED đỏ D4 STS, khóa cứng cửa 0°, giới hạn bơm 120 s / còi 30 s và tự đồng bộ lại.", "Firmware ESP8266"),
         ],
-        col_widths_cm=[1.4, 3.1, 8.2, 2.8],
-        font_pt=10.0,
+        col_widths_cm=[1.4, 3.2, 8.1, 2.8],
+        font_pt=9.6,
         center_cols=(0,),
     )
 
     rb.add_para(
-        "Theo nguyên tắc đặc quyền tối thiểu, toàn bộ quyền hạn được cưỡng chế phía máy chủ thay vì chỉ ẩn nút ở giao diện. "
-        "Bảng 2.2 trình bày ma trận phân quyền 3 tầng RBAC, còn Hình 2.1 minh họa cấu trúc ba nhóm quyền cùng luồng bắt tay mã QR động TOTP chu kỳ 10 giây "
+        "Theo nguyên tắc đặc quyền tối thiểu của RBAC [9], toàn bộ quyền hạn được cưỡng chế phía máy chủ thay vì chỉ ẩn nút ở giao diện. "
+        "Bảng 2.2 trình bày ma trận phân quyền 3 tầng RBAC, còn Hình 2.1 minh họa cấu trúc ba nhóm quyền cùng luồng bắt tay mã QR động TOTP chu kỳ 10 giây [10] "
         "nhằm chống việc chụp màn hình mã QR cũ để đăng nhập lại."
     )
     rb.add_table(
         "Ma trận phân quyền 3 tầng RBAC theo thiết bị và chức năng hệ thống",
-        ["Thiết bị / Chức năng", "Cấp 1 (Chủ nhà)", "Cấp 2 (Thành viên)", "Cấp 3 (Khách QR)", "Ghi chú bảo mật"],
+        ["Thiết bị / Chức năng", "Cấp 1 (Chủ nhà)", "Cấp 2 (Thành viên)", "Cấp 3 (Khách QR)", "Ghi chú phần cứng & bảo mật"],
         [
-            ("Đèn phòng khách (D0) & Đèn ngủ (D4)", "Cho phép", "Cho phép", "Cho phép", "Phục vụ sinh hoạt cơ bản"),
-            ("Máy bơm (D6) & Nguồn loa (D7)", "Cho phép", "Cho phép", "Chặn cứng", "Khách không tác động bơm/loa"),
-            ("Cửa chính Servo SG90 (D1)", "Cho phép", "Chặn cứng", "Chặn cứng", "Khóa cứng đóng khi mất mạng"),
-            ("Còi báo động 5V TMB12A05 (D8)", "Cho phép", "Chặn cứng", "Chặn cứng", "Chỉ Chủ nhà kích/tắt báo động"),
-            ("Xem 3 cảm biến (DHT11, Đất, KY-037)", "Đầy đủ", "Đầy đủ", "Nhiệt / Ẩm", "Giới hạn thông tin với Khách"),
-            ("Giọng nói Gemini Live (/ws/live)", "Toàn quyền", "Lọc theo Cấp 2", "Lọc theo Cấp 3", "Kiểm tra quyền trên từng lệnh"),
-            ("Hẹn giờ / Luật tự động / Lệnh tùy chỉnh", "Toàn quyền", "Hẹn giờ cơ bản", "Chặn cứng", "Kiểm tra lại khi đến giờ chạy"),
-            ("Trang sơ đồ đấu nối (/wokwi)", "Cho phép", "Cho phép", "Chặn cứng", "Chặn ở cả giao diện và máy chủ"),
-            ("Nhật ký (/logs) & Quản trị TK/QR", "Cho phép", "Chặn cứng", "Chặn cứng", "Chỉ Chủ nhà xem log, thu hồi QR"),
+            ("Đèn phòng khách (D0) & Đèn ngủ (D4)", "Cho phép", "Cho phép", "Cho phép", "D0 Active-HIGH, D4 Active-LOW (đã lắp)"),
+            ("Máy bơm tưới cây (D6)", "Cho phép", "Cho phép", "Chặn cứng", "Relay 1 + 1N4007 (đã lắp); Khách không thao tác"),
+            ("Nguồn mạch loa dự phòng (D7)", "Cho phép (DNP)", "Cho phép (DNP)", "Chặn cứng", "Không lắp trên nguyên mẫu thật (dự phòng mở rộng)"),
+            ("Cửa chính Servo SG90 (D1)", "Cho phép", "Chặn cứng", "Chặn cứng", "Hiệu chuẩn 500–2400 µs; khóa 0° khi mất mạng"),
+            ("Còi báo động 5V (D8)", "Cho phép", "Chặn cứng", "Chặn cứng", "Lái qua Q1 S9013 NPN + 1N4007 (đã lắp)"),
+            ("Xem 2 cảm biến thực tế (DHT11, Đất)", "Đầy đủ", "Đầy đủ", "Nhiệt / Ẩm", "KY-037 (D5) không lắp trên nguyên mẫu thật"),
+            ("Giọng nói Gemini Live (/ws/live)", "Toàn quyền", "Lọc theo Cấp 2", "Lọc theo Cấp 3", "Kiểm tra quyền trên từng lệnh qua WebSocket"),
+            ("Hẹn giờ / Luật tự động / Lệnh tùy chỉnh", "Toàn quyền", "Hẹn giờ cơ bản", "Chặn cứng", "Kiểm tra lại quyền khi đến giờ thực thi"),
+            ("Trang sơ đồ đấu nối (/wokwi) & /view3d", "Cho phép", "Cho phép", "Chặn /wokwi", "Khách chỉ xem trạng thái được phép"),
+            ("Nhật ký (/logs) & Quản trị TK/QR", "Cho phép", "Chặn cứng", "Chặn cứng", "Chỉ Chủ nhà xem log và thu hồi phiên QR"),
         ],
-        col_widths_cm=[4.5, 2.2, 2.4, 2.4, 4.0],
-        font_pt=10.0,
+        col_widths_cm=[4.5, 2.2, 2.4, 2.3, 4.1],
+        font_pt=9.4,
         center_cols=(1, 2, 3),
     )
 
@@ -220,26 +238,27 @@ def build_chapter_2(rb: ReportBuilder, assets_dir: pathlib.Path) -> None:
     rb.add_h2("2.3. Yêu cầu phi chức năng")
     rb.add_para(
         "Bên cạnh các chức năng trên, hệ thống có phần cứng thực tế cần đáp ứng sáu nhóm chỉ tiêu phi chức năng về tốc độ phản hồi, "
-        "an toàn điện áp thấp, bảo mật và khả năng tự phục hồi như tổng hợp trong Bảng 2.3."
+        "an toàn điện áp thấp, kiểm soát bảo mật tham chiếu theo tiêu chuẩn OWASP ASVS v4.0.3 [12] và khả năng tự phục hồi như tổng hợp trong Bảng 2.3."
     )
     rb.add_table(
         "Đặc tả các yêu cầu phi chức năng và chỉ tiêu kiểm tra",
         ["Hạng mục", "Chỉ tiêu mục tiêu cụ thể", "Phương pháp kiểm tra"],
         [
-            ("Độ trễ điều khiển", "Lệnh bật/tắt trong mạng nội bộ < 300 ms; đồng bộ trạng thái lên Web và Android qua SSE < 500 ms.", "Đo thực nghiệm và kiểm thử tích hợp"),
-            ("Luồng thoại tiếng Việt", "Thu âm PCM 16 kHz (khung 20 ms), phản hồi tiếng Việt 24 kHz từ dịch vụ Gemini Live; không tự kích hoạt do dội loa.", "Thử nghiệm hội thoại trên Web và Android"),
-            ("An toàn điện & ESP8266", "Toàn mạch chạy 5V DC / 3,3V DC (0 mạch 220V AC); khởi động ổn định không treo ở D3, D4, D8; PCB đạt 0 lỗi ERC và 0 lỗi DRC.", "KiCad ERC/DRC và kiểm tra sơ đồ chân"),
-            ("Bảo mật và truy cập", "Không ghi cứng mật khẩu Wi-Fi hay khóa API trong mã nguồn; băm mật khẩu an toàn; phiên khách QR hết hạn tự hủy; truy cập an toàn trong mạng nội bộ và qua Internet.", "Rà soát mã nguồn và kiểm thử quyền"),
-            ("Dữ liệu và ngoại tuyến", "SQLite WAL đọc ghi đồng thời không khóa; khi mất mạng, ESP8266 khóa cứng cửa chính 0°, tắt bơm/còi, tự kết nối lại không treo Watchdog và đồng bộ lại.", "Kiểm thử máy trạng thái ngoại tuyến"),
-            ("Tương thích giao diện", "Web hiển thị rõ trên máy tính và điện thoại ở chế độ Sáng/Tối; Android hỗ trợ từ Android 8.0 trở lên (minSdk 26), hoạt động ổn định không văng ứng dụng.", "Kiểm thử đa kích thước màn hình và Android"),
+            ("Độ trễ điều khiển", "Lệnh bật/tắt trong mạng nội bộ < 300 ms; đồng bộ trạng thái lên Web và Android qua SSE < 500 ms; gói /api/state cho ESP8266 nhỏ gọn (< 2 KB) tránh tràn RAM.", "Đo thực nghiệm và kiểm thử tích hợp"),
+            ("Luồng thoại tiếng Việt", "Thu âm PCM 16 kHz (khung 20 ms), phản hồi tiếng Việt Aoede 24 kHz từ dịch vụ Gemini 3.8 Live; không tự kích hoạt do dội loa.", "Thử nghiệm hội thoại trên Web và Android"),
+            ("An toàn điện & ESP8266", "Toàn mạch chạy 5V DC / 3,3V DC (0 mạch 220V AC); nguồn 5V 2A cấp tại J1; khởi động ổn định không treo ở D3, D4, D8; PCB đạt 0 lỗi ERC và 0 lỗi DRC.", "KiCad ERC/DRC, kiểm tra điện áp và Serial HW_DIAG"),
+            ("Bảo mật và truy cập", "Tuân thủ nguyên tắc xác minh OWASP ASVS [12]: không ghi cứng mật khẩu Wi-Fi hay khóa API trong mã nguồn; băm mật khẩu an toàn; kiểm tra HTTP 401/403 trên API bảo vệ; phiên QR hết hạn tự hủy.", "Rà soát mã nguồn và kiểm thử quyền"),
+            ("Dữ liệu và ngoại tuyến", "SQLite WAL đọc ghi đồng thời không khóa; khi mất mạng ≥ 15 s, ESP8266 bật LED đỏ D4 STS, khóa cứng cửa 0°, bảo vệ bơm/còi không tràn số millis() và tự đồng bộ lại.", "Kiểm thử máy trạng thái ngoại tuyến"),
+            ("Tương thích giao diện", "Web hiển thị rõ trên máy tính và điện thoại ở chế độ Sáng/Tối; Android APK v1.4 hỗ trợ từ Android 8.0 (minSdk 26), bù lệch đồng hồ client_ts_ms và cập nhật OTA.", "Kiểm thử đa màn hình và thiết bị Android thật"),
         ],
-        col_widths_cm=[3.2, 8.8, 3.5],
-        font_pt=10.0,
+        col_widths_cm=[3.0, 8.2, 3.8],
+        font_pt=9.1,
     )
 
     rb.add_h2("2.4. Kết luận Chương 2")
     rb.add_para(
-        "Chương 2 đã phân tích bài toán sử dụng thực tế trong hộ gia đình, xác định rõ giới hạn quyền của ba nhóm người dùng cùng vai trò nút phần cứng ESP8266. "
-        "Bộ 14 yêu cầu chức năng, ma trận phân quyền 3 tầng RBAC kèm mã QR động 10 giây và 6 nhóm yêu cầu phi chức năng này là căn cứ trực tiếp "
-        "để Chương 3 trình bày cơ sở lý thuyết và lựa chọn các linh kiện phần cứng, giao thức truyền thông cùng công nghệ phần mềm phù hợp."
+        "Chương 2 đã phân tích bài toán sử dụng thực tế trong hộ gia đình, xác định rõ giới hạn quyền của ba nhóm người dùng theo chuẩn RBAC cùng vai trò nút biên ESP8266. "
+        "Bộ 14 yêu cầu chức năng bám sát nguyên mẫu vật lý 5 chấp hành – 2 cảm biến – 2 LED trạng thái, ma trận phân quyền 3 tầng kèm mã QR động TOTP 10 giây "
+        "và 6 nhóm yêu cầu phi chức năng tham chiếu OWASP ASVS là căn cứ trực tiếp để Chương 3 trình bày chi tiết thiết kế mạch điện tử, "
+        "tính toán linh kiện, lưu đồ firmware và bộ công nghệ phần mềm sử dụng."
     )

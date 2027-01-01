@@ -1,8 +1,8 @@
 """Live code-excerpt extractor pulling real 10-30 line snippets directly from repo source files.
 
 Every excerpt used in Graduation Report v2 is read directly from the actual repository
-source file so listings stay 100% faithful to the running code (zero fabricated code,
-zero terminal/code screenshots).
+source file so listings stay 100% faithful to the running code at HEAD 0961f57
+(zero fabricated code, zero terminal/code screenshots).
 """
 
 from __future__ import annotations
@@ -27,30 +27,37 @@ EXCERPT_SPECS: dict[str, ExcerptSpec] = {
     "fw_bootstrap_pins": ExcerptSpec(
         key="fw_bootstrap_pins",
         rel_path="firmware/esp8266_smarthome/esp8266_smarthome.ino",
-        start_line=988,
-        end_line=1014,
-        caption="Khởi tạo LED trạng thái D4 (SD3/GPIO10) và chân boot-strap an toàn trong setup() của ESP8266",
+        start_line=1086,
+        end_line=1114,
+        caption="Khởi tạo LED trạng thái D4 (SD3/GPIO10), chân boot-strap an toàn và xung SG90 500–2400 µs trong setup()",
     ),
     "fw_status_led_and_door": ExcerptSpec(
         key="fw_status_led_and_door",
         rel_path="firmware/esp8266_smarthome/offline_fsm.h",
         start_line=76,
         end_line=89,
-        caption="Hàm thuần computeStatusLedOn() điều khiển LED đỏ trạng thái D4 (SD3/GPIO10) theo kết nối",
+        caption="Hàm computeStatusLedOn() điều khiển LED đỏ D4 (SD3/GPIO10)",
     ),
     "fw_offline_door_lock": ExcerptSpec(
         key="fw_offline_door_lock",
         rel_path="firmware/esp8266_smarthome/offline_fsm.h",
-        start_line=205,
-        end_line=225,
-        caption="Khóa cứng cấm mở cửa chính và kích hoạt SoftAP dự phòng khi ngoại tuyến trong OfflineFsm",
+        start_line=204,
+        end_line=224,
+        caption="Khóa cứng cấm mở cửa chính và kích hoạt SoftAP dự phòng sau 15 giây mất mạng trong OfflineFsm",
+    ),
+    "fw_soil_offline_guard": ExcerptSpec(
+        key="fw_soil_offline_guard",
+        rel_path="firmware/esp8266_smarthome/esp8266_smarthome.ino",
+        start_line=1282,
+        end_line=1300,
+        caption="Điều kiện trễ 15 giây ngoại tuyến thực sự trước khi kích hoạt tự tưới soil_auto_offline",
     ),
     "be_wake_word_gate": ExcerptSpec(
         key="be_wake_word_gate",
         rel_path="backend/voice/wake_word_gate.py",
-        start_line=415,
-        end_line=442,
-        caption="Bộ chuẩn hóa câu nói trên máy chủ: tiếp nhận trực tiếp không cần từ gọi và lược bỏ tiền tố tên trợ lý tùy chọn",
+        start_line=396,
+        end_line=424,
+        caption="Hàm evaluate_wake_gate() chuẩn hóa câu nói trực tiếp không bắt buộc từ khóa đánh thức",
     ),
     "be_rbac_permissions": ExcerptSpec(
         key="be_rbac_permissions",
@@ -66,39 +73,46 @@ EXCERPT_SPECS: dict[str, ExcerptSpec] = {
         end_line=58,
         caption="Hàm kiểm tra quyền điều khiển và lọc danh sách thiết bị theo tầng phiên",
     ),
+    "be_hw_compact_state": ExcerptSpec(
+        key="be_hw_compact_state",
+        rel_path="backend/api/routes_devices.py",
+        start_line=184,
+        end_line=205,
+        caption="Phản hồi GET /api/state rút gọn cho ESP8266 (X-Hardware-Key) nhằm tránh tràn bộ nhớ RAM",
+    ),
     "be_fastapi_device": ExcerptSpec(
         key="be_fastapi_device",
         rel_path="backend/api/routes_devices.py",
-        start_line=342,
-        end_line=370,
-        caption="Xử lý điều khiển thiết bị trên FastAPI và trả snapshot lọc theo đúng phiên",
+        start_line=361,
+        end_line=384,
+        caption="Xử lý điều khiển thiết bị trên FastAPI (bypass_rbac=False) và trả snapshot lọc theo phiên",
     ),
     "be_voice_control": ExcerptSpec(
         key="be_voice_control",
         rel_path="backend/live/tool_dispatcher_mixin.py",
-        start_line=888,
-        end_line=912,
-        caption="Chuẩn hóa thiết bị đích và kiểm tra RBAC khi trợ lý giọng nói gọi control_device",
+        start_line=1086,
+        end_line=1099,
+        caption="Kiểm tra phân quyền RBAC trên từng thiết bị đích khi trợ lý giọng nói gọi control_device",
     ),
     "be_custom_cmd_noreconfirm": ExcerptSpec(
         key="be_custom_cmd_noreconfirm",
         rel_path="backend/live/tool_dispatcher_mixin.py",
-        start_line=1423,
-        end_line=1448,
-        caption="Tạo lệnh tùy chỉnh qua bước xác nhận 1 lần và đối khớp lệnh đã lưu để chạy ngay",
+        start_line=1621,
+        end_line=1639,
+        caption="Kiểm tra trùng lặp lệnh tùy chỉnh qua bước xác nhận 1 lần và lưu lệnh mới",
     ),
     "be_custom_cmd_run": ExcerptSpec(
         key="be_custom_cmd_run",
         rel_path="backend/live/tool_dispatcher_mixin.py",
-        start_line=1467,
-        end_line=1480,
+        start_line=1694,
+        end_line=1707,
         caption="Thực thi ngay lệnh tùy chỉnh đã lưu không hỏi xác nhận lại",
     ),
     "be_qr_totp": ExcerptSpec(
         key="be_qr_totp",
         rel_path="backend/auth/qr_totp_mixin.py",
-        start_line=62,
-        end_line=79,
+        start_line=57,
+        end_line=76,
         caption="Sinh mã QR động bằng chữ ký HMAC-SHA256 theo chu kỳ TOTP 10 giây",
     ),
 }
